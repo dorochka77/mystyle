@@ -284,6 +284,26 @@ def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, vie
     return key
 
 
+@dataclass(frozen=True)
+class RazborPdfSource:
+    report: dict[str, object]
+    photo_key: str
+    image_keys: dict[str, str]
+
+
+def razbor_pdf_source(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> RazborPdfSource:
+    """Всё, из чего собирается PDF готового разбора, только владельцу."""
+    order = _owned_order(session, order_id, viewer)
+    report = session.report_for_order(order.id) if order.paid_at is not None else None
+    if report is None or report.status != "succeeded" or not report.report:
+        raise NotFoundError("not_found")
+    bindings = session.order_bindings(order)
+    photo = session.lock_photos([bindings[0][1]]).get(bindings[0][1]) if bindings else None
+    if photo is None or photo.s3_key is None:
+        raise NotFoundError("not_found")
+    return RazborPdfSource(report.report, photo.s3_key, dict(report.image_keys or {}))
+
+
 def _shared_order(session: Repository, token: str) -> Order:
     if not (16 <= len(token) <= 64):
         raise NotFoundError("not_found")

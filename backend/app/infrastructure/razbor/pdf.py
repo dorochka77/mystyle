@@ -1,0 +1,194 @@
+# ruff: noqa: E501
+"""PDF разбора на A4: три страницы, светлый фон, картинки на лице клиента. Собирается на сервере."""
+
+import base64
+import io
+from html import escape
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+_FONTS = Path(__file__).parent / "pdf_fonts"
+_CYR = "U+0400-04FF, U+2116"
+_LAT = "U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212"
+
+
+def _font_css() -> str:
+    """Unbounded лежит одним статичным файлом: у переменных шрифтов кириллица ломалась."""
+    unbounded = (_FONTS / "unbounded-700.woff2").as_uri()
+    out = [
+        f"@font-face{{font-family:'Unbounded';font-weight:100 900;"
+        f"src:url({unbounded}) format('woff2')}}"
+    ]
+    for suffix, rng in (("cyr", _CYR), ("lat", _LAT)):
+        path = (_FONTS / f"montserrat-{suffix}.woff2").as_uri()
+        out.append(
+            f"@font-face{{font-family:'Montserrat';font-weight:100 900;"
+            f"src:url({path}) format('woff2');unicode-range:{rng}}}"
+        )
+    return "".join(out)
+
+
+_CSS = """
+@page { size: A4; margin: 0 }
+*{box-sizing:border-box;margin:0}
+body{font-family:Montserrat,sans-serif;color:#1b1320;font-size:10.5pt;line-height:1.45}
+.page{width:210mm;height:297mm;padding:14mm 14mm 12mm;background:#fff5ef;page-break-after:always;overflow:hidden;position:relative}
+.page:last-child{page-break-after:auto}
+.logo{font-family:Unbounded,sans-serif;font-weight:700;font-size:15pt}
+.logo i{color:#ff5a79;font-style:normal}
+h1{font-family:Unbounded,sans-serif;font-weight:700;font-size:24pt;line-height:1.1;margin:6mm 0 3mm}
+h2{font-family:Unbounded,sans-serif;font-weight:700;font-size:14pt;margin:0 0 3mm}
+.tag{display:inline-block;border:2px solid #1b1320;border-radius:99px;padding:1mm 4mm;background:#ffd84d;font-weight:800;font-size:9pt}
+.top{display:flex;gap:8mm;margin-top:5mm}
+.top img{width:62mm;height:82.6mm;object-fit:cover;border:2px solid #1b1320;border-radius:5mm}
+.top .txt{flex:1}
+.sub{font-size:10pt;color:#4a3d52}
+.big{font-family:Unbounded,sans-serif;font-weight:600;font-size:14pt;line-height:1.25;margin:2mm 0 4mm}
+.sw{display:inline-block;margin:0 4mm 2.5mm 0;font-size:9.5pt;white-space:nowrap}
+.sw i{width:9mm;height:9mm;border-radius:2mm;border:1.5px solid #1b1320;display:inline-block;vertical-align:middle;margin-right:2mm}
+.row{display:flex;gap:6mm;flex-wrap:wrap}
+.row figure{width:calc(50% - 3mm)}
+.row3 figure{width:calc(33.333% - 4mm)}
+.row3 figure img{width:100%;height:auto;aspect-ratio:3/4}
+.row figure{display:block}
+figure img{width:62mm;height:82.6mm;object-fit:cover;border:2px solid #1b1320;border-radius:4mm;display:block}
+figcaption{margin-top:2mm;font-size:9.5pt}
+figcaption b{display:block;font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt;margin-bottom:1mm}
+.box{border:2px solid #1b1320;border-radius:4mm;padding:4mm 5mm;background:#fff;margin-bottom:4mm;font-size:10pt}
+.box b{font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt}
+.note{position:absolute;left:14mm;right:14mm;bottom:9mm;font-size:8pt;color:#6b5d72}
+"""
+
+
+def _e(v: object) -> str:
+    return escape(v if isinstance(v, str) else "")
+
+
+def _d(v: object) -> dict[str, Any]:
+    return v if isinstance(v, dict) else {}
+
+
+def _items(v: object) -> list[dict[str, Any]]:
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def _strs(v: object) -> list[str]:
+    return [x for x in v if isinstance(x, str) and x.strip()] if isinstance(v, list) else []
+
+
+def jpeg_data_uri(data: bytes, width: int = 768) -> str:
+    """Уменьшает картинку до удобного для PDF размера и встраивает её в страницу."""
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    im = im.resize((width, max(1, int(im.height * width / im.width))), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=84)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _fig(img: str | None, title: str, text: str) -> str:
+    pic = f'<img src="{img}">' if img else ""
+    return f"<figure>{pic}<figcaption><b>{_e(title)}</b>{_e(text)}</figcaption></figure>"
+
+
+def _swatches(items: list[dict[str, Any]]) -> str:
+    return "".join(
+        f'<span class="sw"><i style="background:{_color(p.get("hex"))}"></i>'
+        f"{_e(str(p.get('name_ru', '')).lower())}</span>"
+        for p in items
+    )
+
+
+def _color(v: object) -> str:
+    s = v if isinstance(v, str) else ""
+    ok = (
+        len(s) in (4, 7) and s.startswith("#") and all(c in "0123456789abcdefABCDEF" for c in s[1:])
+    )
+    return s if ok else "#cccccc"
+
+
+def _sentence(parts: list[str]) -> str:
+    text = ", ".join(parts)
+    return (text[:1].upper() + text[1:] + ".") if text else ""
+
+
+def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -> str:
+    """HTML трёх страниц. Весь текст экранируется: он пришёл от модели."""
+    face = _d(report.get("face_shape"))
+    color = _d(report.get("color_type"))
+    male = report.get("gender") == "male"
+    uri = {k: jpeg_data_uri(v) for k, v in images.items()}
+    face_uri = jpeg_data_uri(photo)
+
+    cuts = _items(report.get("haircuts"))
+    beards = _items(report.get("beards"))
+    shades = _items(report.get("hair_colors"))
+    cl = _d(report.get("clothing"))
+
+    cut_figs = "".join(
+        _fig(uri.get(f"cut_{c.get('id')}"), c.get("name", ""), c.get("reason", "")) for c in cuts
+    )
+    shade_figs = "".join(
+        _fig(uri.get(f"color_{c.get('id')}"), c.get("name", ""), c.get("reason", ""))
+        for c in shades
+    )
+    beard_figs = "".join(
+        _fig(uri.get(f"beard_{b.get('id')}"), b.get("name", ""), b.get("reason", ""))
+        for b in beards
+    )
+    cut_class = "row row3" if len(cuts) == 3 else "row"
+    shape_note = _e(str(face.get("note", "")).rstrip(".")) + "." if face.get("note") else ""
+    metals = str(color.get("metals", ""))
+    makeup = "" if male else str(color.get("makeup", ""))
+    metal_text = ". ".join(x[:1].upper() + x[1:] for x in (metals, makeup) if x) + (
+        "." if metals or makeup else ""
+    )
+    ear_name = "Аксессуары" if male else "Серьги"
+    ear_key = "accessories" if male else "earrings"
+
+    wear = [
+        ("Фасоны", _sentence(_strs(cl.get("necklines")))),
+        (ear_name, _sentence(_strs(cl.get(ear_key)))),
+        ("Очки", _sentence(_strs(cl.get("glasses")))),
+        ("Металл и макияж" if not male else "Металлы", metal_text),
+    ]
+    wear_html = "".join(f"<div class='box'><b>{n}</b><br>{_e(t)}</div>" for n, t in wear if t)
+    avoid_cuts = _items(report.get("haircuts_avoid"))
+    avoid_html = (
+        "<p class='sub' style='margin-top:3mm'>Лучше не делать: "
+        + _e(", ".join(str(c.get("name", "")) for c in avoid_cuts))
+        + ".</p>"
+        if avoid_cuts
+        else ""
+    )
+    title = f"{_e(color.get('name', ''))}, лицо {_e(str(face.get('name', '')).lower())}"
+    count = {3: "Три", 4: "Четыре"}.get(len(cuts), "Стрижки")
+    cut_title = f"{count} стрижки" if len(cuts) in (3, 4) else "Стрижки"
+    beard_block = (
+        f"<h2 style='margin-top:6mm'>Борода и усы</h2><div class='row'>{beard_figs}</div>"
+        if beards
+        else ""
+    )
+    foot = "Рекомендации по фото, не гарантия и не услуга салона. Картинки созданы нейросетью."
+
+    return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyStyle: разбор</title>
+<style>{_font_css()}{_CSS}</style></head><body>
+<section class="page"><div class="logo">My<i>/</i>Style</div><span class="tag">Твой разбор</span><h1>{title}</h1>
+<div class="top"><img src="{face_uri}"><div class="txt"><p class="big">{_e(report.get("summary"))}</p>
+<div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{shape_note} {_e(face.get("hair_rule"))}</div>
+<div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(str(color.get("signs", "")).rstrip("."))}.</div></div></div>
+<h2 style="margin-top:8mm">Твоя палитра</h2><div>{_swatches(_items(color.get("palette")))}</div>
+<h2 style="margin-top:4mm">С этими цветами будь осторожнее</h2><div>{_swatches(_items(color.get("avoid")))}</div>
+<p class="sub" style="margin-top:2mm;font-size:9pt">Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.</p>
+<p class="note">{foot} Страница 1 из 3.</p></section>
+<section class="page"><div class="logo">My<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из 3.</p></section>
+<section class="page"><div class="logo">My<i>/</i>Style</div><h1>Оттенки и одежда</h1><h2>Три оттенка волос</h2><div class="row row3">{shade_figs}</div>
+<h2 style="margin-top:8mm">Одежда и аксессуары</h2>{wear_html}
+<p class="note">{foot} Страница 3 из 3.</p></section></body></html>"""
+
+
+def render_pdf(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -> bytes:
+    from weasyprint import HTML  # type: ignore[import-untyped]
+
+    return bytes(HTML(string=build_html(report, photo, images)).write_pdf())

@@ -8209,6 +8209,103 @@
         ]
       }
     },
+    "/api/orders/{order_id}/razbor/pdf": {
+      "get": {
+        "description": "PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас.",
+        "operationId": "orders_get_order_razbor_pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Редирект на короткоживущую подписанную ссылку на файл",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {}
+        ],
+        "summary": "Get Order Razbor Pdf",
+        "tags": [
+          "orders"
+        ],
+        "x-roles": [
+          "guest",
+          "buyer"
+        ]
+      }
+    },
     "/api/orders/{order_id}/video": {
       "get": {
         "description": "Готовый ролик только владельцу заказа: редирект на подписанную ссылку S3.",

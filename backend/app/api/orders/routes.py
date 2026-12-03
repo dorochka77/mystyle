@@ -10,9 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.auth.deps import UserId
 from app.api.deps import (
     ModelsDep,
+    RazborPdfRenderer,
     SettingsDep,
     get_orders_reopener,
     get_payment_provider,
+    get_razbor_pdf,
     get_receipts,
     get_storage,
 )
@@ -32,12 +34,13 @@ from app.application.orders.service import (
     order_video,
     place_order,
     razbor_image_key,
+    razbor_pdf_source,
     resume_order_payment,
     shared_video_file,
     show_order,
     show_shared_video,
 )
-from app.application.photos.storage import ObjectStorage
+from app.application.photos.storage import ObjectNotFoundError, ObjectStorage
 from app.application.receipts.ports import ReceiptsOutbox
 from app.domain.catalog.fields import MAX_FIELDS, InputValues
 from app.domain.catalog.media import PhotoInputs
@@ -359,3 +362,28 @@ def get_order_razbor_image(
     """Картинка разбора владельцу: редирект на подписанную ссылку S3."""
     key = razbor_image_key(session, order_id, variant, Viewer(user_id, draft))
     return redirect_to(storage, key)
+
+
+@router.get("/orders/{order_id}/razbor/pdf")
+def get_order_razbor_pdf(
+    order_id: uuid.UUID,
+    session: DB,
+    storage: Storage,
+    render_pdf: Annotated[RazborPdfRenderer, Depends(get_razbor_pdf)],
+    user_id: UserId,
+    draft: DraftCookie = None,
+) -> Response:
+    """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
+    src = razbor_pdf_source(session, order_id, Viewer(user_id, draft))
+    cache_key = f"orders/{order_id}/razbor/razbor.pdf"
+    try:
+        pdf = storage.get(cache_key)
+    except ObjectNotFoundError:
+        images = {name: storage.get(key) for name, key in src.image_keys.items()}
+        pdf = render_pdf(src.report, storage.get(src.photo_key), images)
+        storage.put(cache_key, pdf, "application/pdf")
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="mystyle-razbor.pdf"'},
+    )

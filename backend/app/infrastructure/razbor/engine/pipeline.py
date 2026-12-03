@@ -167,145 +167,6 @@ def shade_list(ctype, level):
     return nat
 
 
-def shortlist(cuts, shape, k=4):
-    """Стрижки для формы лица выбирает код, а не модель: одно и то же фото всегда даёт один и тот же набор.
-    Берём подходящие форме и не противопоказанные, самые универсальные, по одной на длину (средняя, длинная, короткая), затем следующие по универсальности и простоте укладки."""
-    fit = [
-        h
-        for h in cuts
-        if shape in h["fits_face_shapes"]
-        and shape not in h["avoid_face_shapes"]
-        and h["length"] != "any"
-    ]
-    rank = sorted(
-        fit,
-        key=lambda h: (
-            -len(h["fits_face_shapes"]) + len(h["avoid_face_shapes"]),
-            h["effort"],
-            not h["ok_for_thin_hair"],
-            h["id"],
-        ),
-    )
-    out = []
-    for length in ("medium", "long", "short"):
-        for h in rank:
-            if h["length"] == length and h not in out:
-                out.append(h)
-                break
-    for h in rank:
-        if len(out) >= k:
-            break
-        if h not in out:
-            out.append(h)
-    return out[:k] or cuts[:k]
-
-
-def build_prompt(ctype, measures, gender="female", level=None, shape=None):
-    if gender == "male":
-        return build_prompt_m(ctype, level, shape)
-    cat_h = "\n".join(
-        f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
-        for h in (shortlist(HC, shape) if shape else HC)
-    )
-    cat_f = "\n".join(f"{s['id']} | {s['name_ru']} | {s['signs']}" for s in FS)
-    t = CT[ctype]
-    allowed = shade_list(ctype, level)
-    cat_c = "\n".join(
-        f"{c['id']} | {c['name_ru']} | {c['hex']} | уровень {c['level']}" for c in allowed
-    )
-    return f"""Ты стилист. Цветотип клиентки уже определён измерениями: {t["name_ru"]} ({t["signs"]}). Не меняй его. По фото определи только форму лица и подбери рекомендации ТОЛЬКО из каталогов. {SYSTEM_RULES}
-
-ФОРМЫ ЛИЦА:
-{cat_f}
-
-СТРИЖКИ (id | название | длина | подходит | не подходит):
-{cat_h}
-
-ОТТЕНКИ ВОЛОС (id | название | hex | уровень светлоты, 1 чёрный, 10 платина):
-{cat_c}
-
-Верни ТОЛЬКО JSON:
-{{"face_shape":{{"id":"...","confidence":0.0,"note":"до 160 знаков"}},
-"hair_level_now":1,
-"haircuts":[{{"id":"...","reason":"до 160 знаков"}}],
-"haircuts_avoid":[{{"id":"...","reason":"мягко, почему стоит попробовать осторожно"}}],
-"hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
-"clothing":{{"necklines":["...","..."],"earrings":["...","..."],"glasses":["...","..."]}},
-"summary":"образ в трёх словах, до 60 знаков"}}
-Правила: haircuts ровно 4, у каждой форма лица есть в «подходит». haircuts_avoid от 2 до 3 из тех, где форма лица в «не подходит» (для овала допустимо пустой массив). hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из списка выше, уровень светлоты не дальше 1 от hair_level_now, если таких нет, то не дальше 2. Три оттенка должны заметно отличаться друг от друга по тону (например тёплый, нейтральный, холодный) или по светлоте, а не быть тремя близкими золотистыми. clothing: в каждом из трёх списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
-
-
-def build_prompt_m(ctype, level=None, shape=None):
-    cat_h = "\n".join(
-        f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
-        for h in (shortlist(HCM, shape) if shape else HCM)
-    )
-    cat_b = "\n".join(
-        f"{b['id']} | {b['name_ru']} | густота: {b['needs_density']} | подходит: {','.join(b['fits_face_shapes'])} | не подходит: {','.join(b['avoid_face_shapes']) or '-'}"
-        for b in BEARD
-    )
-    cat_f = "\n".join(f"{s['id']} | {s['name_ru']} | {s['signs']}" for s in FSM)
-    t = CT[ctype]
-    allowed = shade_list(ctype, level)
-    cat_c = "\n".join(
-        f"{c['id']} | {c['name_ru']} | {c['hex']} | уровень {c['level']}" for c in allowed
-    )
-    return f"""Ты стилист. Клиент мужчина. Цветотип уже определён измерениями: {t["name_ru"]} ({t["signs"]}). Не меняй его. По фото определи форму лица и подбери рекомендации ТОЛЬКО из каталогов. {SYSTEM_RULES}
-
-ФОРМЫ ЛИЦА:
-{cat_f}
-
-СТРИЖКИ (id | название | длина | подходит | не подходит):
-{cat_h}
-
-БОРОДЫ И УСЫ (id | название | нужная густота | подходит | не подходит):
-{cat_b}
-
-ОТТЕНКИ ВОЛОС (id | название | hex | уровень светлоты, 1 чёрный, 10 платина):
-{cat_c}
-
-Верни ТОЛЬКО JSON:
-{{"face_shape":{{"id":"...","confidence":0.0,"note":"до 160 знаков"}},
-"hair_level_now":1,
-"haircuts":[{{"id":"...","reason":"до 160 знаков"}}],
-"beards":[{{"id":"...","reason":"до 160 знаков"}}],
-"hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
-"clothing":{{"necklines":["...","..."],"glasses":["...","..."],"accessories":["...","..."]}},
-"summary":"образ в трёх словах, до 60 знаков"}}
-Правила: haircuts ровно 3, если beards пустой, то 4. У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. beards: от 0 до 2 из списка, ТОЛЬКО если на фото явно видна борода, усы или густая щетина, и она подходит форме лица. Если лицо гладко выбрито или растительности почти не видно, beards пустой массив. hair_colors ровно 3, уровень светлоты не дальше 1 от hair_level_now, если таких нет, то не дальше 2. clothing: в каждом из трёх списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
-
-
-def validate_m(a):
-    errs = []
-    hid = {h["id"]: h for h in HCM}
-    bid = {b["id"] for b in BEARD}
-    cid = {c["id"]: c for c in HCOL}
-    if a.get("face_shape", {}).get("id") not in {s["id"] for s in FSM}:
-        errs.append("face_shape")
-    be = a.get("beards") or []
-    if len(be) > 2 or any(b.get("id") not in bid for b in be):
-        errs.append("beards")
-    hs = a.get("haircuts") or []
-    if len(hs) != (3 if be else 4) or any(h.get("id") not in hid for h in hs):
-        errs.append("haircuts")
-    elif any(a["face_shape"]["id"] not in hid[h["id"]]["fits_face_shapes"] for h in hs):
-        errs.append("haircuts_fit")
-    hc = a.get("hair_colors") or []
-    lv = a.get("hair_level_now")
-    if len(hc) != 3 or any(c.get("id") not in cid for c in hc):
-        errs.append("hair_colors")
-    elif isinstance(lv, (int, float)) and any(abs(cid[c["id"]]["level"] - lv) > 2 for c in hc):
-        errs.append("hair_colors_level")
-    cl = a.get("clothing") or {}
-    for k in ("necklines", "glasses", "accessories"):
-        v = [x for x in (cl.get(k) or []) if isinstance(x, str) and x.strip()]
-        if not 2 <= len(v) <= 3:
-            errs.append("clothing_" + k)
-    if not a.get("summary"):
-        errs.append("summary")
-    return errs
-
-
 def detect_gender(path):
     a, c = call_llm(
         path,
@@ -313,40 +174,6 @@ def detect_gender(path):
     )
     a = a or {}
     return a.get("gender", "female"), a.get("hair_level"), c
-
-
-def validate(a, ctype, gender="female"):
-    if gender == "male":
-        return validate_m(a)
-    errs = []
-    hid = {h["id"]: h for h in HC}
-    cid = {c["id"] for c in HCOL}
-    if a.get("face_shape", {}).get("id") not in {s["id"] for s in FS}:
-        errs.append("face_shape")
-    hs = a.get("haircuts") or []
-    if len(hs) != 4 or any(h.get("id") not in hid for h in hs):
-        errs.append("haircuts")
-    elif a["face_shape"]["id"] not in [] and any(
-        a["face_shape"]["id"] not in hid[h["id"]]["fits_face_shapes"] for h in hs
-    ):
-        errs.append("haircuts_fit")
-    hc = a.get("hair_colors") or []
-    lvl = {c["id"]: c["level"] for c in HCOL}
-    lv = a.get("hair_level_now")
-    if len(hc) != 3 or any(c.get("id") not in cid for c in hc):
-        errs.append("hair_colors")
-    elif isinstance(lv, (int, float)) and any(abs(lvl[c["id"]] - lv) > 2 for c in hc):
-        errs.append("hair_colors_level")
-    elif not isinstance(lv, (int, float)):
-        errs.append("hair_level_now")
-    cl = a.get("clothing") or {}
-    for k in ("necklines", "earrings", "glasses"):
-        v = [x for x in (cl.get(k) or []) if isinstance(x, str) and x.strip()]
-        if not 2 <= len(v) <= 3:
-            errs.append("clothing_" + k)
-    if not a.get("summary"):
-        errs.append("summary")
-    return errs
 
 
 def _lab(hexc):
@@ -493,36 +320,162 @@ def check(path):
     return None, m, lc
 
 
-def analyze(path, m, lc):
-    """Цветотип и форма лица кодом, подбор и тексты моделью. Возвращает отчёт и стоимость в рублях."""
-    res = {"measure": m}
-    cl = classify(m, lc["cast"])
-    res["color_type"] = cl
-    res["light_warning"] = lc["cast"] > 12
-    npath = neutral_copy(path)
-    gender, lvl, gc = detect_gender(npath)
-    res["gender"] = gender
-    res["hair_level_llm"] = lvl
-    hl = (m.get("hair") or {}).get("L")
-    if hl is not None and not isinstance(lvl, (int, float)):
-        lvl = level_from_L(hl)
-    res["hair_level"] = lvl
-    fsc = face_shape_code(path)
-    res["face_shape_code"] = fsc
-    prompt = (
-        build_prompt(cl["id"], m, gender, lvl, fsc["id"])
-        + f"\n\nФорма лица уже определена замерами по точкам лица: {fsc['id']}. Укажи face_shape.id строго {fsc['id']} и выбери стрижки из списка выше."
+def _catalogs(gender):
+    cuts = HCM if gender == "male" else HC
+    shapes = FSM if gender == "male" else FS
+    return cuts, shapes
+
+
+def build_prompt(gender="female"):
+    """Модель сама смотрит на целое фото: определяет форму лица и цветотип и выбирает из полных каталогов."""
+    cuts, shapes = _catalogs(gender)
+    cat_h = "\n".join(
+        f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
+        for h in cuts
     )
+    cat_f = "\n".join(f"{s['id']} | {s['name_ru']} | {s['signs']}" for s in shapes)
+    cat_t = "\n".join(
+        f"{t['id']} | {t['name_ru']} | подтон {t['undertone']} | {t['lightness']} светлота | контраст {t['contrast']} | {t['signs']}"
+        for t in CT.values()
+    )
+    cat_c = "\n".join(
+        f"{c['id']} | {c['name_ru']} | уровень {c['level']} | цветотипы: {','.join(c['seasons'])}"
+        for c in HCOL
+    )
+    who = "Клиент мужчина. " if gender == "male" else ""
+    if gender == "male":
+        cat_b = "\n".join(
+            f"{b['id']} | {b['name_ru']} | густота: {b['needs_density']} | подходит: {','.join(b['fits_face_shapes'])} | не подходит: {','.join(b['avoid_face_shapes']) or '-'}"
+            for b in BEARD
+        )
+        extra_cat = (
+            f"\nБОРОДЫ И УСЫ (id | название | нужная густота | подходит | не подходит):\n{cat_b}\n"
+        )
+        extra_json = '"beards":[{"id":"...","reason":"до 160 знаков"}],'
+        wear = '"clothing":{"necklines":["...","..."],"glasses":["...","..."],"accessories":["...","..."]}'
+        rules = "haircuts ровно 3, если beards пустой, то 4. beards: от 0 до 2 из списка, ТОЛЬКО если на фото явно видна борода, усы или густая щетина, и она подходит форме лица, иначе пустой массив."
+        keys = ("necklines", "glasses", "accessories")
+    else:
+        extra_cat = ""
+        extra_json = (
+            '"haircuts_avoid":[{"id":"...","reason":"мягко, почему стоит попробовать осторожно"}],'
+        )
+        wear = '"clothing":{"necklines":["...","..."],"earrings":["...","..."],"glasses":["...","..."]}'
+        rules = "haircuts ровно 4. haircuts_avoid от 2 до 3, только такие, где форма лица в «не подходит» (для овала допустим пустой массив)."
+        keys = ("necklines", "earrings", "glasses")
+    del keys
+    return f"""Ты стилист. {who}По фото определи форму лица и цветотип и выбери рекомендации ТОЛЬКО из каталогов ниже. {SYSTEM_RULES}
+
+ФОРМЫ ЛИЦА:
+{cat_f}
+
+ЦВЕТОТИПЫ:
+{cat_t}
+
+СТРИЖКИ И ПРИЧЁСКИ (id | название | длина | подходит формам | не подходит формам):
+{cat_h}
+{extra_cat}
+ОТТЕНКИ ВОЛОС (id | название | уровень светлоты, 1 чёрный, 10 платина | для каких цветотипов):
+{cat_c}
+
+Верни ТОЛЬКО JSON без пояснений в таком виде:
+{{"face_shape":{{"id":"...","confidence":0.0,"note":"до 160 знаков"}},
+"color_type":{{"id":"...","confidence":0.0,"note":"до 160 знаков"}},
+"hair_level_now":1,
+"haircuts":[{{"id":"...","reason":"до 160 знаков"}}],
+{extra_json}
+"hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
+{wear},
+"summary":"образ в трёх словах, до 60 знаков"}}
+Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип, уровень светлоты не дальше 2 от hair_level_now. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+
+
+def validate(a, gender="female"):
+    """Проверка ответа модели: id из каталогов, числа и совместимость. Пустой список значит ответ годится."""
+    cuts, shapes = _catalogs(gender)
+    errs = []
+    hid = {h["id"]: h for h in cuts}
+    cid = {c["id"]: c for c in HCOL}
+    shape = (a.get("face_shape") or {}).get("id")
+    ctype = (a.get("color_type") or {}).get("id")
+    if shape not in {s["id"] for s in shapes}:
+        errs.append("face_shape")
+    if ctype not in CT:
+        errs.append("color_type")
+    be = a.get("beards") or []
+    if gender == "male":
+        bid = {b["id"] for b in BEARD}
+        if len(be) > 2 or any(b.get("id") not in bid for b in be):
+            errs.append("beards")
+    hs = a.get("haircuts") or []
+    need = 3 if (gender == "male" and be) else 4
+    if (
+        len(hs) != need
+        or any(h.get("id") not in hid for h in hs)
+        or len({h["id"] for h in hs}) != need
+    ):
+        errs.append("haircuts")
+    elif shape in {s["id"] for s in shapes} and any(
+        shape not in hid[h["id"]]["fits_face_shapes"] for h in hs
+    ):
+        errs.append("haircuts_fit")
+    hc = a.get("hair_colors") or []
+    lv = a.get("hair_level_now")
+    if len(hc) != 3 or any(c.get("id") not in cid for c in hc):
+        errs.append("hair_colors")
+    else:
+        if ctype in CT and any(
+            ctype not in cid[c["id"]]["seasons"] and c["id"] not in CT[ctype]["hair_shade_ids"]
+            for c in hc
+        ):
+            errs.append("hair_colors_type")
+        if isinstance(lv, (int, float)):
+            if any(abs(cid[c["id"]]["level"] - lv) > 2 for c in hc):
+                errs.append("hair_colors_level")
+        else:
+            errs.append("hair_level_now")
+    cl = a.get("clothing") or {}
+    keys = (
+        ("necklines", "glasses", "accessories")
+        if gender == "male"
+        else ("necklines", "earrings", "glasses")
+    )
+    for k in keys:
+        v = [x for x in (cl.get(k) or []) if isinstance(x, str) and x.strip()]
+        if not 2 <= len(v) <= 3:
+            errs.append("clothing_" + k)
+    if not a.get("summary"):
+        errs.append("summary")
+    return errs
+
+
+def _tidy_avoid(a, gender):
+    """Лучше не делать: оставляем только настоящие стрижки, у которых форма лица в «не подходит»."""
+    if gender == "male":
+        return
+    hid = {h["id"]: h for h in HC}
+    shape = a["face_shape"]["id"]
+    a["haircuts_avoid"] = [
+        h
+        for h in (a.get("haircuts_avoid") or [])
+        if h.get("id") in hid and shape in hid[h["id"]]["avoid_face_shapes"]
+    ][:3]
+
+
+def analyze(path, m, lc):
+    """Модель по целому фото определяет форму лица, цветотип и подбор, код проверяет ответ и просит повторить."""
+    res = {"measure": m, "light_warning": lc["cast"] > 12}
+    gender, lvl, gc = detect_gender(path)
+    res["gender"] = gender
+    prompt = build_prompt(gender)
     total = gc
     a = None
-    for attempt in range(3):
-        a, c = call_llm(npath, prompt)
+    for _attempt in range(3):
+        a, c = call_llm(path, prompt)
         total += c
         if a is None:
             continue
-        if isinstance(a.get("face_shape"), dict):
-            a["face_shape"]["id"] = fsc["id"]
-        errs = validate(a, cl["id"], gender)
+        errs = validate(a, gender)
         if not errs:
             break
         prompt += (
@@ -530,7 +483,12 @@ def analyze(path, m, lc):
             + ", ".join(errs)
             + ". Исправь строго по правилам."
         )
-    if a is None or validate(a, cl["id"], gender):
+    if a is None or validate(a, gender):
         return None, total
-    res["analysis"] = clean(diversify(a, cl["id"], lvl))
+    ctype = a["color_type"]["id"]
+    conf = a["color_type"].get("confidence")
+    res["color_type"] = {"id": ctype, "confidence": conf if isinstance(conf, (int, float)) else 0.5}
+    res["hair_level"] = a.get("hair_level_now")
+    _tidy_avoid(a, gender)
+    res["analysis"] = clean(diversify(a, ctype, a.get("hair_level_now")))
     return res, total

@@ -13,6 +13,9 @@ export const getRazbor = (id: string) =>
 export const razborImageUrl = (id: string, variant: string) =>
   `/api/orders/${encodeURIComponent(id)}/razbor/images/${encodeURIComponent(variant)}`;
 
+/** Готовый PDF на A4, собранный на сервере. */
+export const razborPdfUrl = (id: string) => `/api/orders/${encodeURIComponent(id)}/razbor/pdf`;
+
 export const STEPS = [
   { id: "check", title: "Проверяем фото", note: "Лицо, свет и резкость" },
   { id: "analysis", title: "Определяем цветотип и форму лица", note: "По точкам лица и цвету кожи" },

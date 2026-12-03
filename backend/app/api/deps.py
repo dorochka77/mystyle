@@ -6,7 +6,7 @@
 """
 
 from collections.abc import Callable
-from typing import Annotated, NoReturn, Protocol
+from typing import Annotated, Any, NoReturn, Protocol
 
 from fastapi import Depends
 
@@ -92,6 +92,13 @@ def get_session_store() -> SessionStore:
 
 def get_admin_session_store() -> SessionStore:
     _unwired("get_admin_session_store")
+
+
+RazborPdfRenderer = Callable[[dict[str, Any], bytes, dict[str, bytes]], bytes]
+
+
+def get_razbor_pdf() -> RazborPdfRenderer:
+    _unwired("get_razbor_pdf")
 
 
 def get_storage() -> ObjectStorage:

@@ -27,7 +27,7 @@ describe("RazborResult", () => {
     expect(screen.getByAltText("Боб").getAttribute("src")).toBe("/api/orders/o1/razbor/images/cut_bob");
     expect(screen.getByAltText("Мёд")).toBeTruthy();
     expect(screen.getByText(/V-образный/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Скачать PDF" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toBe("/api/orders/o1/razbor/pdf");
   });
 
   it("не рисует секцию стрижек, если их нет", () => {

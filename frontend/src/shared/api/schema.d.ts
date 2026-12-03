@@ -933,6 +933,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/razbor/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Order Razbor Pdf
+         * @description PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас.
+         */
+        get: operations["orders_get_order_razbor_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/video": {
         parameters: {
             query?: never;
@@ -5025,6 +5045,48 @@ export interface operations {
             path: {
                 order_id: string;
                 variant: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Редирект на короткоживущую подписанную ссылку на файл */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_get_order_razbor_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
             };
             cookie?: {
                 vg_draft?: string | null;
