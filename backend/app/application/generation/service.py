@@ -29,6 +29,7 @@ from app.domain.generation.execution import (
 from app.domain.generation.photo import extension, image_type
 from app.domain.orders.entities import Order
 from app.domain.photos.entities import Photo
+from app.domain.razbor.entities import OrderReport
 
 log = logging.getLogger(__name__)
 
@@ -83,6 +84,10 @@ def is_photo(snapshot: dict[str, object] | None) -> bool:
     return isinstance(generation, dict) and generation.get("kind") == "photo"
 
 
+def is_razbor(snapshot: dict[str, object] | None) -> bool:
+    return isinstance((snapshot or {}).get("razbor"), dict)
+
+
 def stopped(session: Repository) -> bool:
     flag = session.get_systemflag(STOP_FLAG)
     return bool(flag and flag.enabled)
@@ -103,6 +108,21 @@ def enqueue_paid(session: Repository, deps: Deps) -> int:
             if not o.recipe_snapshot:
                 # Заказ без запечатанного рецепта генерировать нечем — решает человек.
                 log.warning("paid order without template snapshot order=%s", o.id)
+                continue
+            if is_razbor(o.recipe_snapshot):
+                # Разбор идёт своей задачей с шагами; видео-генерации у него нет.
+                session.add_order_report(
+                    OrderReport(
+                        id=uuid.uuid4(),
+                        order_id=o.id,
+                        status="queued",
+                        step="check",
+                        images_done=0,
+                        images_total=0,
+                        cost_kopecks=0,
+                    )
+                )
+                o.status = "generating"
                 continue
             recipe = GenerationRecipe.model_validate(o.recipe_snapshot["generation"])
             session.add_generation(

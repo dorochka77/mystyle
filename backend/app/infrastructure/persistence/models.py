@@ -24,6 +24,7 @@ from app.domain.generation import entities as entities_generation
 from app.domain.orders import entities as entities_orders
 from app.domain.payments import entities as entities_payments
 from app.domain.photos import entities as entities_photos
+from app.domain.razbor import entities as entities_razbor
 from app.domain.receipts import entities as entities_receipts
 from app.infrastructure.persistence.session import Base
 
@@ -289,6 +290,34 @@ class OrderVideo(Base, entities_generation.OrderVideo):
     # Письмо «ролик готов» отправляется после фиксации результата и повторяется при сбое.
     ready_mail_status: Mapped[str | None] = mapped_column(String(16), index=True)
     ready_mail_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class OrderReport(Base, entities_razbor.OrderReport):
+    """Одна запись разбора на заказ: шаг для экрана ожидания, готовый текст и ключи картинок."""
+
+    __tablename__ = "order_reports"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    # queued → running → succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", index=True)
+    step: Mapped[str] = mapped_column(String(16), nullable=False, default="check")
+    images_done: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    images_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    report: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    image_keys: Mapped[dict[str, str] | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(String(300))
+    cost_kopecks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

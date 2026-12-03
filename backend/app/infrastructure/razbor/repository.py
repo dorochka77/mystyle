@@ -1,0 +1,42 @@
+"""SQL-запросы разбора; решения о транзакциях принимает сценарий."""
+
+import uuid
+
+from sqlalchemy import select, update
+
+from app.domain.orders.entities import Order as OrderRecord
+from app.domain.photos.entities import Photo as PhotoRecord
+from app.domain.razbor.entities import OrderReport as OrderReportRecord
+from app.infrastructure.persistence.models import Order, OrderReport, Photo
+from app.infrastructure.persistence.transactions import SqlTransaction
+
+
+class SqlRepository(SqlTransaction):
+    def queued_report_ids(self) -> list[uuid.UUID]:
+        return list(
+            self.session.scalars(
+                select(OrderReport.id)
+                .where(OrderReport.status.in_(("queued", "running")))
+                .order_by(OrderReport.created_at, OrderReport.id)
+            ).all()
+        )
+
+    def claim_report(self, report_id: uuid.UUID) -> uuid.UUID | None:
+        return self.session.scalar(
+            update(OrderReport)
+            .where(OrderReport.id == report_id, OrderReport.status == "queued")
+            .values(status="running")
+            .returning(OrderReport.id)
+        )
+
+    def report_order(self, report_id: uuid.UUID) -> tuple[OrderReportRecord, OrderRecord] | None:
+        row = self.session.execute(
+            select(OrderReport, Order)
+            .join(Order, Order.id == OrderReport.order_id)
+            .where(OrderReport.id == report_id)
+            .with_for_update(of=OrderReport)
+        ).first()
+        return None if row is None else (row[0], row[1])
+
+    def get_photo(self, identifier: uuid.UUID) -> PhotoRecord | None:
+        return self.session.get(Photo, identifier)

@@ -11,8 +11,10 @@ from app.domain.generation.entities import SystemFlag as SystemFlagRecord
 from app.domain.generation.entities import TemplateRun as TemplateRunRecord
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.photos.entities import Photo as PhotoRecord
+from app.domain.razbor.entities import OrderReport as OrderReportRecord
 from app.infrastructure.persistence.models import (
     Order,
+    OrderReport,
     OrderVideo,
     Photo,
     Product,
@@ -191,6 +193,9 @@ class SqlRepository(SqlPhotoSources):
 
     def add_generation(self, record: OrderVideoRecord) -> OrderVideoRecord:
         return self._persist(record, OrderVideo)
+
+    def add_order_report(self, record: OrderReportRecord) -> OrderReportRecord:
+        return self._persist(record, OrderReport)
 
     def delete_template(self, template_id: int) -> None:
         self.session.execute(
