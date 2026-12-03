@@ -33,6 +33,7 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
 from app.domain.photos.drafts import owns
 from app.domain.photos.status import is_ready
+from app.domain.razbor.entities import razbor_marker
 from app.domain.retention.policy import video_deadline
 from app.domain.statuses import ShareState
 
@@ -116,15 +117,16 @@ def place_order(
     product = _on_sale(session, product_slug)
     bindings = ordered_photos(product.fields, photo_inputs)
     photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
-    recipe = GenerationRecipe.model_validate(product.generation_config)
-    selected_model(model_catalog, recipe.model).check(
-        duration_s=product.duration_s,
-        resolution=recipe.resolution,
-        image_mode=recipe.image_mode,
-        photo_count=len(bindings),
-        reference_video=recipe.reference_video is not None,
-        audio=recipe.audio,
-    )
+    if razbor_marker(product.example_snapshot) is None:
+        recipe = GenerationRecipe.model_validate(product.generation_config)
+        selected_model(model_catalog, recipe.model).check(
+            duration_s=product.duration_s,
+            resolution=recipe.resolution,
+            image_mode=recipe.image_mode,
+            photo_count=len(bindings),
+            reference_video=recipe.reference_video is not None,
+            audio=recipe.audio,
+        )
     # Промпт собираем и проверяем текст покупателя до платежа.
     rendered = render(product.prompt, product.fields, inputs or {})
     try:

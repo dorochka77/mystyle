@@ -1010,3 +1010,30 @@ def test_lost_webhook_is_reconciled_from_provider(
     assert client.get(f"/api/orders/{o['id']}").json()["status"] == "paid"
     # Оплаченные и старые платежи больше не перечитываем.
     assert repo.pending_payment_ids(datetime.now(UTC) - timedelta(days=1)) == []
+
+
+def test_razbor_product_order_is_sealed_as_razbor(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _, s = env
+    s.add(
+        template(
+            id=2,
+            slug="razbor",
+            prompt="",
+            title="Разбор лица и стиля",
+            price_kopecks=19900,
+            duration_s=0,
+            category_id=1,
+            generation_config={"kind": "video", "model": "razbor/none"},
+            example_snapshot={"razbor": {"version": 1}},
+        )
+    )
+    s.commit()
+    body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
+    r = client.post("/api/orders", json=body)
+    assert r.status_code in (200, 201), r.text
+    order = s.get(Order, uuid.UUID(r.json()["id"]))
+    assert order is not None
+    assert order.recipe_snapshot["razbor"] == {"version": 1}
+    assert order.amount_kopecks == 19900

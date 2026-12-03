@@ -31,6 +31,7 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider, ProviderError, ProviderPayment
 from app.domain.photos.entities import Photo
 from app.domain.photos.status import is_ready
+from app.domain.razbor.entities import razbor_marker
 
 log = logging.getLogger(__name__)
 
@@ -264,6 +265,10 @@ def start_payment(
         "media_version": 1,
         "photos": [[key, str(identifier)] for key, identifier in bindings],
     }
+    marker = razbor_marker(product.example_snapshot)
+    if marker is not None:
+        # Разбор готовит отдельный конвейер; его версия запечатывается в покупке.
+        snapshot["razbor"] = deepcopy(marker)
     prompt = rendered.prompt
     inputs = [list(d) for d in rendered.details] if rendered.details else None
     order = session.matching_order(user_id, media_hash, product, prompt, gift is not None)
