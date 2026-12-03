@@ -1,5 +1,6 @@
 import { SiteFooter, SiteMenu } from "@/features/site/SiteMenu";
 import { Logo } from "@/shared/ui/Logo";
+import { HeroCollage, SampleReport } from "@/features/mystyle/Sample";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
 export const RAZBOR_PATH = "/s/razbor";
@@ -15,7 +16,7 @@ const WHAT = [
 
 const STEPS = [
   ["Загрузите одно фото", "Лицом к окну, при дневном свете, без фильтров."],
-  ["Оплатите 199 ₽", "Результат открывается только после оплаты."],
+  ["Оплатите разбор", "Цену покажем на шаге оплаты. Результат открывается только после оплаты."],
   ["Получите разбор", "Обычно это несколько минут. Страница обновится сама."],
 ] as const;
 
@@ -30,7 +31,8 @@ export function Landing() {
       </header>
 
       <main className="flex-1">
-        <section className="pt-6 pb-12 md:pt-12 md:pb-16">
+        <section className="grid items-center gap-10 pt-6 pb-12 md:grid-cols-2 md:pt-12 md:pb-16">
+          <div>
           <p className="eyebrow">Персональный разбор по одной фотографии</p>
           <h1 className="mt-3 max-w-3xl font-display text-feature leading-display uppercase md:text-hero">
             Какие <span className="rounded-media bg-pop px-2 box-decoration-clone">стрижки и цвета</span> идут именно вам
@@ -38,9 +40,6 @@ export function Landing() {
           <p className="mt-5 text-lead font-semibold md:max-w-intro">
             Загрузите одно фото и получите разбор с картинками: стрижки показаны на вашем лице.
             Для женщин и мужчин.
-          </p>
-          <p className="mt-6 inline-block -rotate-3 rounded-pill border-heavy border-ink bg-yellow px-4 py-1 font-display text-title">
-            199 ₽
           </p>
           <div>
             <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>
@@ -50,7 +49,11 @@ export function Landing() {
           <p className="mt-3 text-caption font-medium text-muted">
             Результат откроется после оплаты. Исходное фото удаляем после обработки.
           </p>
+          </div>
+          <HeroCollage />
         </section>
+
+        <SampleReport />
 
         <section aria-labelledby="what" className="pb-12">
           <h2 id="what" className="pb-5 font-display text-section uppercase">Что вы получите</h2>
