@@ -143,28 +143,11 @@ def level_from_L(L):
     return 10
 
 
-def shade_list(ctype, level):
-    """Оттенки не светлее текущих волос больше чем на 1 уровень, темнее можно до 2 уровней. Смелые цвета не предлагаем."""
+def shade_list(ctype):
+    """Оттенки цветотипа без ограничения по текущей светлоте волос: светлому можно предложить тёмный и наоборот, главное сочетание с кожей и глазами. Смелые цвета не предлагаем."""
     t = CT[ctype]
     base = [c for c in HCOL if (ctype in c["seasons"] or c["id"] in t["hair_shade_ids"])]
-    nat = [c for c in base if c["boldness"] != "смело"] or base
-    if isinstance(level, (int, float)):
-        for up, down in ((1, 1), (1, 2), (1, 3), (2, 4)):
-            near = [c for c in nat if -down <= c["level"] - level <= up]
-            if len(near) >= 3:
-                return near
-        # у светлого типа нет оттенков рядом с тёмными волосами: берём оттенки соседних типов того же времени года
-        fam = ctype.split("_")[-1]
-        ext = [
-            c
-            for c in HCOL
-            if c["boldness"] != "смело" and any(x.endswith("_" + fam) for x in c["seasons"])
-        ]
-        for up, down in ((1, 1), (1, 2), (1, 3)):
-            near = [c for c in ext if -down <= c["level"] - level <= up]
-            if len(near) >= 3:
-                return near
-    return nat
+    return [c for c in base if c["boldness"] != "смело"] or base
 
 
 def detect_gender(path):
@@ -200,11 +183,7 @@ def diversify(a, ctype, level):
     def dist(x, y):
         return float(np.linalg.norm(lab[x] - lab[y]))
 
-    pool = [
-        c["id"]
-        for c in shade_list(ctype, level)
-        if not isinstance(level, (int, float)) or abs(c["level"] - level) <= 2
-    ]
+    pool = [c["id"] for c in shade_list(ctype)]
     for _ in range(2):
         ids = [c["id"] for c in hc]
         pairs = sorted(((dist(ids[i], ids[j]), i, j) for i in range(3) for j in range(i + 1, 3)))
@@ -347,16 +326,11 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
         for c in HCOL
         if not types or any(t in c["seasons"] or c["id"] in CT[t]["hair_shade_ids"] for t in types)
     ]
-    if level is not None:
-        # Оттенки не дальше 2 уровней от замера; если осталось мало, расширяем до 3.
-        near = [c for c in shades if abs(c["level"] - level) <= 2]
-        shades = near if len(near) >= 3 else [c for c in shades if abs(c["level"] - level) <= 3]
     cat_c = "\n".join(
         f"{c['id']} | {c['name_ru']} | уровень {c['level']} | цветотипы: {','.join(c['seasons'])}"
         for c in shades
     )
     who = "Клиент мужчина. " if gender == "male" else ""
-    lvl_note = f"; замер даёт {level}, укажи именно его" if level is not None else ""
     if gender == "male":
         cat_b = "\n".join(
             f"{b['id']} | {b['name_ru']} | густота: {b['needs_density']} | подходит: {','.join(b['fits_face_shapes'])} | не подходит: {','.join(b['avoid_face_shapes']) or '-'}"
@@ -401,7 +375,7 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 {wear},
 "summary":"образ в трёх словах, до 60 знаков"}}
-Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10{lvl_note}. hair_colors ровно 3 из оттенков, где указан выбранный цветотип, уровень светлоты не дальше 2 от hair_level_now. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Светлоту волос клиента не учитывай: светлому можно предложить тёмный оттенок и наоборот, важно только сочетание с цветотипом, кожей и глазами. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
 def validate(a, gender="female", shape_id=None, types=None):
@@ -434,7 +408,6 @@ def validate(a, gender="female", shape_id=None, types=None):
     ):
         errs.append("haircuts_fit")
     hc = a.get("hair_colors") or []
-    lv = a.get("hair_level_now")
     if len(hc) != 3 or any(c.get("id") not in cid for c in hc):
         errs.append("hair_colors")
     else:
@@ -443,11 +416,6 @@ def validate(a, gender="female", shape_id=None, types=None):
             for c in hc
         ):
             errs.append("hair_colors_type")
-        if isinstance(lv, (int, float)):
-            if any(abs(cid[c["id"]]["level"] - lv) > 2 for c in hc):
-                errs.append("hair_colors_level")
-        else:
-            errs.append("hair_level_now")
     cl = a.get("clothing") or {}
     keys = (
         ("necklines", "glasses", "accessories")
