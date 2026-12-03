@@ -1,4 +1,4 @@
-# Пробный стенд MyStyle: один сервер, без домена и HTTPS, порт 8080, локальное хранилище MinIO.
+# Пробный стенд MyStyle: один сервер, без домена и HTTPS, порт 8080, локальное хранилище S3.
 # Не для боевых платежей: окружение local, генерация на заглушке, пока в .env не включён RouterAI.
 # Запуск: docker compose -p stylist -f infra/compose.stylist.yaml --env-file /opt/stylist/.env up -d --build
 name: stylist
@@ -11,12 +11,12 @@ x-env: &env
   VG_REDIS_URL: redis://redis:6379/0
   VG_SECRET_KEY: ${SECRET_KEY}
   VG_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-  VG_S3_ENDPOINT_URL: http://minio:9000
-  VG_S3_PUBLIC_ENDPOINT_URL: ${PUBLIC_URL:-http://138.124.117.45:8080}/media
+  VG_S3_ENDPOINT_URL: http://s3:9000
+  VG_S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_URL:-http://138.124.117.45:9000}
   VG_S3_REGION: us-east-1
   VG_S3_BUCKET: stylist
-  VG_S3_ACCESS_KEY: ${MINIO_USER}
-  VG_S3_SECRET_KEY: ${MINIO_PASSWORD}
+  VG_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  VG_S3_SECRET_KEY: ${S3_SECRET_KEY}
   VG_GENERATION_PROVIDER: ${GENERATION_PROVIDER:-mock}
   VG_ROUTERAI_API_KEY: ${ROUTERAI_API_KEY:-}
 
@@ -49,30 +49,16 @@ services:
       timeout: 3s
       retries: 20
 
-  minio:
-    image: minio/minio:latest
+  # Локальное S3-хранилище (SeaweedFS). Образы MinIO из публичных реестров убраны.
+  # Ключи лежат в /opt/stylist/s3.json на сервере и в репозиторий не попадают. Бакет создаёт само приложение.
+  s3:
+    image: chrislusf/seaweedfs:latest
     restart: unless-stopped
-    mem_limit: 256m
-    environment:
-      MINIO_ROOT_USER: ${MINIO_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
-    command: ["server", "/data"]
-    volumes: [miniodata:/data]
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  minio-bucket:
-    image: minio/mc:latest
-    restart: "no"
-    depends_on:
-      minio: { condition: service_healthy }
-    environment:
-      MINIO_USER: ${MINIO_USER}
-      MINIO_PASSWORD: ${MINIO_PASSWORD}
-    entrypoint: ["/bin/sh", "-c", "mc alias set s http://minio:9000 $$MINIO_USER $$MINIO_PASSWORD && mc mb -p s/stylist"]
+    mem_limit: 400m
+    command: ["server", "-dir=/data", "-s3", "-s3.port=9000", "-s3.config=/etc/s3.json", "-master.volumeSizeLimitMB=256", "-volume.max=30", "-ip.bind=0.0.0.0"]
+    volumes:
+      - s3data:/data
+      - ${S3_CONFIG:-/opt/stylist/s3.json}:/etc/s3.json:ro
 
   migrate:
     build: { context: ../backend, dockerfile: ../infra/docker/api.Dockerfile }
@@ -92,7 +78,6 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-      minio-bucket: { condition: service_completed_successfully }
 
   worker:
     init: true
@@ -139,17 +124,17 @@ services:
     depends_on:
       - api
 
-  # Только порт 8080 наружу, без HTTPS. /media отдаёт файлы из MinIO по подписанным ссылкам.
+  # Только порт 8080 наружу, без HTTPS. порт 9000 отдаёт файлы из хранилища по подписанным ссылкам (Host не меняем, иначе подпись не сойдётся).
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     mem_limit: 64m
-    ports: ["8080:8080"]
+    ports: ["8080:8080", "9000:9000"]
     volumes:
       - ./caddy/Caddyfile.stylist:/etc/caddy/Caddyfile:ro
-    depends_on: [api, web, minio]
+    depends_on: [api, web, s3]
 
 volumes:
   pgdata:
   redisdata:
-  miniodata:
+  s3data:

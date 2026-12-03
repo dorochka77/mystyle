@@ -10,12 +10,33 @@
 	handle /api/* {
 		reverse_proxy api:8000
 	}
-	handle_path /media/* {
-		reverse_proxy minio:9000 {
-			header_up Host minio:9000
-		}
-	}
 	handle {
 		reverse_proxy web:3000
+	}
+}
+
+# Хранилище для браузера: фото грузятся и картинки отдаются по подписанным ссылкам.
+# Host не переписываем: подпись считается по адресу, который видит браузер.
+:9000 {
+	header {
+		Access-Control-Allow-Origin "*"
+		Access-Control-Allow-Methods "GET, PUT, POST, HEAD, OPTIONS"
+		Access-Control-Allow-Headers "*"
+		Access-Control-Expose-Headers "ETag"
+		defer
+	}
+	@preflight method OPTIONS
+	handle @preflight {
+		respond 204
+	}
+	handle {
+		request_body {
+			max_size 30MB
+		}
+		reverse_proxy s3:9000 {
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+		}
 	}
 }
