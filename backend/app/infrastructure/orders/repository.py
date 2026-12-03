@@ -11,10 +11,12 @@ from app.domain.generation.entities import OrderVideo as OrderVideoRecord
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.orders.entities import OrderPhoto as OrderPhotoRecord
 from app.domain.payments.entities import PaymentAttempt as PaymentAttemptRecord
+from app.domain.razbor.entities import OrderReport as OrderReportRecord
 from app.infrastructure.catalog.repo import on_sale
 from app.infrastructure.persistence.models import (
     Order,
     OrderPhoto,
+    OrderReport,
     OrderVideo,
     PaymentAttempt,
     Product,
@@ -68,6 +70,11 @@ class SqlRepository(SqlPhotoSources):
     def generation_for_order(self, order_id: uuid.UUID) -> OrderVideoRecord | None:
         return self.session.scalars(
             select(OrderVideo).where(OrderVideo.order_id == order_id)
+        ).first()
+
+    def report_for_order(self, order_id: uuid.UUID) -> OrderReportRecord | None:
+        return self.session.scalars(
+            select(OrderReport).where(OrderReport.order_id == order_id)
         ).first()
 
     def sale_product(self, slug: str) -> ProductRecord | None:

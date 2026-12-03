@@ -225,6 +225,48 @@ def order_video(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Vid
     return _video_file(session, _owned_order(session, order_id, viewer))
 
 
+@dataclass(frozen=True)
+class RazborView:
+    status: str
+    step: str
+    images_done: int
+    images_total: int
+    # Текст и картинки отдаём только после успеха: до этого клиент видит один прогресс.
+    report: dict[str, object] | None
+    image_variants: list[str]
+    retake_reason: str | None
+    failed: bool
+
+
+def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> RazborView:
+    """Ход и итог разбора, только владельцу уже оплаченного заказа."""
+    order = _owned_order(session, order_id, viewer)
+    report = session.report_for_order(order.id) if order.paid_at is not None else None
+    if report is None:
+        raise NotFoundError("not_found")
+    done = report.status == "succeeded"
+    error = report.error or ""
+    return RazborView(
+        status=report.status,
+        step=report.step,
+        images_done=report.images_done,
+        images_total=report.images_total,
+        report=report.report if done else None,
+        image_variants=sorted((report.image_keys or {}).keys()),
+        retake_reason=error.removeprefix("retake:") if error.startswith("retake:") else None,
+        failed=report.status == "failed",
+    )
+
+
+def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, viewer: Viewer) -> str:
+    order = _owned_order(session, order_id, viewer)
+    report = session.report_for_order(order.id) if order.paid_at is not None else None
+    key = (report.image_keys or {}).get(variant) if report is not None else None
+    if key is None:
+        raise NotFoundError("not_found")
+    return key
+
+
 def _shared_order(session: Repository, token: str) -> Order:
     if not (16 <= len(token) <= 64):
         raise NotFoundError("not_found")

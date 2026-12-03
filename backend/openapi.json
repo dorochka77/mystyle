@@ -2183,6 +2183,77 @@
         "title": "ProductPatch",
         "type": "object"
       },
+      "RazborOut": {
+        "properties": {
+          "image_variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Image Variants",
+            "type": "array"
+          },
+          "images_done": {
+            "title": "Images Done",
+            "type": "integer"
+          },
+          "images_total": {
+            "title": "Images Total",
+            "type": "integer"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "retake_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retake Reason"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "check",
+              "analysis",
+              "draw",
+              "done"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "step",
+          "images_done",
+          "images_total",
+          "image_variants"
+        ],
+        "title": "RazborOut",
+        "type": "object"
+      },
       "RefundIn": {
         "properties": {
           "reason": {
@@ -7926,6 +7997,209 @@
           "orders"
         ],
         "x-roles": [
+          "buyer"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/razbor": {
+      "get": {
+        "description": "Ход разбора для экрана ожидания. Текст разбора приходит только когда он готов.",
+        "operationId": "orders_get_order_razbor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RazborOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {}
+        ],
+        "summary": "Get Order Razbor",
+        "tags": [
+          "orders"
+        ],
+        "x-roles": [
+          "guest",
+          "buyer"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/razbor/images/{variant}": {
+      "get": {
+        "description": "Картинка разбора владельцу: редирект на подписанную ссылку S3.",
+        "operationId": "orders_get_order_razbor_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variant",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Редирект на короткоживущую подписанную ссылку на файл",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {}
+        ],
+        "summary": "Get Order Razbor Image",
+        "tags": [
+          "orders"
+        ],
+        "x-roles": [
+          "guest",
           "buyer"
         ]
       }

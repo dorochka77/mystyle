@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.auth.deps import UserId
@@ -28,8 +28,10 @@ from app.application.orders.service import (
     OrderView,
     Viewer,
     my_order_views,
+    order_razbor,
     order_video,
     place_order,
+    razbor_image_key,
     resume_order_payment,
     shared_video_file,
     show_order,
@@ -302,3 +304,48 @@ def get_shared_video_file(
         f"videograph.{video.key.rsplit('.', 1)[-1]}" if download else None,
         expires_at=video.expires_at,
     )
+
+
+class RazborOut(BaseModel):
+    status: Literal["queued", "running", "succeeded", "failed"]
+    step: Literal["check", "analysis", "draw", "done"]
+    images_done: int
+    images_total: int
+    report: dict[str, object] | None = None
+    image_variants: list[str]
+    # Если фото не подошло: причина, по которой клиент переснимает (too_dark, no_face и т. п.).
+    retake_reason: str | None = None
+
+
+@router.get("/orders/{order_id}/razbor")
+def get_order_razbor(
+    order_id: uuid.UUID,
+    session: DB,
+    user_id: UserId,
+    draft: DraftCookie = None,
+) -> RazborOut:
+    """Ход разбора для экрана ожидания. Текст разбора приходит только когда он готов."""
+    view = order_razbor(session, order_id, Viewer(user_id, draft))
+    return RazborOut(
+        status=view.status,  # type: ignore[arg-type]
+        step=view.step,  # type: ignore[arg-type]
+        images_done=view.images_done,
+        images_total=view.images_total,
+        report=view.report,
+        image_variants=view.image_variants,
+        retake_reason=view.retake_reason,
+    )
+
+
+@router.get("/orders/{order_id}/razbor/images/{variant}")
+def get_order_razbor_image(
+    order_id: uuid.UUID,
+    variant: Annotated[str, Path(pattern=r"^[a-z0-9_-]{1,64}$")],
+    session: DB,
+    storage: Storage,
+    user_id: UserId,
+    draft: DraftCookie = None,
+) -> Response:
+    """Картинка разбора владельцу: редирект на подписанную ссылку S3."""
+    key = razbor_image_key(session, order_id, variant, Viewer(user_id, draft))
+    return redirect_to(storage, key)

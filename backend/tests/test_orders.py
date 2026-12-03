@@ -471,6 +471,53 @@ def test_video_redirects_owner_to_s3(env: tuple[TestClient, FlakyProvider, Sessi
     assert client.get(url).status_code == 404
 
 
+def test_razbor_progress_and_images_only_for_paid_owner(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    from app.infrastructure.persistence.models import OrderReport
+    from app.infrastructure.photos.s3 import MemoryStorage, get_storage
+
+    client, _, s = env
+    storage = MemoryStorage()
+    client.app.dependency_overrides[get_storage] = lambda: storage  # type: ignore[attr-defined]
+    photo = add_photo(s)
+    oid = client.post("/api/orders", json=order_body(photo)).json()["id"]
+    url = f"/api/orders/{oid}/razbor"
+    order = s.get(Order, uuid.UUID(oid))
+    assert order is not None
+    s.add(
+        OrderReport(
+            id=uuid.uuid4(),
+            order_id=order.id,
+            status="running",
+            step="draw",
+            images_done=2,
+            images_total=7,
+            report={"face": "oval"},
+            image_keys={"lob": f"orders/{oid}/razbor/lob.jpg"},
+            cost_kopecks=0,
+        )
+    )
+    s.commit()
+    # До оплаты разбора для клиента не существует.
+    assert client.get(url).status_code == 404
+    order.paid_at = datetime.now(UTC)
+    s.commit()
+    body = client.get(url).json()
+    assert (body["status"], body["step"]) == ("running", "draw")
+    assert (body["images_done"], body["images_total"]) == (2, 7)
+    assert body["report"] is None  # текст только по готовности
+    assert body["image_variants"] == ["lob"]
+    r = client.get(url + "/images/lob", follow_redirects=False)
+    assert r.status_code == 302
+    assert r.headers["location"] == f"https://s3.test/orders/{oid}/razbor/lob.jpg"
+    assert client.get(url + "/images/missing").status_code == 404
+    who["id"] = OTHER
+    client.cookies.set(DRAFT_COOKIE, "x" * 40)
+    assert client.get(url).status_code == 404
+    assert client.get(url + "/images/lob").status_code == 404
+
+
 def test_generic_order_snapshots_rendered_prompt(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:

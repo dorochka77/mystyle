@@ -11,6 +11,7 @@ from app.domain.generation.entities import OrderVideo as OrderVideoRecord
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.orders.entities import OrderPhoto as OrderPhotoRecord
 from app.domain.payments.entities import PaymentAttempt as PaymentAttemptRecord
+from app.domain.razbor.entities import OrderReport as OrderReportRecord
 
 
 class Repository(PhotoSources, Protocol):
@@ -21,6 +22,7 @@ class Repository(PhotoSources, Protocol):
         self, user_id: uuid.UUID, media_hash: str, product: ProductRecord, prompt: str, gift: bool
     ) -> OrderRecord | None: ...
     def generation_for_order(self, order_id: uuid.UUID) -> OrderVideoRecord | None: ...
+    def report_for_order(self, order_id: uuid.UUID) -> OrderReportRecord | None: ...
     def sale_product(self, slug: str) -> ProductRecord | None: ...
     def customer_orders(
         self, user_id: uuid.UUID, limit: int, offset: int
