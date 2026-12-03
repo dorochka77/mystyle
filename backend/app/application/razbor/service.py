@@ -100,7 +100,12 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         log.exception("razbor photo load failed order=%s", order.id)
         _fail(session, r, order, "photo_unavailable")
         return
-    refusal = deps.check_photo(data)
+    try:
+        refusal = deps.check_photo(data)
+    except Exception:
+        log.exception("razbor photo check failed order=%s", order.id)
+        _fail(session, r, order, "check_failed")
+        return
     if refusal is not None:
         _fail(session, r, order, f"retake:{refusal}")
         return
