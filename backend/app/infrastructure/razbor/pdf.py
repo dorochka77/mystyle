@@ -10,22 +10,20 @@ from typing import Any
 from PIL import Image
 
 _FONTS = Path(__file__).parent / "pdf_fonts"
-_CYR = "U+0400-04FF, U+2116"
-_LAT = "U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2212"
 
 
 def _font_css() -> str:
-    """Unbounded лежит одним статичным файлом: у переменных шрифтов кириллица ломалась."""
-    unbounded = (_FONTS / "unbounded-700.woff2").as_uri()
-    out = [
-        f"@font-face{{font-family:'Unbounded';font-weight:100 900;"
-        f"src:url({unbounded}) format('woff2')}}"
-    ]
-    for suffix, rng in (("cyr", _CYR), ("lat", _LAT)):
-        path = (_FONTS / f"montserrat-{suffix}.woff2").as_uri()
+    """Все шрифты статичные и целые: у переменных с unicode-range на сервере пропадали знаки и цифры."""
+    out = []
+    for family, name, lo, hi in (
+        ("Unbounded", "unbounded-700", 100, 900),
+        ("Montserrat", "montserrat-400", 100, 500),
+        ("Montserrat", "montserrat-700", 600, 900),
+    ):
+        path = (_FONTS / f"{name}.woff2").as_uri()
         out.append(
-            f"@font-face{{font-family:'Montserrat';font-weight:100 900;"
-            f"src:url({path}) format('woff2');unicode-range:{rng}}}"
+            f"@font-face{{font-family:'{family}';font-weight:{lo} {hi};"
+            f"src:url({path}) format('woff2')}}"
         )
     return "".join(out)
 
