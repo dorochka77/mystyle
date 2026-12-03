@@ -1,0 +1,18 @@
+FROM python:3.13-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
+# FFmpeg: проверка готовых роликов (ffprobe) и пробная генерация без денег.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /srv
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY app ./app
+COPY main.py worker.py ./
+COPY migrations ./migrations
+COPY alembic.ini ./
+RUN uv sync --frozen --no-dev && useradd --system --uid 10001 app
+USER app
+ENV PATH="/srv/.venv/bin:$PATH"
+EXPOSE 8000
+CMD ["python", "-m", "app.infrastructure.serve"]

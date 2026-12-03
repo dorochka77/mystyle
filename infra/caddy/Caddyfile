@@ -1,0 +1,29 @@
+# Production HTTPS для myfacevideo.ru (автоматический Let's Encrypt через Caddy).
+www.myfacevideo.ru {
+	redir https://myfacevideo.ru{uri} permanent
+}
+
+myfacevideo.ru {
+	encode zstd gzip
+	# Пример витрины и ролик-референс из Студии бывают тяжёлыми (iPhone, 4K); остальным хватает 25 МБ.
+	@large_admin path /api/admin/reference-videos /api/admin/templates/*/example
+	request_body @large_admin {
+		max_size 200MB
+	}
+	@regular not path /api/admin/reference-videos /api/admin/templates/*/example
+	request_body @regular {
+		max_size 25MB
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

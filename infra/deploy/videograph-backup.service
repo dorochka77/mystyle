@@ -1,0 +1,12 @@
+# Ночная резервная копия PostgreSQL Videograph: локально 7 дней, в backup-S3 30 дней.
+# Установка: infra/deploy/install-backup-timer.sh (root).
+[Unit]
+Description=Videograph PostgreSQL backup
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/videograph/current/infra/deploy/backup.sh nightly
+Nice=10
+IOSchedulingClass=idle

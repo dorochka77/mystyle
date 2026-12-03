@@ -1,0 +1,11 @@
+node_modules
+.next
+coverage
+playwright-report
+
+# Никогда не отправляем локальные секреты в Docker build context.
+.env
+.env.*
+*.pem
+*.key
+.git

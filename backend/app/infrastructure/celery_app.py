@@ -1,0 +1,345 @@
+"""Celery worker. Задачи подтверждаются после выполнения, чтобы пережить падение worker."""
+
+import json
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+
+from celery import Celery
+from redis import Redis
+from redis.exceptions import LockError
+
+from app.application.auth.mail import Mail, MailError
+from app.infrastructure.config import get_settings
+from app.infrastructure.generation.catalog import video_models
+from app.infrastructure.generation.images import prepare_images
+from app.infrastructure.generation.media import probe_duration
+from app.infrastructure.generation.repository import SqlRepository as OrderVideoRepository
+from app.infrastructure.process_size import worker_concurrency
+from app.infrastructure.retention.repository import SqlRepository as RetentionRepository
+
+settings = get_settings()
+
+celery_app = Celery("videograph", broker=str(settings.redis_url), backend=None)
+celery_app.conf.update(
+    worker_concurrency=worker_concurrency(),
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
+    task_serializer="json",
+    accept_content=["json"],
+    timezone="UTC",
+    broker_connection_retry_on_startup=True,
+    beat_schedule={
+        # Сроки хранения из политики: фото без заказа и старые коды входа.
+        "purge-expired": {"task": "videograph.purge_expired", "schedule": 3600.0},
+        # Доставка заданий из БД в Redis; потерянное задание попадёт в очередь снова.
+        "process-order-videos": {"task": "videograph.process_order_videos", "schedule": 15.0},
+        "process-photo-uploads": {"task": "videograph.enqueue_photo_uploads", "schedule": 15.0},
+        "process-receipts": {"task": "videograph.process_receipts", "schedule": 30.0},
+        # Подстраховка к уведомлениям ЮKassa: перечитываем ждущие платежи у неё самой.
+        "reconcile-payments": {"task": "videograph.reconcile_payments", "schedule": 30.0},
+        # GIF-превью для видео, опубликованных до появления превью.
+        "backfill-previews": {"task": "videograph.backfill_previews", "schedule": 120.0},
+    },
+)
+
+
+@celery_app.task(name="videograph.ping")
+def ping() -> str:
+    return "pong"
+
+
+@celery_app.task(name="videograph.purge_expired")
+def purge_expired() -> list[int]:
+    from app.application.retention.service import purge, purge_orders, purge_template_runs_sources
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.photos.s3 import get_storage
+
+    storage = get_storage()
+    with get_sessionmaker()() as session:
+        photos, codes = purge(RetentionRepository(session), storage.delete)
+        orders = purge_orders(RetentionRepository(session), storage.delete)
+        template_run_sources = purge_template_runs_sources(
+            RetentionRepository(session), storage.delete
+        )
+        return [photos, codes, orders, template_run_sources]
+
+
+@celery_app.task(name="videograph.process_order_videos")
+def process_order_videos() -> int:
+    """Диспетчер не ждёт моделей: один ID — одно независимое задание."""
+    from sqlalchemy import case, select
+
+    from app.application.generation.service import enqueue_paid, retry_ready_mail
+    from app.infrastructure.generation.runner import build_deps
+    from app.infrastructure.persistence.models import OrderVideo, TemplateRun
+    from app.infrastructure.persistence.session import get_sessionmaker
+
+    with get_sessionmaker()() as session:
+        enqueue_paid(OrderVideoRepository(session), build_deps(session))
+        # Письма «ролик готов», не ушедшие из-за сбоя почты.
+        retry_ready_mail(OrderVideoRepository(session), build_deps(session))
+        orders = session.scalars(
+            select(OrderVideo.id)
+            .where(OrderVideo.status.in_(("queued", "submitting", "running")))
+            .order_by(
+                case((OrderVideo.status == "running", 0), else_=1),
+                OrderVideo.created_at,
+                OrderVideo.id,
+            )
+        ).all()
+        trials = session.scalars(
+            select(TemplateRun.id)
+            .where(TemplateRun.status.in_(("queued", "submitting", "running")))
+            .order_by(
+                case((TemplateRun.status == "running", 0), else_=1),
+                TemplateRun.created_at,
+                TemplateRun.id,
+            )
+        ).all()
+    for gid in orders:
+        process_generation.delay(str(gid))
+    for rid in trials:
+        process_template_run.delay(str(rid))
+    return len(orders) + len(trials)
+
+
+@celery_app.task(name="videograph.backfill_previews")
+def backfill_previews() -> int:
+    from sqlalchemy import select
+
+    from app.application.catalog.service import preview_key_for
+    from app.infrastructure.generation.media import InvalidVideoError, extract_preview
+    from app.infrastructure.persistence.models import Product
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.photos.s3 import get_storage
+
+    storage = get_storage()
+    with get_sessionmaker()() as session:
+        rows = session.execute(select(Product.poster_s3_key, Product.example_video_s3_key)).all()
+    made = 0
+    for poster, video in rows:
+        if video.rsplit(".", 1)[-1].lower() not in {"mp4", "webm", "mov"}:
+            continue
+        key = preview_key_for(poster)
+        if storage.exists(key):
+            continue
+        try:
+            storage.put(key, extract_preview(storage.get(video)), "video/mp4")
+            made += 1
+        except (InvalidVideoError, OSError):
+            continue
+    return made
+
+
+@celery_app.task(name="videograph.reconcile_payments")
+def reconcile_payments() -> int:
+    from app.application.orders.payments import reconcile_pending
+    from app.infrastructure.orders.repository import SqlRepository as OrdersRepository
+    from app.infrastructure.payments.factory import make_payment_provider
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.receipts.repository import SqlRepository as ReceiptsRepository
+
+    with job_lock("payments", "reconcile") as acquired:
+        if not acquired:
+            return 0
+        with get_sessionmaker()() as session:
+            return reconcile_pending(
+                OrdersRepository(session), make_payment_provider(), ReceiptsRepository(session)
+            )
+
+
+@celery_app.task(name="videograph.process_receipts")
+def process_receipts() -> int:
+    """Register due NPD receipts, deliver email links, and annul after recorded refunds."""
+    from app.application.receipts.readiness import ReceiptsReadiness
+    from app.application.receipts.service import (
+        enqueue_missing,
+        enqueue_refund_cancellations,
+        process_one,
+    )
+    from app.infrastructure.auth.mailer import get_smtp_mailer
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.receipts.nalog import NalogClient
+    from app.infrastructure.receipts.repository import SqlRepository as ReceiptsRepository
+
+    settings = get_settings()
+    with get_sessionmaker()() as session:
+        repo = ReceiptsRepository(session)
+        enqueue_missing(repo)
+        enqueue_refund_cancellations(repo)
+        ids = repo.due_ids()
+    processed = 0
+    inn = settings.npd_inn
+    password = settings.npd_password.get_secret_value() if settings.npd_password else None
+    for receipt_id in ids:
+        with job_lock("receipt", str(receipt_id)) as acquired:
+            if not acquired:
+                continue
+            with get_sessionmaker()() as session:
+                repo = ReceiptsRepository(session)
+                gateway = NalogClient(
+                    inn=inn,
+                    password=password,
+                    secret=settings.secret_key.get_secret_value(),
+                    store=repo,
+                )
+                readiness = ReceiptsReadiness.from_settings(settings)
+                if process_one(repo, gateway, get_smtp_mailer(), receipt_id, readiness=readiness):
+                    processed += 1
+    return processed
+
+
+@contextmanager
+def job_lock(kind: str, job_id: str) -> Iterator[bool]:
+    # TTL больше жёсткого срока жизни задачи (180 с). Зависший процесс завершится раньше,
+    # чем другой worker получит замок. Чужой замок никогда не снимаем.
+    lock = Redis.from_url(str(settings.redis_url)).lock(
+        f"vg:{kind}:{job_id}", timeout=240, blocking=False
+    )
+    acquired = lock.acquire()
+    try:
+        yield acquired
+    finally:
+        if acquired:
+            with suppress(LockError):
+                lock.release()
+
+
+@celery_app.task(name="videograph.process_generation", time_limit=180, soft_time_limit=150)
+def process_generation(generation_id: str) -> bool:
+    from app.application.generation.service import process_one
+    from app.infrastructure.generation.runner import build_deps
+    from app.infrastructure.persistence.session import get_sessionmaker
+
+    gid = uuid.UUID(generation_id)
+    with job_lock("generation", str(gid)) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            process_one(
+                OrderVideoRepository(session),
+                build_deps(session),
+                gid,
+                model_catalog=video_models,
+                prepare_images=prepare_images,
+                probe_duration=probe_duration,
+            )
+    return True
+
+
+@celery_app.task(name="videograph.process_template_run", time_limit=180, soft_time_limit=150)
+def process_template_run(run_id: str) -> bool:
+    from app.application.generation.template_runs import process_one
+    from app.infrastructure.generation.runner import build_template_run_deps
+    from app.infrastructure.persistence.session import get_sessionmaker
+
+    rid = uuid.UUID(run_id)
+    with job_lock("sandbox", str(rid)) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            process_one(
+                OrderVideoRepository(session),
+                build_template_run_deps(session),
+                rid,
+                model_catalog=video_models,
+                prepare_images=prepare_images,
+                probe_duration=probe_duration,
+            )
+    return True
+
+
+MAIL_TTL_SECONDS = 600
+
+
+def enqueue_mail(mail: Mail) -> None:
+    """Письмо кладётся в Redis, в очередь идёт только ключ — код входа не попадает в логи Celery."""
+    payload = json.dumps(
+        {"to": mail.to, "subject": mail.subject, "text": mail.text, "html": mail.html}
+    )
+    key = f"vg:mail:{uuid.uuid4()}"
+    Redis.from_url(str(settings.redis_url)).setex(key, MAIL_TTL_SECONDS, payload)
+    send_queued_mail.delay(key)
+
+
+@celery_app.task(
+    name="videograph.send_mail",
+    autoretry_for=(MailError,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 8},
+)
+def send_queued_mail(key: str) -> None:
+    from app.application.auth.mail import Mail, MailError
+    from app.infrastructure.auth.mailer import get_smtp_mailer
+
+    raw = Redis.from_url(str(settings.redis_url)).get(key)
+    if not raw:
+        return
+    data = json.loads(raw)
+    try:
+        get_smtp_mailer().send(
+            Mail(to=data["to"], subject=data["subject"], text=data["text"], html=data.get("html"))
+        )
+    except MailError:
+        raise
+    Redis.from_url(str(settings.redis_url)).delete(key)
+
+
+@celery_app.task(name="videograph.enqueue_photo_uploads")
+def enqueue_photo_uploads() -> int:
+    """Подхватить подтверждение фото, если задача воркера потерялась."""
+    from sqlalchemy import select
+
+    from app.domain.photos.status import PROCESSING
+    from app.infrastructure.persistence.models import Photo
+    from app.infrastructure.persistence.session import get_sessionmaker
+
+    with get_sessionmaker()() as session:
+        ids = list(session.scalars(select(Photo.id).where(Photo.status == PROCESSING)))
+    for photo_id in ids:
+        process_photo_upload.delay(str(photo_id))
+    return len(ids)
+
+
+@celery_app.task(name="videograph.process_photo_upload", time_limit=180, soft_time_limit=150)
+def process_photo_upload(upload_id: str) -> bool:
+    from app.application.photos.service import (
+        mark_checked,
+        mark_failed,
+        normalize_upload,
+        store_normalized,
+    )
+    from app.application.photos.uploads import upload_key
+    from app.domain.errors import RejectedError, TooLargeError
+    from app.domain.photos.status import CHECKED, PROCESSING
+    from app.infrastructure.config import get_settings
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.photos.repo import SqlPhotoRepo
+    from app.infrastructure.photos.s3 import get_storage
+
+    del get_settings
+    pid = uuid.UUID(upload_id)
+    with job_lock("photo", str(pid)) as acquired:
+        if not acquired:
+            return False
+        storage = get_storage()
+        with get_sessionmaker()() as session:
+            repo = SqlPhotoRepo(session)
+            repo.lock_upload(pid)
+            photo = repo.get(pid)
+            if photo is None or photo.status != PROCESSING:
+                return photo is not None and photo.status == CHECKED
+            repo.commit()
+        try:
+            normalized = normalize_upload(storage, pid)
+            key = store_normalized(storage, pid, normalized)
+        except (TooLargeError, RejectedError) as e:
+            with get_sessionmaker()() as session:
+                mark_failed(SqlPhotoRepo(session), storage, pid, e.code)
+            return False
+        with get_sessionmaker()() as session:
+            mark_checked(SqlPhotoRepo(session), pid, normalized, key)
+        storage.delete(upload_key(pid))
+    return True

@@ -1,0 +1,283 @@
+"""Сценарии заказа: оформить, показать владельцу, отдать ролик, открытка для получателя."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from app.application.config import AppConfig
+from app.application.generation.catalog import ModelCatalog, selected_model
+from app.application.generation.service import is_photo
+from app.application.orders.payments import (
+    PaymentUnavailableError,
+    Reopener,
+    ensure_payment,
+    last_attempt,
+    start_payment,
+)
+from app.application.orders.ports import Repository
+from app.application.photos.attachments import owned_sources
+from app.application.receipts.ports import ReceiptsOutbox
+from app.domain.catalog.entities import Product
+from app.domain.catalog.fields import render
+from app.domain.catalog.media import ordered_photos
+from app.domain.catalog.recipe import GenerationRecipe
+from app.domain.errors import (
+    LoginRequiredError,
+    NotFoundError,
+    RejectedError,
+    UnavailableError,
+)
+from app.domain.generation.entities import OrderVideo
+from app.domain.orders.entities import SOURCE_ADMIN, Order
+from app.domain.payments.entities import PaymentAttempt
+from app.domain.payments.provider import PaymentProvider
+from app.domain.photos.drafts import owns
+from app.domain.photos.status import is_ready
+from app.domain.retention.policy import video_deadline
+from app.domain.statuses import ShareState
+
+
+@dataclass(frozen=True)
+class Viewer:
+    """Кто смотрит: аккаунт и/или черновик браузера."""
+
+    user_id: uuid.UUID | None
+    draft: str | None
+
+
+@dataclass(frozen=True)
+class GiftText:
+    sender: str
+    message: str | None
+
+
+@dataclass
+class OrderView:
+    order: Order
+    attempt: PaymentAttempt | None
+    video_ready: bool
+    video_expires_at: datetime | None
+
+
+def _generation(session: Repository, order: Order) -> OrderVideo | None:
+    return session.generation_for_order(order.id)
+
+
+def _view(session: Repository, order: Order, attempt: PaymentAttempt | None) -> OrderView:
+    generation = _generation(session, order) if order.status == "fulfilled" else None
+    expires_at = _deadline(order, generation) if generation is not None else None
+    ready = bool(
+        generation is not None
+        and generation.video_s3_key
+        and expires_at
+        and datetime.now(UTC) < expires_at
+    )
+    return OrderView(order, attempt, ready, expires_at)
+
+
+def _deadline(order: Order, generation: OrderVideo) -> datetime:
+    return video_deadline(generation.finished_at, order.paid_at, order.created_at)
+
+
+def _on_sale(session: Repository, slug: str) -> Product:
+    product = session.sale_product(slug)
+    if product is None:
+        raise NotFoundError("product_not_found")
+    return product
+
+
+def _clean_gift(gift: GiftText | None) -> tuple[str, str | None] | None:
+    if gift is None:
+        return None
+    sender = " ".join(gift.sender.split())
+    if not sender:
+        raise RejectedError("gift_sender_required")
+    return sender, (gift.message or "").strip() or None
+
+
+def place_order(
+    session: Repository,
+    provider: PaymentProvider,
+    viewer: Viewer,
+    *,
+    product_slug: str,
+    gift: GiftText | None,
+    inputs: dict[str, str] | None = None,
+    photo_inputs: dict[str, list[uuid.UUID]],
+    model_catalog: ModelCatalog,
+    settings: AppConfig,
+    receipts: ReceiptsOutbox | None = None,
+    reopen: Reopener | None = None,
+) -> OrderView:
+    # Чек и ссылка на ролик уходят на почту аккаунта, поэтому платить можно только после входа.
+    user_id = viewer.user_id
+    if user_id is None:
+        raise LoginRequiredError("login_required")
+    product = _on_sale(session, product_slug)
+    bindings = ordered_photos(product.fields, photo_inputs)
+    photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
+    recipe = GenerationRecipe.model_validate(product.generation_config)
+    selected_model(model_catalog, recipe.model).check(
+        duration_s=product.duration_s,
+        resolution=recipe.resolution,
+        image_mode=recipe.image_mode,
+        photo_count=len(bindings),
+        reference_video=recipe.reference_video is not None,
+        audio=recipe.audio,
+    )
+    # Промпт собираем и проверяем текст покупателя до платежа.
+    rendered = render(product.prompt, product.fields, inputs or {})
+    try:
+        order, attempt = start_payment(
+            session,
+            provider,
+            user_id=user_id,
+            draft_hash=photos[0].draft_token_hash if photos else "authenticated",
+            photo=photos[0] if photos else None,
+            bindings=bindings,
+            product=product,
+            gift=_clean_gift(gift),
+            rendered=rendered,
+            settings=settings,
+            receipts=receipts,
+        )
+    except PaymentUnavailableError as e:
+        raise UnavailableError("payment_unavailable") from e
+    return _view(session, order, attempt)
+
+
+def my_orders(
+    session: Repository, user_id: uuid.UUID | None, limit: int, offset: int
+) -> tuple[list[Order], int]:
+    """«Мои видео»: страница заказов, новые сверху. Старые не отбрасываются."""
+    if user_id is None:
+        raise LoginRequiredError("login_required")
+    return session.customer_orders(user_id, limit, offset)
+
+
+def my_order_views(
+    session: Repository, user_id: uuid.UUID | None, limit: int, offset: int
+) -> tuple[list[OrderView], int]:
+    """Страница «Мои видео» с готовностью ролика. Скачивание — на странице заказа."""
+    orders, total = my_orders(session, user_id, limit, offset)
+    return [_view(session, o, None) for o in orders], total
+
+
+def _owned_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Order:
+    order = session.get_order(order_id)
+    # Чужой и несуществующий заказ неотличимы.
+    if order is None or not owns(
+        order.draft_token_hash, order.user_id, viewer.draft, viewer.user_id
+    ):
+        raise NotFoundError("not_found")
+    return order
+
+
+def show_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> OrderView:
+    """Только чтение из БД: статус оплаты меняет уведомление ЮKassa, не этот запрос."""
+    order = _owned_order(session, order_id, viewer)
+    return _view(session, order, last_attempt(session, order))
+
+
+def resume_order_payment(
+    session: Repository,
+    provider: PaymentProvider,
+    order_id: uuid.UUID,
+    viewer: Viewer,
+    receipts: ReceiptsOutbox | None = None,
+    reopen: Reopener | None = None,
+) -> OrderView:
+    if viewer.user_id is None:
+        raise LoginRequiredError("login_required")
+    order = _owned_order(session, order_id, viewer)
+    bindings = session.order_bindings(order)
+    photos = session.lock_photos([identifier for _, identifier in bindings])
+    if order.status == "awaiting_payment" and (
+        len(photos) != len(bindings) or any(not is_ready(p.status) for p in photos.values())
+    ):
+        raise NotFoundError("photo_not_found")
+    try:
+        order, attempt = ensure_payment(session, provider, order, receipts, reopen=reopen)
+    except PaymentUnavailableError as error:
+        raise UnavailableError("payment_unavailable") from error
+    session.commit()
+    return _view(session, order, attempt)
+
+
+@dataclass(frozen=True)
+class VideoFile:
+    key: str
+    expires_at: datetime
+
+
+def _video_file(session: Repository, order: Order) -> VideoFile:
+    generation = _generation(session, order)
+    if order.status != "fulfilled" or generation is None or not generation.video_s3_key:
+        raise NotFoundError("not_found")
+    deadline = _deadline(order, generation)
+    if datetime.now(UTC) >= deadline:
+        raise NotFoundError("not_found")
+    return VideoFile(generation.video_s3_key, deadline)
+
+
+def order_video(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> VideoFile:
+    """Готовый файл с датой окончания доступа, только владельцу заказа."""
+    return _video_file(session, _owned_order(session, order_id, viewer))
+
+
+def _shared_order(session: Repository, token: str) -> Order:
+    if not (16 <= len(token) <= 64):
+        raise NotFoundError("not_found")
+    order = session.shared_order(token)
+    # До оплаты публичной страницы заказа не существует.
+    if (
+        order is None
+        or order.paid_at is None
+        or order.status in ("awaiting_payment", "canceled")
+        or order.source == SOURCE_ADMIN
+    ):
+        raise NotFoundError("not_found")
+    return order
+
+
+@dataclass(frozen=True)
+class SharedVideoView:
+    sender: str | None
+    message: str | None
+    product_title: str
+    # preparing — ещё не готов, ready — можно смотреть, expired — срок хранения истёк.
+    state: ShareState
+    video_expires_at: datetime | None
+    # Видео всё ещё продаётся — получателю ссылка «Сделать такое же со своим лицом».
+    product_slug: str | None = None
+    kind: str = "video"
+
+
+def show_shared_video(session: Repository, token: str) -> SharedVideoView:
+    """Ролик для получателя: без входа, по секретной ссылке."""
+    order = _shared_order(session, token)
+    g = _generation(session, order)
+    state: ShareState
+    if order.status == "fulfilled":
+        state = (
+            ShareState.ready
+            if g is not None and g.video_s3_key and datetime.now(UTC) < _deadline(order, g)
+            else ShareState.expired
+        )
+    elif order.status in ("failed", "refunding", "refunded"):
+        state = ShareState.unavailable
+    else:
+        state = ShareState.preparing
+    return SharedVideoView(
+        order.gift_from,
+        order.gift_message,
+        order.product_title,
+        state,
+        _deadline(order, g) if order.status == "fulfilled" and g is not None else None,
+        order.product_slug if session.sale_product(order.product_slug) is not None else None,
+        "photo" if is_photo(order.recipe_snapshot) else "video",
+    )
+
+
+def shared_video_file(session: Repository, token: str) -> VideoFile:
+    return _video_file(session, _shared_order(session, token))

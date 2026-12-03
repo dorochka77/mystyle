@@ -1,0 +1,401 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
+import { nav } from "@/features/order/orders";
+import { ProductFlow } from "@/features/order/ProductFlow";
+
+const PRODUCT = {
+  slug: "noir",
+  title: "Кино-нуар",
+  description: "",
+  duration_s: 12,
+  price_rub: 250,
+  poster_url: "/api/products/x/poster", example_url: "/api/products/x/example", preview_url: "/api/products/x/preview",
+  category_slug: "memories",
+  category_name: "Воспоминания",
+  category_sort_order: 1,
+  fields: [
+    {
+      type: "photo" as const,
+      key: "photo",
+      label: "Фото",
+      count: 1,
+      required: true,
+    },
+  ],
+};
+const PHOTO = {
+  id: "abc",
+  status: "checked",
+  width: 900,
+  height: 1200,
+  crop: { x: 112, y: 0, w: 675, h: 1200 },
+};
+
+const file = (name: string, type: string, size = 1000) =>
+  new File([new Uint8Array(size)], name, { type });
+const pick = (f: File) =>
+  fireEvent.change(screen.getByLabelText("Выбрать фото"), {
+    target: { files: [f] },
+  });
+
+afterEach(() => vi.unstubAllGlobals());
+
+type Reply = { status: number; body: unknown };
+/** Подменяет fetch: ответ выбирается по «МЕТОД путь», очереди отвечают по порядку. */
+function server(routes: Record<string, Reply | Reply[]>) {
+  const fn = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`;
+    const r = routes[key];
+    const reply = Array.isArray(r) ? r.shift() : r;
+    if (!reply) throw new Error(`нет ответа для ${key}`);
+    return new Response(JSON.stringify(reply.body), { status: reply.status });
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+const ME = { status: 200, body: { email: "me@example.com" } };
+const ANON = { status: 401, body: { detail: "login_required" } };
+const UPLOAD = { status: 201, body: PHOTO };
+// Загрузка фото: форма от API, файл прямо в S3, подтверждение в API.
+const UPLOAD_OK = {
+  "POST /api/photos/uploads": {
+    status: 201,
+    body: {
+      upload_id: "u1",
+      url: "https://s3.test/b",
+      fields: { key: "uploads/u1" },
+    },
+  },
+  "POST https://s3.test/b": { status: 200, body: {} },
+  "POST /api/photos": UPLOAD,
+};
+const ORDER = {
+  status: 201,
+  body: {
+    id: "o1",
+    status: "awaiting_payment",
+    payment: { status: "pending", confirmation_url: "https://yoomoney.ru/checkout/payments/v2/contract?orderId=test_1" },
+  },
+};
+
+async function toPayment() {
+  render(<ProductFlow product={PRODUCT} />);
+  pick(file("me.jpg", "image/jpeg"));
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: "Продолжить" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+  await screen.findByText("Шаг 2 из 2");
+}
+
+test("шаг 1: просит фото, оплата закрыта, выбора длительности нет", () => {
+  render(<ProductFlow product={PRODUCT} />);
+  expect(
+    screen.getByRole("heading", { name: "Кино-нуар" }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("Выбрать фото")).toBeInTheDocument();
+  expect(screen.getByText("Шаг 1 из 2")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Шаг 2" })).toBeDisabled();
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+});
+
+test("после заполнения переход к оплате: секунд и цены в тексте нет, цена только на кнопке", async () => {
+  server({ ...UPLOAD_OK, "GET /api/auth/me": ME });
+  await toPayment();
+
+  expect(screen.queryByText(/12 сек/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Это подарок")).not.toBeInTheDocument();
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: /Оплатить/ })).toBeEnabled(),
+  );
+  expect(screen.getByRole("button", { name: /Оплатить/ })).toHaveTextContent(
+    "250 ₽",
+  );
+  expect(screen.getByText("me@example.com")).toBeInTheDocument();
+
+  // Фото не подменяет пример: видео остаётся на экране, фото — миниатюрой в шаге.
+  expect(screen.getByLabelText("Пример видео")).toHaveAttribute("src", "/api/products/x/example");
+  expect(screen.queryByAltText("Ваше исходное фото")).not.toBeInTheDocument();
+  expect(screen.getByAltText("Ваш кадр")).toHaveClass("h-11");
+});
+
+test("ошибка загрузки остаётся на шаге 1 и понятна", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "photo_invalid" }), {
+        status: 422,
+      }),
+    ),
+  );
+  render(<ProductFlow product={PRODUCT} />);
+  pick(file("group.jpg", "image/jpeg"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("фото");
+  expect(screen.getByLabelText("Выбрать фото")).toBeInTheDocument();
+});
+
+test("неподходящий формат отсекается ещё до отправки", () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  render(<ProductFlow product={PRODUCT} />);
+  pick(file("anim.gif", "image/gif"));
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("кнопка «Оплатить» создаёт заказ и ведёт на страницу оплаты", async () => {
+  const go = vi.spyOn(nav, "go").mockImplementation(() => {});
+  document.cookie = "vg_csrf=tok123";
+  const fetchMock = server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ME,
+    "POST /api/orders": ORDER,
+  });
+  await toPayment();
+  const payBtn = screen.getByRole("button", { name: /Оплатить/ });
+  await vi.waitFor(() => expect(payBtn).toBeEnabled());
+  fireEvent.click(payBtn);
+
+  await vi.waitFor(() => expect(go).toHaveBeenCalledWith("https://yoomoney.ru/checkout/payments/v2/contract?orderId=test_1"));
+  const call = fetchMock.mock.calls.find((c) => c[0] === "/api/orders");
+  const init = call?.[1] as RequestInit;
+  expect(JSON.parse(init.body as string)).toEqual({
+    photo_inputs: { photo: ["abc"] },
+    product_slug: "noir",
+  });
+  expect((init.headers as Record<string, string>)["X-CSRF-Token"]).toBe(
+    "tok123",
+  );
+  document.cookie = "vg_csrf=; max-age=0";
+  go.mockRestore();
+});
+
+test("если платёжка не ответила, показывает ошибку и даёт нажать ещё раз", async () => {
+  server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ME,
+    "POST /api/orders": {
+      status: 503,
+      body: { detail: "payment_unavailable" },
+    },
+  });
+  await toPayment();
+  const payBtn = screen.getByRole("button", { name: /Оплатить/ });
+  await vi.waitFor(() => expect(payBtn).toBeEnabled());
+  fireEvent.click(payBtn);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "второй платёж не создастся",
+  );
+  expect(screen.getByRole("button", { name: /Оплатить/ })).toBeEnabled();
+});
+
+test("без входа на шаге оплаты просит почту и код, фото остаётся", async () => {
+  const fetchMock = server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ANON,
+    "POST /api/auth/request": { status: 200, body: { resend_after_s: 60 } },
+    "POST /api/auth/verify": [
+      { status: 400, body: { detail: "code_invalid" } },
+      ME,
+    ],
+  });
+  await toPayment();
+  const emailInput = await screen.findByLabelText("Почта");
+  expect(screen.queryByRole("button", { name: /Оплатить/ })).toBeNull();
+
+  const send = screen.getByRole("button", { name: /Получить код/ });
+  fireEvent.change(emailInput, { target: { value: "me@example.com" } });
+  expect(send).toBeDisabled(); // без галочек код не отправить
+  fireEvent.click(screen.getByRole("checkbox", { name: /политику/ }));
+  expect(send).toBeDisabled(); // одной галочки мало
+  fireEvent.click(screen.getByRole("checkbox", { name: /согласие/ }));
+  expect(screen.getByRole("link", { name: /согласие/ })).toHaveAttribute(
+    "href",
+    "/consent",
+  );
+  expect(screen.getByRole("link", { name: /политику/ })).toHaveAttribute(
+    "href",
+    "/privacy",
+  );
+  fireEvent.change(emailInput, { target: { value: "bad" } });
+  fireEvent.click(send);
+  expect(screen.getByRole("alert")).toHaveTextContent("Проверьте адрес");
+
+  fireEvent.change(emailInput, { target: { value: " me@example.com " } });
+  fireEvent.click(screen.getByRole("button", { name: /Получить код/ }));
+  const codeInput = await screen.findByLabelText("Код из письма");
+  expect(
+    screen.getByRole("button", { name: /Новый код через 60/ }),
+  ).toBeDisabled();
+
+  fireEvent.change(codeInput, { target: { value: "12-34-56" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Код не подходит");
+  fireEvent.change(codeInput, { target: { value: "654321" } });
+
+  const payBtn = await screen.findByRole("button", { name: /Оплатить/ });
+  await vi.waitFor(() => expect(payBtn).toBeEnabled());
+  expect(screen.getByAltText("Ваш кадр")).toBeInTheDocument();
+  const bodies = fetchMock.mock.calls
+    .filter((c) => c[0] === "/api/auth/verify")
+    .map((c) => JSON.parse((c[1] as RequestInit).body as string));
+  expect(bodies).toEqual([
+    {
+      email: "me@example.com",
+      code: "123456",
+      privacy: true,
+      pd_consent: true,
+    },
+    {
+      email: "me@example.com",
+      code: "654321",
+      privacy: true,
+      pd_consent: true,
+    },
+  ]);
+});
+
+const GENERIC_PRODUCT = {
+  ...PRODUCT,
+  fields: [
+    ...PRODUCT.fields,
+    {
+      type: "date" as const,
+      key: "date",
+      label: "Дата события",
+      min_date: "2020-01-01",
+      max_date: "2030-12-31",
+    },
+    {
+      type: "text" as const,
+      key: "speech",
+      label: "Реплика",
+      max_len: 100,
+      default: "Добрый вечер!",
+      multiline: true,
+    },
+  ],
+};
+
+test("динамическая форма: дата, значение по умолчанию и редактируемая реплика", async () => {
+  const go = vi.spyOn(nav, "go").mockImplementation(() => {});
+  const fetchMock = server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ME,
+    "POST /api/orders": ORDER,
+  });
+  render(<ProductFlow product={GENERIC_PRODUCT} />);
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByRole("button", { name: "Продолжить" });
+  const proceed = () => screen.getByRole("button", { name: "Продолжить" });
+  expect(proceed()).toBeDisabled();
+  expect(screen.getByLabelText("Реплика")).toHaveValue("Добрый вечер!");
+  fireEvent.change(screen.getByLabelText("Дата события"), {
+    target: { value: "2026-08-01" },
+  });
+  await vi.waitFor(() => expect(proceed()).toBeEnabled());
+  fireEvent.change(screen.getByLabelText("Реплика"), { target: { value: "" } });
+  expect(proceed()).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Реплика"), {
+    target: { value: "Оля, с днём рождения!" },
+  });
+  expect(screen.getByText("21 / 100")).toBeInTheDocument();
+  fireEvent.click(proceed());
+  await screen.findByText("me@example.com");
+  fireEvent.click(screen.getByRole("button", { name: /Оплатить/ }));
+  await vi.waitFor(() =>
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/orders")).toBe(
+      true,
+    ),
+  );
+  const call = fetchMock.mock.calls.find(([url]) => url === "/api/orders");
+  expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+    inputs: { date: "2026-08-01", speech: "Оля, с днём рождения!" },
+  });
+  await vi.waitFor(() => expect(go).toHaveBeenCalled());
+  go.mockRestore();
+});
+
+test("оформление не содержит промокодов и передаёт только данные покупки", async () => {
+  const go = vi.spyOn(nav, "go").mockImplementation(() => {});
+  const fn = server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ME,
+    "POST /api/orders": ORDER,
+  });
+  await toPayment();
+  const pay = await screen.findByRole("button", { name: /Оплатить/ });
+  expect(screen.queryByText(/промокод/i)).not.toBeInTheDocument();
+  expect(pay).toHaveTextContent("250 ₽");
+  fireEvent.click(pay);
+  await vi.waitFor(() => expect(go).toHaveBeenCalledWith("https://yoomoney.ru/checkout/payments/v2/contract?orderId=test_1"));
+  const req = fn.mock.calls.find((c) => c[0] === "/api/orders");
+  const payload = JSON.parse(String(req?.[1]?.body));
+  expect(payload).not.toHaveProperty("promo_code");
+  expect(payload).not.toHaveProperty("amount_rub");
+  go.mockRestore();
+});
+
+it("показывает настоящий видео-пример независимо от загруженного фото", () => {
+  const { container } = render(
+    <ProductFlow
+      product={{
+        ...PRODUCT,
+        example_url: "/api/products/noir/example?v=verified",
+      }}
+    />,
+  );
+  const example = screen.getByLabelText("Пример видео");
+  expect(example.tagName).toBe("VIDEO");
+  expect(example).toHaveAttribute(
+    "src",
+    "/api/products/noir/example?v=verified",
+  );
+  expect(container.querySelectorAll("video")).toHaveLength(1);
+  expect(screen.queryByText(/Примерно так/)).not.toBeInTheDocument();
+});
+
+test("несколько фото: точное число, изменение порядка и снимок оформления", async () => {
+  const go = vi.spyOn(nav, "go").mockImplementation(() => {});
+  const fn = server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ME,
+    "POST /api/orders": ORDER,
+    "POST /api/photos": [
+      UPLOAD,
+      { status: 201, body: { ...PHOTO, id: "second" } },
+    ],
+  });
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, fields: [{ ...PRODUCT.fields[0]!, count: 2 }] }}
+    />,
+  );
+  pick(file("first.jpg", "image/jpeg"));
+  await screen.findByAltText("Фото, фото 1");
+  expect(screen.getByRole("button", { name: "Продолжить" })).toBeDisabled();
+  pick(file("second.jpg", "image/jpeg"));
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: "Продолжить" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Поднять фото 2 Фото" }));
+  expect(screen.getByAltText("Фото, фото 1")).toHaveAttribute(
+    "src",
+    "/api/photos/second/image",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Оплатить/ }));
+  await vi.waitFor(() => expect(go).toHaveBeenCalled());
+  const call = fn.mock.calls.find(([url]) => url === "/api/orders");
+  expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+    photo_inputs: { photo: ["second", "abc"] },
+  });
+  go.mockRestore();
+});
+
+test("текстовый шаблон не навязывает скрытую загрузку", async () => {
+  server({ "GET /api/auth/me": ME });
+  render(<ProductFlow product={{ ...PRODUCT, fields: [] }} />);
+  expect(screen.queryByLabelText("Выбрать фото")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+  expect(await screen.findByRole("button", { name: /Оплатить/ })).toBeEnabled();
+});

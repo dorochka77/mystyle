@@ -1,0 +1,142 @@
+"use client";
+import { orderVideoUrl } from "@/features/order/orders";
+import { useOrder, type View } from "@/features/order/useOrder";
+import { VideoActions } from "@/features/order/VideoActions";
+import { VideoExpiry } from "@/features/order/VideoExpiry";
+import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
+import { ErrorText } from "@/shared/ui/ErrorText";
+import { Logo } from "@/shared/ui/Logo";
+import { OPERATOR } from "@/features/legal/legal";
+import { ResultMedia, wordsFor } from "@/shared/ui/ResultMedia";
+
+const TITLES: Record<View, string> = {
+  making: "Делаем видео",
+  ready: "Видео готово",
+  expired: "Срок хранения истёк",
+  failed: "Не удалось создать видео",
+  needs_review: "Проверяем заказ",
+  refunding: "Возвращаем деньги",
+  refunded: "Деньги вернули",
+  canceled: "Оплата отменена",
+  waiting: "Ждём подтверждение оплаты",
+  unknown: "Проверяем оплату",
+};
+
+const TEXTS: Record<View, string> = {
+  making:
+    "Оплата получена, видео создаётся. Страницу можно закрыть: готовое видео появится в профиле, а на почту придёт письмо.",
+  ready: "Видео ваше: смотрите, скачивайте и делитесь.",
+  expired: "Видео хранится 30 дней, этот срок прошёл.",
+  failed: `Создание завершилось ошибкой. Напишите нам на ${OPERATOR.email} — разберёмся.`,
+  needs_review:
+    "Не удалось автоматически подтвердить состояние заказа. Повторно деньги не спишем — проверим вручную.",
+  refunding: "Видео не получилось. Возвращаем деньги на карту, ничего делать не нужно.",
+  refunded: "Видео не получилось, деньги вернули. Обычно они приходят на карту за несколько дней.",
+  canceled: "Деньги не списаны. Можно попробовать оплатить ещё раз.",
+  waiting:
+    "Обычно это занимает до минуты, иногда банк подтверждает дольше. Страница обновится сама. Если вы не завершили оплату, вернитесь к ней.",
+  unknown: "Связываемся с платёжной системой. Деньги не спишутся дважды.",
+};
+
+const SPINNER: View[] = ["making", "waiting", "unknown", "refunding"];
+
+/**
+ * Страница заказа после оплаты. Статус берём только с сервера. Покупателю не показываем
+ * исходные фото, номер заказа и номер операции в платёжке — только видео и понятный статус.
+ */
+export function OrderStatus({ id }: { id: string }) {
+  const { order, error, busy, view, done, stalled, recheck, retry } = useOrder(id);
+  const w = wordsFor(order?.kind);
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-purchase flex-col">
+      <header className="flex items-center justify-between px-page-gutter pt-page-gutter">
+        <a href="/" className="text-control">
+          <Logo />
+        </a>
+        <span className="flex items-center gap-3 text-sm font-semibold">
+          {order?.test_mode && (
+            <span className="rounded-pill bg-accent px-3 py-1 text-xs text-on-accent">Тест</span>
+          )}
+          <a href="/account">Мои видео</a>
+        </span>
+      </header>
+
+      <main className="flex-1 px-page-gutter pt-5 pb-16" aria-live="polite">
+        {order && (
+          <h1 className="font-display text-display leading-heading">{order.product_title}</h1>
+        )}
+        {order && view === "ready" ? (
+          <ResultMedia
+            kind={order.kind}
+            label={w("Ваше видео")}
+            src={orderVideoUrl(order.id)}
+            autoPlay
+            className="mx-auto mt-5 aspect-portrait max-h-order-cover-height"
+          />
+        ) : view === "making" && !stalled ? (
+          <div className="mx-auto mt-5 flex aspect-portrait max-h-order-cover-height w-full flex-col items-center justify-center rounded-media bg-media">
+            <span className="size-12 animate-spin rounded-pill border-4 border-stone border-t-accent" aria-hidden />
+            <span className="mt-3 text-sm text-muted">{w("Создаём видео…")}</span>
+          </div>
+        ) : (
+          view &&
+          SPINNER.includes(view) &&
+          !stalled && (
+            <div className="mt-6 flex justify-center" aria-hidden>
+              <span className="size-12 animate-spin rounded-pill border-4 border-line border-t-accent" />
+            </div>
+          )
+        )}
+        {view && order && (
+          <>
+            <h2 className="mt-5 font-display text-section leading-heading">
+              {w(TITLES[view])}
+              {view === "ready" && " ✓"}
+            </h2>
+            {order.details?.map(([label, value]) => (
+              <p key={label} className="mt-1 text-sm">
+                {label}: <b>{value}</b>
+              </p>
+            ))}
+            <p className="mt-2 text-sm text-muted">{w(TEXTS[view])}</p>
+            {stalled && (
+              <div className="mt-4">
+                <p className="text-sm text-muted">
+                  Подтверждение задерживается. Если деньги списались, видео начнёт создаваться
+                  автоматически — можно закрыть страницу и проверить позже в «Моих видео».
+                </p>
+                <button type="button" onClick={recheck} className={cx("mt-3", outlineButton)}>
+                  Проверить ещё раз
+                </button>
+              </div>
+            )}
+            {view === "ready" && (
+              <>
+                <VideoActions
+                  orderId={order.id}
+                  shareUrl={order.share_url}
+                  title={order.product_title}
+                />
+                <VideoExpiry expiresAt={order.video_expires_at} />
+              </>
+            )}
+            {!done && (
+              <button
+                type="button"
+                onClick={retry}
+                disabled={busy}
+                aria-busy={busy}
+                className={cx("mt-6 flex w-full items-center justify-between", primaryButton)}
+              >
+                <span>{view === "canceled" ? "Оплатить ещё раз" : "Вернуться к оплате"}</span>
+                <span>{order.amount_rub} ₽</span>
+              </button>
+            )}
+          </>
+        )}
+        {error && <ErrorText className="mt-3">{error}</ErrorText>}
+      </main>
+    </div>
+  );
+}

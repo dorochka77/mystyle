@@ -1,0 +1,304 @@
+"""Заказ и оплата для владельца черновика."""
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.api.auth.deps import UserId
+from app.api.deps import (
+    ModelsDep,
+    SettingsDep,
+    get_orders_reopener,
+    get_payment_provider,
+    get_receipts,
+    get_storage,
+)
+from app.api.deps import OrdersDB as DB
+from app.api.limits import ORDER_CREATE
+from app.api.photos.media import redirect_to
+from app.api.photos.routes import DraftCookie
+from app.application.config import AppConfig
+from app.application.generation.service import is_photo
+from app.application.orders.payments import Reopener
+from app.application.orders.service import (
+    GiftText,
+    OrderView,
+    Viewer,
+    my_order_views,
+    order_video,
+    place_order,
+    resume_order_payment,
+    shared_video_file,
+    show_order,
+    show_shared_video,
+)
+from app.application.photos.storage import ObjectStorage
+from app.application.receipts.ports import ReceiptsOutbox
+from app.domain.catalog.fields import MAX_FIELDS, InputValues
+from app.domain.catalog.media import PhotoInputs
+from app.domain.orders.entities import Order
+from app.domain.payments.entities import PaymentAttempt
+from app.domain.payments.provider import PaymentProvider
+from app.domain.retention.policy import aware
+from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
+
+router = APIRouter(tags=["orders"])
+
+
+Provider = Annotated[PaymentProvider, Depends(get_payment_provider)]
+Reopen = Annotated[Reopener | None, Depends(get_orders_reopener)]
+Storage = Annotated[ObjectStorage, Depends(get_storage)]
+Receipts = Annotated[ReceiptsOutbox, Depends(get_receipts)]
+
+
+class GiftIn(BaseModel):
+    sender: str = Field(min_length=1, max_length=60)
+    message: str | None = Field(default=None, max_length=200)
+
+
+class OrderIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    photo_inputs: PhotoInputs = Field(default_factory=dict, max_length=MAX_FIELDS)
+    product_slug: str = Field(pattern=r"^[a-z0-9-]{1,64}$")
+    gift: GiftIn | None = None
+    # Динамические переменные выбранного шаблона; имена и ограничения задаёт сервер.
+    inputs: InputValues = Field(default_factory=dict, max_length=MAX_FIELDS)
+
+
+class PaymentOut(BaseModel):
+    status: PaymentAttemptStatus
+    confirmation_url: str | None
+
+
+class OrderOut(BaseModel):
+    id: uuid.UUID
+    status: OrderStatus
+    product_slug: str
+    product_title: str
+    duration_s: int
+    amount_rub: int
+    photo_id: uuid.UUID | None
+    payment: PaymentOut | None
+    test_mode: bool
+    video_ready: bool = False
+    share_url: str
+    video_expires_at: datetime | None = None
+    gift_from: str | None = None
+    gift_message: str | None = None
+    details: list[tuple[str, str]] = []
+    kind: Literal["video", "photo"] = "video"
+
+    @classmethod
+    def of(cls, o: Order, a: PaymentAttempt | None, test_mode: bool) -> "OrderOut":
+        payment = None
+        if a is not None:
+            url = a.confirmation_url if a.status == "pending" else None
+            payment = PaymentOut(status=PaymentAttemptStatus(a.status), confirmation_url=url)
+        return cls(
+            id=o.id,
+            status=OrderStatus(o.status),
+            product_slug=o.product_slug,
+            product_title=o.product_title,
+            duration_s=o.duration_s,
+            amount_rub=o.amount_kopecks // 100,
+            share_url=f"/g/{o.share_token}",
+            gift_from=o.gift_from,
+            gift_message=o.gift_message,
+            details=[(label, value) for label, value in o.inputs or []],
+            photo_id=o.photo_id,
+            payment=payment,
+            test_mode=test_mode,
+            kind="photo" if is_photo(o.recipe_snapshot) else "video",
+        )
+
+
+def _out(v: OrderView, settings: AppConfig) -> OrderOut:
+    out = OrderOut.of(v.order, v.attempt, test_mode=settings.yookassa_test_mode)
+    out.video_ready = v.video_ready
+    out.video_expires_at = v.video_expires_at
+    return out
+
+
+# Оформить и оплатить заказ можно только после входа: анонимный запрос получит 401.
+BUYER_ONLY = {"x-roles": ["buyer"]}
+
+
+@router.post(
+    "/orders",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ORDER_CREATE)],
+    openapi_extra=BUYER_ONLY,
+)
+def create_order(
+    settings: SettingsDep,
+    models: ModelsDep,
+    body: OrderIn,
+    session: DB,
+    provider: Provider,
+    receipts: Receipts,
+    user_id: UserId,
+    reopen: Reopen = None,
+    draft: DraftCookie = None,
+) -> OrderOut:
+    gift = GiftText(body.gift.sender, body.gift.message) if body.gift else None
+    view = place_order(
+        session,
+        provider,
+        Viewer(user_id, draft),
+        photo_inputs=body.photo_inputs,
+        product_slug=body.product_slug,
+        gift=gift,
+        inputs=body.inputs,
+        model_catalog=models,
+        settings=settings,
+        receipts=receipts,
+        reopen=reopen,
+    )
+    return _out(view, settings)
+
+
+class OrderListItem(BaseModel):
+    id: uuid.UUID
+    status: OrderStatus
+    product_title: str
+    duration_s: int
+    amount_rub: int
+    created_at: datetime
+    video_ready: bool = False
+    video_expires_at: datetime | None = None
+    share_url: str
+
+
+class OrderPage(BaseModel):
+    items: list[OrderListItem]
+    total: int
+    limit: int
+    offset: int
+
+
+@router.get("/orders")
+def list_orders(
+    session: DB,
+    user_id: UserId,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> OrderPage:
+    """Заказы в кабинете, новые сверху. Страница, чтобы старые заказы не пропадали."""
+    views, total = my_order_views(session, user_id, limit, offset)
+    return OrderPage(
+        items=[
+            OrderListItem(
+                id=v.order.id,
+                status=OrderStatus(v.order.status),
+                product_title=v.order.product_title,
+                duration_s=v.order.duration_s,
+                amount_rub=v.order.amount_kopecks // 100,
+                created_at=aware(v.order.created_at),
+                video_ready=v.video_ready,
+                video_expires_at=v.video_expires_at,
+                share_url=f"/g/{v.order.share_token}",
+            )
+            for v in views
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/orders/{order_id}")
+def get_order(
+    order_id: uuid.UUID,
+    session: DB,
+    settings: SettingsDep,
+    user_id: UserId,
+    draft: DraftCookie = None,
+) -> OrderOut:
+    """Только чтение из БД. Статус оплаты обновляется уведомлением ЮKassa."""
+    return _out(show_order(session, order_id, Viewer(user_id, draft)), settings)
+
+
+@router.post(
+    "/orders/{order_id}/payment", dependencies=[Depends(ORDER_CREATE)], openapi_extra=BUYER_ONLY
+)
+def resume_payment(
+    order_id: uuid.UUID,
+    session: DB,
+    settings: SettingsDep,
+    provider: Provider,
+    receipts: Receipts,
+    user_id: UserId,
+    reopen: Reopen = None,
+    draft: DraftCookie = None,
+) -> OrderOut:
+    return _out(
+        resume_order_payment(
+            session, provider, order_id, Viewer(user_id, draft), receipts, reopen=reopen
+        ),
+        settings,
+    )
+
+
+@router.get("/orders/{order_id}/video")
+def get_order_video(
+    order_id: uuid.UUID,
+    session: DB,
+    storage: Storage,
+    user_id: UserId,
+    draft: DraftCookie = None,
+    download: bool = False,
+) -> Response:
+    """Готовый ролик только владельцу заказа: редирект на подписанную ссылку S3."""
+    video = order_video(session, order_id, Viewer(user_id, draft))
+    return redirect_to(
+        storage,
+        video.key,
+        f"videograph-{order_id}.{video.key.rsplit('.', 1)[-1]}" if download else None,
+        expires_at=video.expires_at,
+    )
+
+
+class SharedVideoOut(BaseModel):
+    sender: str | None
+    message: str | None
+    product_title: str
+    # preparing — ещё не готов, ready — можно смотреть, expired — срок хранения истёк,
+    # unavailable — видео не будет.
+    state: ShareState
+    video_expires_at: datetime | None
+    product_slug: str | None = None
+    kind: Literal["video", "photo"] = "video"
+
+
+@router.get("/share/{token}")
+def get_shared_video(token: str, session: DB, response: Response) -> SharedVideoOut:
+    """Страница получателя без входа, по секретной ссылке."""
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    video = show_shared_video(session, token)
+    return SharedVideoOut(
+        sender=video.sender,
+        message=video.message,
+        product_title=video.product_title,
+        state=video.state,
+        video_expires_at=video.video_expires_at,
+        product_slug=video.product_slug,
+        kind="photo" if video.kind == "photo" else "video",
+    )
+
+
+@router.get("/share/{token}/video")
+def get_shared_video_file(
+    token: str, session: DB, storage: Storage, download: bool = False
+) -> Response:
+    video = shared_video_file(session, token)
+    return redirect_to(
+        storage,
+        video.key,
+        f"videograph.{video.key.rsplit('.', 1)[-1]}" if download else None,
+        expires_at=video.expires_at,
+    )

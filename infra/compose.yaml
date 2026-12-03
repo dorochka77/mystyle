@@ -1,0 +1,160 @@
+# Production-конфигурация Videograph (myfacevideo.ru, HTTPS через Caddy).
+# Каталог проекта Compose — infra/ (рядом с этим файлом); образы собирает CI из infra/docker/.
+# Секреты передаются через .env (без префиксов VG_).
+# Образы api/web задаёт выкладка (VG_API_IMAGE, VG_WEB_IMAGE) по digest из GHCR; сборки на сервере нет.
+name: videograph
+
+# Нужны backup.sh через `docker compose config --environment`. В контейнеры API не передаются.
+x-backup-s3:
+  BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT}
+  BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET}
+  BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY}
+  BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY}
+  BACKUP_LOCAL_ONLY: ${BACKUP_LOCAL_ONLY:-}
+
+x-api-env: &api-env
+  VG_ENVIRONMENT: production
+  VG_PUBLIC_URL: https://myfacevideo.ru
+  VG_LOG_LEVEL: INFO
+  VG_DATABASE_URL: postgresql+psycopg://videograph:${POSTGRES_PASSWORD}@postgres:5432/videograph
+  VG_REDIS_URL: redis://redis:6379/0
+  VG_SECRET_KEY: ${SECRET_KEY}
+  VG_ADMIN_LOGIN: ${ADMIN_LOGIN:-admin}
+  VG_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  VG_YOOKASSA_SHOP_ID: ${YOOKASSA_SHOP_ID}
+  VG_YOOKASSA_SECRET_KEY: ${YOOKASSA_SECRET_KEY}
+  VG_NPD_INN: ${NPD_INN}
+  VG_NPD_PASSWORD: ${NPD_PASSWORD}
+  VG_S3_ENDPOINT_URL: ${S3_ENDPOINT}
+  VG_S3_PUBLIC_ENDPOINT_URL: ${S3_ENDPOINT}
+  VG_S3_REGION: ${S3_REGION:-ru-1}
+  VG_S3_BUCKET: ${S3_BUCKET}
+  VG_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  VG_S3_SECRET_KEY: ${S3_SECRET_KEY}
+  VG_SMTP_HOST: ${SMTP_HOST:-smtp.beget.com}
+  VG_SMTP_PORT: ${SMTP_PORT:-465}
+  VG_SMTP_SECURITY: ${SMTP_SECURITY:-ssl}
+  VG_SMTP_USER: ${SMTP_USER}
+  VG_SMTP_PASSWORD: ${SMTP_PASSWORD}
+  VG_MAIL_FROM: ${MAIL_FROM:-myfacevideo <${SMTP_USER}>}
+  VG_GENERATION_PROVIDER: routerai
+  VG_ROUTERAI_API_KEY: ${ROUTERAI_API_KEY}
+  VG_GENERATION_MAX_PARALLEL: "0"
+  VG_GENERATION_DEADLINE_MINUTES: "50"
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: videograph
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: videograph
+    volumes: [pgdata:/var/lib/postgresql/data]
+    command: ["postgres", "-c", "max_connections=400"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U videograph"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.10.3-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${VG_API_IMAGE}
+    restart: "no"
+    environment: *api-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    init: true
+    image: ${VG_API_IMAGE}
+    restart: unless-stopped
+    environment: *api-env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    init: true
+    image: ${VG_API_IMAGE}
+    restart: unless-stopped
+    stop_grace_period: 3m30s
+    environment: *api-env
+    command: ["celery", "-A", "worker", "worker", "--hostname=worker@%h", "--loglevel=INFO"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A worker inspect ping --destination worker@$$HOSTNAME --timeout=5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Только один beat. Worker можно масштабировать независимо, не дублируя расписание.
+  scheduler:
+    init: true
+    image: ${VG_API_IMAGE}
+    restart: unless-stopped
+    environment: *api-env
+    command: ["celery", "-A", "worker", "beat", "--schedule=/tmp/celerybeat-schedule", "--pidfile=/tmp/celerybeat.pid", "--loglevel=INFO"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,pathlib; os.kill(int(pathlib.Path('/tmp/celerybeat.pid').read_text()), 0)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+  web:
+    init: true
+    image: ${VG_WEB_IMAGE}
+    restart: unless-stopped
+    environment:
+      VG_API_INTERNAL_URL: http://api:8000
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

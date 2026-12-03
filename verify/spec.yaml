@@ -1,0 +1,66 @@
+# Правила устройства репозитория Videograph. Проверяет bash verify/run.sh.
+# Ослаблять правило, чтобы проверка стала зелёной, нельзя: сначала меняется PLAN.md.
+
+tree:
+  # Корень репозитория: только эти записи (скрытые служебные .git/.github/... разрешены ниже).
+  root:
+    required: [AGENTS.md, PLAN.md, backend, frontend, infra, docs, verify, .env.example, .gitignore]
+    allowed_hidden: [.git, .github, .gitignore, .env.example, .env, .dockerignore, .gitattributes]
+  backend:
+    required: [pyproject.toml, alembic.ini, main.py, worker.py, openapi.json, openapi_dump.py, migrations, tests, app]
+  # Внутри backend/app — только четыре слоя и __init__.py.
+  app_layers: [api, application, domain, infrastructure]
+  # Инфраструктура: Compose и образы — только в infra/.
+  infra:
+    required: [compose.yaml, docker/api.Dockerfile, docker/web.Dockerfile, caddy/Caddyfile, deploy/deploy.sh, deploy/backup.sh]
+  frontend:
+    required: [app, src/features, src/shared/ui, src/shared/api, src/shared/lib, package.json]
+    src_only: [features, shared]
+
+imports:
+  # Слой → каким слоям app.* он может импортировать (кроме себя).
+  layers:
+    domain: []
+    application: [domain]
+    api: [application, domain]
+    infrastructure: [application, domain]
+  # Сторонние пакеты, запрещённые в слое (по первому имени модуля).
+  forbidden:
+    domain: [fastapi, starlette, sqlalchemy, alembic, httpx, requests, aiohttp, urllib, urllib3, http, socket, redis, celery, boto3, botocore, smtplib]
+    application: [fastapi, starlette, sqlalchemy, httpx, requests, aiohttp, urllib.request, urllib3, http.client, socket, redis, celery, boto3, botocore, smtplib]
+    api: [sqlalchemy, httpx, requests, aiohttp, urllib.request, urllib3, http.client, socket, redis, celery, boto3, botocore, smtplib]
+  # Фронтенд: app → features → shared, без обратных импортов.
+  frontend:
+    shared: [features, app]
+    # features ходят в API только через контрактный клиент (shared/api/client, public-api).
+    features: [app, shared/api/http]
+    shared/ui: [shared/api]
+
+legacy:
+  # Старые пути после переноса не должны встречаться в коде и конфигурации.
+  paths: [apps/api, apps/web]
+  # Файлы, переехавшие в infra/: на старом месте их быть не должно.
+  absent: [compose.yaml, backend/Dockerfile, frontend/Dockerfile]
+  scan: [backend, frontend, infra, .github, AGENTS.md, verify/README.md]
+  skip_suffixes: [.lock, .json, .png, .jpg, .webp, .ico, .svg, .woff2]
+
+payments:
+  # Оплата подтверждается только данными, перечитанными у ЮKassa: webhook и фоновая сверка
+  # ждущих платежей (celery beat, reconcile_payments). Ни один HTTP-маршрут, кроме webhook,
+  # не подтверждает оплату; без синхронизации в GET, без подделок.
+  forbidden_text:
+    backend/app: [FakePaymentProvider, FakeProvider, "/pay/fake", "payment_provider ==", sync_payment, poll_payment]
+    backend/main.py: [Fake]
+    backend/worker.py: [Fake, payment]
+    frontend: ["/pay/fake", "pay/fake"]
+  # GET-маршрут не доходит (по графу вызовов) ни до одной из этих точек входа в провайдера.
+  provider_entry: [get_payment_provider, make_payment_provider, YooKassaProvider]
+  # Подтверждение оплаты и возврата достижимо только из webhook.
+  confirm_only_from_webhook: [confirm_from_provider, confirm_refund_from_provider]
+  webhook_path: /api/payments/yookassa/webhook
+  # Создание платежа: ответ ЮKassa на create не подтверждает оплату.
+  create_routes: ["POST /api/orders", "POST /api/orders/{order_id}/payment"]
+
+openapi:
+  file: backend/openapi.json
+  dump: backend/openapi_dump.py
