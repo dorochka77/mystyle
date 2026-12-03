@@ -6,8 +6,8 @@ export function AuthCard({ title, children, footer }: { title: string; children:
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-page-gutter py-10">
       <a href="/" className="text-lead"><Logo /></a>
-      <section className="mt-8 w-full max-w-purchase-inner rounded-card border border-line bg-card p-6 md:p-10">
-        <h1 className="font-display text-heading leading-heading">{title}</h1>
+      <section className="mt-8 w-full max-w-purchase-inner rounded-card border-heavy border-ink bg-card p-6 shadow-pop md:p-10">
+        <h1 className="font-display text-heading uppercase leading-heading">{title}</h1>
         {children}
       </section>
       {footer && <p className="mt-6 max-w-purchase-inner text-center text-sm text-muted">{footer}</p>}

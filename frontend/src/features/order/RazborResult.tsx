@@ -28,8 +28,8 @@ function Picture({ orderId, variant, variants, alt }: {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-8 break-inside-avoid border-t border-line pt-5">
-      <h2 className="font-display text-section leading-heading">{title}</h2>
+    <section className="mt-6 break-inside-avoid rounded-card border-heavy border-ink bg-card p-5 shadow-pop">
+      <h2 className="font-display text-section uppercase leading-heading">{title}</h2>
       {children}
     </section>
   );
@@ -53,7 +53,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
 
   return (
     <article className="mt-5 razbor-print">
-      <h2 className="font-display text-title leading-heading">Ваш разбор готов</h2>
+      <h2 className="font-display text-title uppercase leading-heading">Ваш разбор <span className="rounded-media bg-pop px-2 box-decoration-clone">готов</span></h2>
       {text(r.summary) && <p className="mt-2 text-base text-muted">{text(r.summary)}</p>}
       <button
         type="button"
@@ -76,7 +76,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
             {palette.map((c, i) => (
               <li key={i} className="flex w-20 flex-col items-center gap-1 text-center text-xs">
                 <span
-                  className="size-12 rounded-pill border border-line"
+                  className="size-12 rounded-pill border-heavy border-ink"
                   style={{ backgroundColor: text(c.hex) }}
                 />
                 {text(c.name_ru)}
@@ -133,7 +133,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
                 <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
                   <span
                     aria-hidden
-                    className="size-4 rounded-pill border border-line"
+                    className="size-4 rounded-pill border-2 border-ink"
                     style={{ backgroundColor: text(c.hex) }}
                   />
                   {text(c.name)}

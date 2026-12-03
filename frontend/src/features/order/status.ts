@@ -5,7 +5,7 @@ const PAYMENT: Record<PaymentAttemptStatus, string> = {
   created: "Создан", pending: "Ожидает оплаты", succeeded: "Успешно", canceled: "Отменён", unknown: "Проверяем оплату", needs_review: "Требует проверки",
 };
 const ORDER: Record<OrderStatus, string> = {
-  awaiting_payment: "Ждёт оплаты", paid: "Оплачен", generating: "Делаем ролик", fulfilled: "Готов", failed: "Ошибка создания", needs_review: "Требует проверки", refunding: "Возвращаем деньги", refunded: "Деньги вернули", canceled: "Отменён",
+  awaiting_payment: "Ждёт оплаты", paid: "Оплачен", generating: "Делаем разбор", fulfilled: "Готов", failed: "Ошибка создания", needs_review: "Требует проверки", refunding: "Возвращаем деньги", refunded: "Деньги вернули", canceled: "Отменён",
 };
 const GENERATION: Record<GenerationStatus, string> = {
   queued: "В очереди", submitting: "Отправляется", needs_review: "Требует проверки", submission_unknown: "Отправка требует проверки", running: "Генерируется", succeeded: "Готов", failed: "Сбой",

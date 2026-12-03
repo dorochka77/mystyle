@@ -19,7 +19,7 @@ export default async function ProductPage({
       <div className="mx-auto max-w-purchase px-page-gutter py-10">
         <a href="/" className="text-control"><Logo /></a>
         <p className="mt-8 text-muted">
-          Не получилось загрузить видео. Обновите страницу.
+          Не получилось открыть страницу заказа. Обновите страницу.
         </p>
       </div>
     );

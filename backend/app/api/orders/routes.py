@@ -17,7 +17,7 @@ from app.api.deps import (
     get_storage,
 )
 from app.api.deps import OrdersDB as DB
-from app.api.limits import ORDER_CREATE
+from app.api.limits import ORDER_CREATE, LimiterDep
 from app.api.photos.media import redirect_to
 from app.api.photos.routes import DraftCookie
 from app.application.config import AppConfig
@@ -41,9 +41,11 @@ from app.application.photos.storage import ObjectStorage
 from app.application.receipts.ports import ReceiptsOutbox
 from app.domain.catalog.fields import MAX_FIELDS, InputValues
 from app.domain.catalog.media import PhotoInputs
+from app.domain.errors import LimitError
 from app.domain.orders.entities import Order
 from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
+from app.domain.razbor.entities import RAZBOR_SLUG
 from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
 
@@ -143,9 +145,17 @@ def create_order(
     provider: Provider,
     receipts: Receipts,
     user_id: UserId,
+    limiter: LimiterDep,
     reopen: Reopen = None,
     draft: DraftCookie = None,
 ) -> OrderOut:
+    # Пробный стенд платит за каждый запуск сам: суточный потолок на весь сайт.
+    if (
+        settings.free_razbor
+        and body.product_slug == RAZBOR_SLUG
+        and limiter.hit("free_razbor:86400", 86400) > settings.free_razbor_per_day
+    ):
+        raise LimitError("free_razbor_daily_limit")
     gift = GiftText(body.gift.sender, body.gift.message) if body.gift else None
     view = place_order(
         session,

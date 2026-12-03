@@ -64,6 +64,10 @@ class AppConfig(BaseModel):
     # Генерация видео. mock — ролик из кадра через FFmpeg, без денег; routerai — настоящая.
     generation_provider: Literal["mock", "routerai"] = "mock"
     routerai_api_key: SecretStr | None = None
+    # Пробный стенд: разбор без входа и оплаты, за каждый запуск платим RouterAI.
+    # В боевом режиме запрещено. Лимит запусков в сутки на весь стенд.
+    free_razbor: bool = False
+    free_razbor_per_day: int = Field(default=20, ge=1)
     # Пул соединений одного процесса к Postgres. Сумма по процессам API и воркеров
     # плюс запас должна быть меньше max_connections у базы (по умолчанию 400).
     db_pool_size: int = Field(default=5, ge=1)
@@ -97,6 +101,8 @@ class AppConfig(BaseModel):
 
     def assert_safe_for_production(self) -> None:
         if self.environment is Environment.PRODUCTION:
+            if self.free_razbor:
+                raise RuntimeError("VG_FREE_RAZBOR is not allowed in production")
             if self.secret_key.get_secret_value() in {"", "dev-only-change-me"}:
                 raise RuntimeError("VG_SECRET_KEY must be set in production")
             if len(self.secret_key.get_secret_value()) < 32:

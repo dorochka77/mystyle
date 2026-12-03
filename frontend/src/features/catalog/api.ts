@@ -3,7 +3,10 @@ import { api } from "@/shared/api/public-api";
 import type { ProductInput } from "@/features/order/product-fields";
 
 /** Сценарий на витрине: поля из контракта, формы полей — общий тип конструктора. */
-export type Product = Omit<Schemas["ProductOut"], "fields" | "kind"> & { kind?: Schemas["ProductOut"]["kind"] } & {
+export type Product = Omit<Schemas["ProductOut"], "fields" | "kind" | "free"> & {
+  kind?: Schemas["ProductOut"]["kind"];
+  free?: boolean;
+} & {
   fields?: ProductInput[];
 };
 

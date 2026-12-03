@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Path, Response
 from pydantic import BaseModel
 
+from app.api.deps import SettingsDep, get_storage
 from app.api.deps import get_catalog_repo as get_repo
-from app.api.deps import get_storage
 from app.api.photos.media import public_file, redirect_to
 from app.application.catalog.ports import ProductRepo
 from app.application.catalog.service import (
@@ -19,6 +19,7 @@ from app.application.catalog.service import (
 from app.application.photos.storage import ObjectStorage
 from app.domain.catalog.entities import Product
 from app.domain.catalog.fields import ChoiceField, DateField, PhotoField, TextField, parse
+from app.domain.razbor.entities import RAZBOR_SLUG
 
 router = APIRouter(tags=["catalog"])
 
@@ -85,9 +86,11 @@ class ProductOut(BaseModel):
     category_slug: str
     category_name: str
     category_sort_order: int
+    # Пробный режим стенда: разбор запускается без входа и оплаты.
+    free: bool = False
 
     @classmethod
-    def of(cls, s: Product) -> "ProductOut":
+    def of(cls, s: Product, free: bool = False) -> "ProductOut":
         category = getattr(s, "category", None)
         return cls(
             kind="photo" if (s.generation_config or {}).get("kind") == "photo" else "video",
@@ -108,6 +111,7 @@ class ProductOut(BaseModel):
                 f"/api/products/{s.slug}/example?v={s.example_video_s3_key.rsplit('/', 1)[-1]}"
             ),
             fields=[FieldOut.of(f) for f in parse(s.fields)],
+            free=free,
         )
 
 
@@ -117,13 +121,15 @@ Slug = Annotated[str, Path(pattern=r"^[a-z0-9-]{1,64}$")]
 
 
 @router.get("/products")
-def list_products(repo: Repo) -> list[ProductOut]:
-    return [ProductOut.of(s) for s in repo.list_active()]
+def list_products(repo: Repo, settings: SettingsDep) -> list[ProductOut]:
+    return [
+        ProductOut.of(s, settings.free_razbor and s.slug == RAZBOR_SLUG) for s in repo.list_active()
+    ]
 
 
 @router.get("/products/{slug}")
-def get_product(slug: Slug, repo: Repo) -> ProductOut:
-    return ProductOut.of(active(repo, slug))
+def get_product(slug: Slug, repo: Repo, settings: SettingsDep) -> ProductOut:
+    return ProductOut.of(active(repo, slug), settings.free_razbor and slug == RAZBOR_SLUG)
 
 
 @router.get("/products/{slug}/poster")

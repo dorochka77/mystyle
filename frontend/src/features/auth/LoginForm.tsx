@@ -89,7 +89,7 @@ export function LoginForm({ onDone }: { onDone: (me: Me) => void }) {
         }}
       >
         <p className="text-sm text-muted">
-          Пришлём код на почту. Туда же придёт чек и ссылка на готовый ролик.
+          Пришлём код на почту. Туда же придёт чек и ссылка на готовый разбор.
         </p>
         <label
           className={cx("mt-3", formLabel)}

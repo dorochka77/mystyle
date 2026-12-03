@@ -71,6 +71,7 @@ RAIN = {
     "category_slug": "memories",
     "category_name": "Воспоминания",
     "category_sort_order": 1,
+    "free": False,
 }
 
 

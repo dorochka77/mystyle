@@ -61,7 +61,7 @@ export function AccountView() {
         <a href="/" className="text-control"><Logo /></a>
         <SiteMenu />
       </header>
-      <h1 className="mt-10 font-display text-title leading-heading">Мои видео</h1>
+      <h1 className="mt-10 font-display text-title leading-heading">Мои разборы</h1>
 
       {me === undefined && <p className="mt-6 text-muted">Загружаем…</p>}
 
@@ -103,9 +103,9 @@ export function AccountView() {
           {error && <ErrorText className="mt-6">{error}</ErrorText>}
           {orders && total === 0 && (
             <p className="mt-6 text-muted">
-              Видео пока нет.{" "}
+              Разборов пока нет.{" "}
               <a href="/#products" className="font-semibold text-ink underline">
-                Выбрать видео в каталоге
+                Сделать разбор
               </a>
             </p>
           )}

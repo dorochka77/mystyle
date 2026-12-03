@@ -2057,6 +2057,11 @@
             "title": "Fields",
             "type": "array"
           },
+          "free": {
+            "default": false,
+            "title": "Free",
+            "type": "boolean"
+          },
           "kind": {
             "default": "video",
             "enum": [

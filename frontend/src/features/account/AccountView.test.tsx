@@ -76,7 +76,7 @@ test("без видео предлагаем выбрать шаблон", async
     "GET /api/orders?limit=20&offset=0": { status: 200, body: { items: [], total: 0, limit: 20, offset: 0 } },
   });
   render(<AccountView />);
-  expect(await screen.findByText(/Видео пока нет/)).toBeInTheDocument();
+  expect(await screen.findByText(/Разборов пока нет/)).toBeInTheDocument();
 });
 
 test("гость видит форму входа", async () => {

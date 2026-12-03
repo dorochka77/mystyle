@@ -20,7 +20,7 @@ export function BurgerIcon({ open }: { open: boolean }) {
   );
 }
 
-/** Шапка сайта: одна ссылка — «Войти» или «Мои видео». Документы — в подвале. */
+/** Шапка сайта: одна ссылка — «Войти» или «Мои разборы». Документы — в подвале. */
 export function SiteMenu() {
   const [inside, setInside] = useState(false);
   useEffect(() => {

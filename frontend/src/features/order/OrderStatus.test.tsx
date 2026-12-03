@@ -21,7 +21,7 @@ const reply = (body: unknown, status = 200) =>
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("оплаченный заказ: «Делаем видео», без кнопки оплаты, фото и номера заказа", async () => {
+test("оплаченный заказ: «Делаем разбор», без кнопки оплаты, фото и номера заказа", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -33,7 +33,7 @@ test("оплаченный заказ: «Делаем видео», без кн�
     ),
   );
   render(<OrderStatus id="o1" />);
-  expect(await screen.findByText("Делаем видео")).toBeInTheDocument();
+  expect(await screen.findByText("Делаем разбор")).toBeInTheDocument();
   expect(screen.getByText("Тест")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.queryByText(/o1|Номер заказа|сек/)).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ test("готовый заказ: видео в нашем плеере, скач
     ),
   );
   render(<OrderStatus id="o1" />);
-  expect(await screen.findByText(/Видео готово/)).toBeInTheDocument();
+  expect(await screen.findByText(/Разбор готов/)).toBeInTheDocument();
   expect(screen.getByLabelText("Ваше видео")).toHaveAttribute(
     "src",
     "/api/orders/o1/video",
@@ -131,7 +131,7 @@ test("через 30 дней: срок хранения истёк, без ви�
 });
 
 for (const [status, title] of [
-  ["failed", "Не удалось создать видео"],
+  ["failed", "Не удалось сделать разбор"],
   ["needs_review", "Проверяем заказ"],
 ] as const) {
   test(`${status}: нет повторной оплаты и обещания автовозврата`, async () => {
@@ -174,7 +174,7 @@ test("повтор оплаты использует сохранённый за
   fireEvent.click(
     await screen.findByRole("button", { name: /Оплатить ещё раз/ }),
   );
-  expect(await screen.findByText("Делаем видео")).toBeInTheDocument();
+  expect(await screen.findByText("Делаем разбор")).toBeInTheDocument();
   const call = fetchMock.mock.calls.find(([url]) =>
     String(url).endsWith("/payment"),
   );

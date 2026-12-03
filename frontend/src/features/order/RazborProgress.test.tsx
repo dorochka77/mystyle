@@ -45,7 +45,7 @@ test("идёт рисование: четыре шага, счётчик кар�
   expect(screen.getByText(/Рисуем стрижки/).closest("li")).toHaveAttribute("data-state", "now");
   expect(screen.getByText(/Собираем разбор/).closest("li")).toHaveAttribute("data-state", "next");
   expect(screen.getAllByRole("img")).toHaveLength(3);
-  expect(screen.queryByText("Делаем видео")).not.toBeInTheDocument();
+  expect(screen.queryByText("Делаем разбор")).not.toBeInTheDocument();
 });
 
 test("фото не подошло: понятная причина и просьба переснять", async () => {
@@ -65,6 +65,6 @@ test("фото не подошло: понятная причина и прос�
 test("заказ без разбора остаётся обычным: ответ «не найден» экран не ломает", async () => {
   stubApi({ error: { code: "not_found" } }, 404);
   render(<OrderStatus id="o1" />);
-  expect(await screen.findByText("Делаем видео")).toBeInTheDocument();
+  expect(await screen.findByText("Делаем разбор")).toBeInTheDocument();
   expect(screen.queryByText("Делаем ваш разбор")).not.toBeInTheDocument();
 });

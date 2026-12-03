@@ -2023,6 +2023,11 @@ export interface components {
              */
             fields: components["schemas"]["FieldOut"][];
             /**
+             * Free
+             * @default false
+             */
+            free: boolean;
+            /**
              * Kind
              * @default video
              * @enum {string}

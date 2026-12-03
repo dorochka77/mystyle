@@ -308,6 +308,60 @@ def start_payment(
     return ensure_payment(session, provider, order, receipts, reopen=reopen)
 
 
+def start_free_razbor(
+    session: Repository,
+    *,
+    draft_hash: str,
+    user_id: uuid.UUID | None,
+    product: Product,
+    bindings: list[tuple[str, uuid.UUID]],
+    marker: dict[str, object],
+) -> Order:
+    """Пробный стенд: заказ разбора сразу оплачен, платёжки и чека нет. Деньги не берём."""
+    locked = session.lock_photos([identifier for _, identifier in bindings])
+    if len(locked) != len(bindings) or any(not is_ready(p.status) for p in locked.values()):
+        raise RejectedError("photo_not_found")
+    recipe = GenerationRecipe.model_validate(product.generation_config)
+    snapshot: dict[str, object] = {
+        "slug": product.slug,
+        "title": product.title,
+        "fields": deepcopy(product.fields or []),
+        "generation": recipe.model_dump(),
+        "media_version": 1,
+        "photos": [[key, str(identifier)] for key, identifier in bindings],
+        "razbor": deepcopy(marker),
+        "free": True,
+    }
+    order = session.add_order(
+        Order(
+            id=uuid.uuid4(),
+            draft_token_hash=draft_hash,
+            user_id=user_id,
+            photo_id=bindings[0][1] if bindings else None,
+            media_fingerprint=fingerprint(bindings),
+            product_id=product.id,
+            product_title=product.title,
+            product_slug=product.slug,
+            duration_s=product.duration_s,
+            prompt="",
+            recipe_snapshot=snapshot,
+            inputs=None,
+            amount_kopecks=0,
+            currency="RUB",
+            status="paid",
+            paid_at=datetime.now(UTC),
+            share_token=secrets.token_urlsafe(24),
+        )
+    )
+    session.flush()
+    for position, (key, identifier) in enumerate(bindings):
+        session.add_orderphoto(
+            OrderPhoto(order_id=order.id, position=position, field_key=key, photo_id=identifier)
+        )
+    session.commit()
+    return order
+
+
 def ensure_payment(
     session: Repository,
     provider: PaymentProvider,

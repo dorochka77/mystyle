@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.auth.deps import current_user_id
+from app.api.deps import get_limiter, get_settings
 from app.api.orders.routes import get_payment_provider
+from app.application.config import AppConfig
 from app.domain.payments.provider import ProviderError, ProviderPayment
 from app.domain.photos.drafts import DRAFT_COOKIE, token_hash
 from app.infrastructure.orders.repository import SqlRepository as SqlOrdersRepository
@@ -1037,3 +1039,86 @@ def test_razbor_product_order_is_sealed_as_razbor(
     assert order is not None
     assert order.recipe_snapshot["razbor"] == {"version": 1}
     assert order.amount_kopecks == 19900
+
+
+class _CountingLimiter:
+    def __init__(self) -> None:
+        self.hits = 0
+
+    def hit(self, key: str, window_s: int) -> int:
+        if not key.startswith("free_razbor"):
+            return 0
+        self.hits += 1
+        return self.hits
+
+
+def _free_env(env: tuple[TestClient, FlakyProvider, Session], per_day: int) -> _CountingLimiter:
+    client, _, s = env
+    s.add(
+        template(
+            id=2,
+            slug="razbor",
+            prompt="",
+            title="Разбор лица и стиля",
+            price_kopecks=19900,
+            duration_s=0,
+            category_id=1,
+            generation_config={"kind": "video", "model": "razbor/none"},
+            example_snapshot={"razbor": {"version": 1}},
+        )
+    )
+    s.commit()
+    limiter = _CountingLimiter()
+    free = AppConfig(free_razbor=True, free_razbor_per_day=per_day)
+    client.app.dependency_overrides[get_settings] = lambda: free  # type: ignore[attr-defined]
+    client.app.dependency_overrides[get_limiter] = lambda: limiter  # type: ignore[attr-defined]
+    return limiter
+
+
+def test_free_razbor_order_is_paid_without_login_and_payment(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _, s = env
+    _free_env(env, per_day=5)
+    who["id"] = None
+    body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
+    r = client.post("/api/orders", json=body)
+    assert r.status_code in (200, 201), r.text
+    assert r.json()["status"] == "paid"
+    assert r.json()["payment"] is None
+    order = s.get(Order, uuid.UUID(r.json()["id"]))
+    assert order is not None
+    assert order.amount_kopecks == 0
+    assert order.recipe_snapshot["razbor"] == {"version": 1}
+    # Владелец по cookie черновика видит заказ, чужой нет.
+    assert client.get(f"/api/orders/{order.id}").status_code == 200
+
+
+def test_free_razbor_has_daily_limit(env: tuple[TestClient, FlakyProvider, Session]) -> None:
+    client, _, s = env
+    _free_env(env, per_day=1)
+    who["id"] = None
+    for expected in (201, 429):
+        body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
+        assert client.post("/api/orders", json=body).status_code == expected
+
+
+def test_free_razbor_is_off_by_default(env: tuple[TestClient, FlakyProvider, Session]) -> None:
+    client, _, s = env
+    who["id"] = None
+    s.add(
+        template(
+            id=2,
+            slug="razbor",
+            prompt="",
+            title="Разбор",
+            price_kopecks=19900,
+            duration_s=0,
+            category_id=1,
+            generation_config={"kind": "video", "model": "razbor/none"},
+            example_snapshot={"razbor": {"version": 1}},
+        )
+    )
+    s.commit()
+    body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
+    assert client.post("/api/orders", json=body).status_code == 401

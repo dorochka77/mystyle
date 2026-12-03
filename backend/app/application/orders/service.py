@@ -12,6 +12,7 @@ from app.application.orders.payments import (
     Reopener,
     ensure_payment,
     last_attempt,
+    start_free_razbor,
     start_payment,
 )
 from app.application.orders.ports import Repository
@@ -112,9 +113,23 @@ def place_order(
 ) -> OrderView:
     # Чек и ссылка на ролик уходят на почту аккаунта, поэтому платить можно только после входа.
     user_id = viewer.user_id
+    product = _on_sale(session, product_slug)
+    marker = razbor_marker(product.example_snapshot)
+    if settings.free_razbor and marker is not None:
+        # Пробный стенд: без входа и оплаты, владелец заказа определяется по cookie черновика.
+        bindings = ordered_photos(product.fields, photo_inputs)
+        photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
+        order = start_free_razbor(
+            session,
+            draft_hash=photos[0].draft_token_hash if photos else "authenticated",
+            user_id=user_id,
+            product=product,
+            bindings=bindings,
+            marker=marker,
+        )
+        return _view(session, order, None)
     if user_id is None:
         raise LoginRequiredError("login_required")
-    product = _on_sale(session, product_slug)
     bindings = ordered_photos(product.fields, photo_inputs)
     photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
     if razbor_marker(product.example_snapshot) is None:

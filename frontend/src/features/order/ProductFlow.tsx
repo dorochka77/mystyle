@@ -51,20 +51,25 @@ export function ProductFlow({ product }: { product: Product }) {
   const w = wordsFor(product.kind);
   const razbor = product.slug === RAZBOR_SLUG;
   const titles = razbor ? RAZBOR_TITLES : TITLES;
+  // Пробный режим: без входа и оплаты, остаётся один шаг с фото.
+  const free = product.free === true;
+  const steps = free ? STEPS.slice(0, 1) : STEPS;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="mx-auto w-full max-w-checkout flex-1 px-5 pb-10">
         <header className="flex items-center justify-between py-5 text-sm font-semibold">
           <a href={razbor || !product.category_slug ? "/" : `/#${product.category_slug}`}>{razbor ? "← На главную" : w("← Все видео")}</a>
-          <span className="text-muted" aria-live="polite">
-            Шаг {step} из 2
-          </span>
+          {!free && (
+            <span className="text-muted" aria-live="polite">
+              Шаг {step} из 2
+            </span>
+          )}
         </header>
         <p className="eyebrow">Ваш заказ</p>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
           <h1 className="font-display text-title leading-heading">{product.title}</h1>
-          <KindPill kind={product.kind} />
+          {!razbor && <KindPill kind={product.kind} />}
         </div>
 
         {/* Пример всегда на экране: проигрывается один раз со звуком, если браузер разрешил.
@@ -86,12 +91,12 @@ export function ProductFlow({ product }: { product: Product }) {
         )}
         {razbor && (
           <p className="mt-3 text-sm text-muted">
-            Одно фото лицом к окну, при дневном свете. Без фильтров, очков и кепки, в кадре только вы. Разбор стоит 199 ₽ и открывается после оплаты.
+            Одно фото лицом к окну, при дневном свете. Без фильтров, очков и кепки, в кадре только вы. 
           </p>
         )}
 
         <ol className="mt-6 border-t border-line" aria-label="Шаги">
-          {STEPS.map((s) => {
+          {steps.map((s) => {
             const done = s < step;
             const open = s === step;
             return (
@@ -208,7 +213,7 @@ export function ProductFlow({ product }: { product: Product }) {
       {step === 1 && (
         <button
           type="button"
-          onClick={() => setStep(2)}
+          onClick={free ? pay : () => setStep(2)}
           disabled={busy || fieldsMissing}
           aria-busy={busy}
           className={cx(
@@ -216,7 +221,15 @@ export function ProductFlow({ product }: { product: Product }) {
             primaryButton,
           )}
         >
-          <span>{busy ? "Проверяем фото…" : "Продолжить"}</span>
+          <span>
+            {busy
+              ? free
+                ? "Запускаем разбор…"
+                : "Проверяем фото…"
+              : free
+                ? "Сделать разбор"
+                : "Продолжить"}
+          </span>
           <span aria-hidden>→</span>
         </button>
       )}
