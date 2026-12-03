@@ -88,7 +88,7 @@ def _deps(**kw: object) -> Deps:
 
 
 def _photo() -> Photo:
-    return Photo(id=uuid.uuid4())
+    return Photo(id=uuid.uuid4(), s3_key="photos/x.jpg")
 
 
 def test_success_goes_through_steps_and_fulfils_order() -> None:

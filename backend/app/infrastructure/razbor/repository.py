@@ -1,6 +1,7 @@
 """SQL-запросы разбора; решения о транзакциях принимает сценарий."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select, update
 
@@ -40,3 +41,13 @@ class SqlRepository(SqlTransaction):
 
     def get_photo(self, identifier: uuid.UUID) -> PhotoRecord | None:
         return self.session.get(Photo, identifier)
+
+    def requeue_stale(self, before: datetime) -> int:
+        """Разбор, который завис в работе после падения воркера, снова встаёт в очередь."""
+        ids = self.session.scalars(
+            update(OrderReport)
+            .where(OrderReport.status == "running", OrderReport.updated_at < before)
+            .values(status="queued")
+            .returning(OrderReport.id)
+        ).all()
+        return len(ids)

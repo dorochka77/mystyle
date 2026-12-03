@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 
 from app.application.razbor.ports import Repository
 from app.domain.orders.entities import Order
-from app.domain.photos.entities import Photo
 from app.domain.razbor.entities import (
     STEP_ANALYSIS,
     STEP_CHECK,
@@ -44,7 +43,7 @@ class Drawn:
 
 @dataclass
 class Deps:
-    load_photo: Callable[[Photo], bytes]
+    load_photo: Callable[[str], bytes]
     # Причина отказа по качеству фото или None.
     check_photo: Callable[[bytes], str | None]
     analyze: Callable[[bytes], Analysis]
@@ -92,8 +91,11 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     if photo is None:
         _fail(session, r, order, "photo_missing")
         return
+    if photo.s3_key is None:
+        _fail(session, r, order, "photo_unavailable")
+        return
     try:
-        data = deps.load_photo(photo)
+        data = deps.load_photo(photo.s3_key)
     except Exception:
         log.exception("razbor photo load failed order=%s", order.id)
         _fail(session, r, order, "photo_unavailable")

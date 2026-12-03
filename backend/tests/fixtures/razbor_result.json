@@ -1,0 +1,150 @@
+{
+  "measure": {
+    "ok": true,
+    "problems": [],
+    "face_w_px": 561,
+    "face_w_frac": 0.186,
+    "sharpness": 34.3,
+    "sclera_px": 501,
+    "sclera_rgb": [
+      114,
+      88,
+      78
+    ],
+    "gains": [
+      0.69,
+      1.16,
+      1.45
+    ],
+    "cast_ratio_RB": 2.1,
+    "skin": {
+      "L": 72.7,
+      "a": 12.5,
+      "b": 18.2,
+      "hue": 55.5,
+      "chroma": 22.1
+    },
+    "eye": {
+      "L": 28.7,
+      "hue": 55.0,
+      "chroma": 15.5
+    },
+    "hair": {
+      "L": 61.6,
+      "hue": 72.5,
+      "chroma": 19.5
+    },
+    "skin_raw": {
+      "L": 72.3,
+      "hue": 56.0
+    }
+  },
+  "light": {
+    "cast": 6.0,
+    "sclera_max": 114.0,
+    "skin_L": 72.7,
+    "too_dark": false,
+    "known": true
+  },
+  "color_type": {
+    "id": "light_spring",
+    "second": "bright_spring",
+    "confidence": 0.71,
+    "axes": {
+      "warm": 0.36,
+      "deep": 0.0,
+      "bright": 0.59
+    },
+    "debug": {
+      "V": 58.9,
+      "contrast": 44.0,
+      "mean_chroma": 19.0,
+      "undertone_raw": 0.45,
+      "shrink": 0.81
+    }
+  },
+  "light_warning": false,
+  "neutral_copy": "sister/photo.jpg.neutral.jpg",
+  "gender": "female",
+  "hair_level_llm": 8,
+  "hair_level_measured": 8,
+  "hair_level": 8,
+  "face_shape_code": {
+    "id": "round",
+    "length_to_cheek": 1.16,
+    "jaw_to_cheek": 0.81,
+    "forehead_to_cheek": 0.82
+  },
+  "llm_cost_rub": 0.1374,
+  "attempts": 1,
+  "status": "ok",
+  "analysis": {
+    "face_shape": {
+      "id": "round",
+      "confidence": 0.95,
+      "note": "Мягкие линии, ширина и длина примерно равны, щёки полные"
+    },
+    "hair_level_now": 8,
+    "haircuts": [
+      {
+        "id": "lob_wavy",
+        "reason": "Волны добавляют текстуру и высоту, визуально вытягивая круглое лицо"
+      },
+      {
+        "id": "bob_asym",
+        "reason": "Асимметричный срез создаёт диагональ, нарушая округлость и добавляя углов"
+      },
+      {
+        "id": "layered_medium",
+        "reason": "Слои у лица обрамляют, а объём на макушке вытягивает пропорции"
+      },
+      {
+        "id": "long_waves",
+        "reason": "Длинные волны направляют взгляд вниз, делая лицо визуально уже"
+      }
+    ],
+    "haircuts_avoid": [
+      {
+        "id": "bob_chin_blunt",
+        "reason": "Можно попробовать с объёмом сверху, но прямой срез подчёркивает ширину щёк"
+      },
+      {
+        "id": "pixie_classic",
+        "reason": "Осторожно: короткая длина акцентирует округлость, лучше выбрать пикси с макушкой"
+      },
+      {
+        "id": "short_shag",
+        "reason": "Можно попробовать на кудрявых, но текстура добавляет лишний объём по бокам"
+      }
+    ],
+    "hair_colors": [
+      {
+        "id": "golden_blonde",
+        "reason": "Золотистый тон идеально подходит весне, добавляет сияния светлой коже"
+      },
+      {
+        "id": "honey_blonde",
+        "reason": "Медовые оттенки подчёркивают персиковый румянец и тёплый подтон"
+      },
+      {
+        "id": "beige_blonde",
+        "reason": "Нежный бежевый создаёт мягкий переход, не перегружая лёгкий образ"
+      }
+    ],
+    "clothing": {
+      "necklines": [
+        "V-образный вырез",
+        "Квадратный вырез"
+      ],
+      "earrings": [
+        "Длинные капли",
+        "Геометрические формы"
+      ],
+      "glasses": [
+        "Прямоугольная оправа",
+        "Кошачий глаз"
+      ]
+    },
+    "summary": "Тёплая нежность и объём"
+  }
+}

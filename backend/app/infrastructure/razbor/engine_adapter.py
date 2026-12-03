@@ -1,0 +1,200 @@
+"""Замеры и подбор на MediaPipe/OpenCV и модели RouterAI. Тяжёлые библиотеки грузим лениво:
+процесс API их не импортирует, только воркер, и только когда пришёл разбор."""
+
+import hashlib
+import json
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.application.razbor.service import Analysis, DrawJob
+
+# Длинная сторона снимка для всех расчётов. Полноразмерное фото съедает до 2,3 ГБ памяти,
+# при 1280 пикселях пик около 500 МБ, а цвет кожи и форма лица те же.
+MAX_SIDE = 1280
+ASSETS = Path(__file__).parent / "assets" / "catalog"
+
+
+def _pipeline() -> Any:
+    from app.infrastructure.razbor.engine import pipeline
+
+    module: Any = pipeline
+    return module
+
+
+def _catalog(name: str) -> list[dict[str, Any]]:
+    data: list[dict[str, Any]] = json.loads((ASSETS / name).read_text(encoding="utf-8"))
+    return data
+
+
+def _shrink(data: bytes) -> bytes:
+    import cv2
+    import numpy as np
+
+    im = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if im is None:
+        raise ValueError("bad_image")
+    k = MAX_SIDE / max(im.shape[:2])
+    if k < 1:
+        im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    if not ok:
+        raise ValueError("bad_image")
+    return bytes(buf.tobytes())
+
+
+@dataclass
+class _Checked:
+    reason: str | None
+    measure: dict[str, Any]
+    light: dict[str, Any] | None
+
+
+class RazborEngine:
+    """Один снимок за раз: результат проверки хранится для шага анализа."""
+
+    def __init__(self, api_key: str) -> None:
+        self._api_key = api_key
+        self._last: tuple[str, _Checked] | None = None
+
+    def _checked(self, data: bytes) -> tuple[Path, _Checked, tempfile.TemporaryDirectory[str]]:
+        pipeline = _pipeline()
+        pipeline.configure(self._api_key)
+        tmp = tempfile.TemporaryDirectory(prefix="razbor-")
+        path = Path(tmp.name) / "photo.jpg"
+        path.write_bytes(_shrink(data))
+        digest = hashlib.sha256(data).hexdigest()
+        if self._last is not None and self._last[0] == digest:
+            return path, self._last[1], tmp
+        reason, measure, light = pipeline.check(str(path))
+        checked = _Checked(reason, measure, light)
+        self._last = (digest, checked)
+        return path, checked, tmp
+
+    def check(self, data: bytes) -> str | None:
+        _, checked, tmp = self._checked(data)
+        tmp.cleanup()
+        return checked.reason
+
+    def analyze(self, data: bytes) -> Analysis:
+        pipeline = _pipeline()
+        path, checked, tmp = self._checked(data)
+        try:
+            if checked.reason is not None or checked.light is None:
+                raise RuntimeError(f"photo_rejected:{checked.reason}")
+            res, cost = pipeline.analyze(str(path), checked.measure, checked.light)
+        finally:
+            tmp.cleanup()
+        if res is None:
+            raise RuntimeError("analysis_failed")
+        return build_analysis(res, round(cost * 100))
+
+
+def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
+    """Склеивает ответ модели с каталогами: на страницу уходят готовые названия, цвета и тексты."""
+    a = res["analysis"]
+    male = res.get("gender") == "male"
+    cuts = {c["id"]: c for c in _catalog("haircuts.json") + _catalog("haircuts-men.json")}
+    beards = {c["id"]: c for c in _catalog("beards-men.json")}
+    colors = {c["id"]: c for c in _catalog("hair-colors.json")}
+    types = {c["id"]: c for c in _catalog("color-types.json")}
+    shapes = {c["id"]: c for c in _catalog("face-shapes-men.json" if male else "face-shapes.json")}
+    ctype = types[res["color_type"]["id"]]
+    shape = shapes[a["face_shape"]["id"]]
+    haircuts = [
+        {"id": h["id"], "name": cuts[h["id"]]["name_ru"], "reason": h["reason"]}
+        for h in a["haircuts"]
+    ]
+    beard_list = [
+        {"id": b["id"], "name": beards[b["id"]]["name_ru"], "reason": b.get("reason", "")}
+        for b in (a.get("beards") or [])
+        if b.get("id") in beards
+    ]
+    shades = [
+        {
+            "id": c["id"],
+            "name": colors[c["id"]]["name_ru"],
+            "hex": colors[c["id"]]["hex"],
+            "reason": c["reason"],
+        }
+        for c in a["hair_colors"]
+    ]
+    avoid = [
+        {"id": h["id"], "name": cuts[h["id"]]["name_ru"], "reason": h.get("reason", "")}
+        for h in (a.get("haircuts_avoid") or [])
+        if h.get("id") in cuts
+    ]
+    report: dict[str, object] = {
+        "gender": "male" if male else "female",
+        "summary": a["summary"],
+        "face_shape": {
+            "id": shape["id"],
+            "name": shape["name_ru"],
+            "signs": shape["signs"],
+            "note": a["face_shape"].get("note", ""),
+            "hair_rule": shape.get("hair_rule", ""),
+            "clothing_rule": shape.get("clothing_rule", ""),
+        },
+        "color_type": {
+            "id": ctype["id"],
+            "name": ctype["name_ru"],
+            "signs": ctype["signs"],
+            "metals": ctype.get("metals", ""),
+            "makeup": ctype.get("makeup", ""),
+            "palette": ctype["palette"],
+            "avoid": ctype.get("avoid", []),
+            "confidence": res["color_type"]["confidence"],
+            "light_warning": res.get("light_warning", False),
+        },
+        "haircuts": haircuts,
+        "haircuts_avoid": avoid,
+        "beards": beard_list,
+        "hair_colors": shades,
+        "clothing": a["clothing"],
+    }
+    jobs = [DrawJob(f"cut_{h['id']}", cut_prompt(cuts[h["id"]], male)) for h in a["haircuts"]]
+    jobs += [DrawJob(f"beard_{b['id']}", beard_prompt(beards[b["id"]])) for b in beard_list]
+    jobs += [
+        DrawJob(f"color_{c['id']}", color_prompt(colors[c["id"]], male)) for c in a["hair_colors"]
+    ]
+    return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
+
+
+def _who(male: bool) -> str:
+    return "man" if male else "woman"
+
+
+def _keep(male: bool) -> str:
+    return (
+        f"Edit this photo. Keep the same {_who(male)}: identical face, facial features, skin, "
+        "expression, pose, clothing, lighting, background and objects. Change only what is "
+        "described. Realistic natural result, natural hairline, no wig look, no filters, "
+        "photorealistic, same framing."
+    )
+
+
+def _words(slug: str) -> str:
+    return slug.removeprefix("m_").replace("_", " ")
+
+
+def cut_prompt(cut: dict[str, Any], male: bool) -> str:
+    return (
+        f"{_keep(male)} Hairstyle: {_words(cut['id'])}, {cut['length']} length. "
+        f"{cut['description']} Keep the current hair colour unchanged."
+    )
+
+
+def beard_prompt(beard: dict[str, Any]) -> str:
+    return (
+        f"{_keep(True)} Facial hair: {_words(beard['id'].removeprefix('b_'))}. "
+        f"{beard['description']} Keep the hairstyle and hair colour unchanged."
+    )
+
+
+def color_prompt(color: dict[str, Any], male: bool) -> str:
+    return (
+        f"{_keep(male)} Hair: keep the current hairstyle and length unchanged, change only the "
+        f"colour to {_words(color['id'])} ({color['hex']}), natural looking, not saturated, "
+        "with slightly darker roots blended in."
+    )

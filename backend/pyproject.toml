@@ -19,6 +19,9 @@ dependencies = [
     "boto3==1.44.9",
     "cryptography==46.0.3",
     "pillow-heif==1.8.1",
+    "mediapipe==1.2.3",
+    "opencv-python-headless==5.1.0.95",
+    "numpy==2.5.5",
 ]
 
 [dependency-groups]
@@ -43,6 +46,7 @@ ignore = ["S101", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
+"app/infrastructure/razbor/engine/**" = ["E", "F", "W", "I", "B", "UP", "S", "RUF", "SIM", "PT"]
 
 [tool.mypy]
 python_version = "3.13"
@@ -57,3 +61,13 @@ addopts = "-q --strict-markers"
 [[tool.mypy.overrides]]
 module = ["boto3", "boto3.*", "botocore", "botocore.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["mediapipe", "mediapipe.*", "cv2", "cv2.*"]
+ignore_missing_imports = true
+
+# Проверенный на пробах код замеров перенесён как есть; строгие типы для него не заводим.
+[[tool.mypy.overrides]]
+module = ["app.infrastructure.razbor.engine.*"]
+ignore_errors = true
+disallow_untyped_defs = false

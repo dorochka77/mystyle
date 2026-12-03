@@ -26,6 +26,8 @@ celery_app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
+    # Разбор идёт в своей очереди и своём процессе: он занимает воркер на минуты и держит модели.
+    task_routes={"videograph.process_razbor": {"queue": "razbor"}},
     task_serializer="json",
     accept_content=["json"],
     timezone="UTC",
@@ -35,6 +37,7 @@ celery_app.conf.update(
         "purge-expired": {"task": "videograph.purge_expired", "schedule": 3600.0},
         # Доставка заданий из БД в Redis; потерянное задание попадёт в очередь снова.
         "process-order-videos": {"task": "videograph.process_order_videos", "schedule": 15.0},
+        "process-razbor": {"task": "videograph.process_razbor_queue", "schedule": 15.0},
         "process-photo-uploads": {"task": "videograph.enqueue_photo_uploads", "schedule": 15.0},
         "process-receipts": {"task": "videograph.process_receipts", "schedule": 30.0},
         # Подстраховка к уведомлениям ЮKassa: перечитываем ждущие платежи у неё самой.
@@ -192,11 +195,11 @@ def process_receipts() -> int:
 
 
 @contextmanager
-def job_lock(kind: str, job_id: str) -> Iterator[bool]:
+def job_lock(kind: str, job_id: str, timeout: int = 240) -> Iterator[bool]:
     # TTL больше жёсткого срока жизни задачи (180 с). Зависший процесс завершится раньше,
     # чем другой worker получит замок. Чужой замок никогда не снимаем.
     lock = Redis.from_url(str(settings.redis_url)).lock(
-        f"vg:{kind}:{job_id}", timeout=240, blocking=False
+        f"vg:{kind}:{job_id}", timeout=timeout, blocking=False
     )
     acquired = lock.acquire()
     try:
@@ -226,6 +229,43 @@ def process_generation(generation_id: str) -> bool:
                 prepare_images=prepare_images,
                 probe_duration=probe_duration,
             )
+    return True
+
+
+RAZBOR_STALE_MINUTES = 12
+
+
+@celery_app.task(name="videograph.process_razbor_queue")
+def process_razbor_queue() -> int:
+    """Доставка разборов из БД в Redis; завис после падения воркера, снова в очередь."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.repository import SqlRepository as RazborRepository
+
+    with get_sessionmaker()() as session:
+        repo = RazborRepository(session)
+        repo.requeue_stale(datetime.now(UTC) - timedelta(minutes=RAZBOR_STALE_MINUTES))
+        repo.commit()
+        ids = repo.queued_report_ids()
+    for rid in ids:
+        process_razbor.delay(str(rid))
+    return len(ids)
+
+
+@celery_app.task(name="videograph.process_razbor", time_limit=600, soft_time_limit=540)
+def process_razbor(report_id: str) -> bool:
+    from app.application.razbor.service import process_report
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.repository import SqlRepository as RazborRepository
+    from app.infrastructure.razbor.runner import build_deps
+
+    rid = uuid.UUID(report_id)
+    with job_lock("razbor", str(rid), timeout=660) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            process_report(RazborRepository(session), build_deps(), rid)
     return True
 
 
