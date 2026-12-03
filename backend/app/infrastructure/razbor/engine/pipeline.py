@@ -45,7 +45,7 @@ def light_check(path, m):
     return {
         "cast": round(cast, 1),
         "sclera_max": bright,
-        "too_dark": bool(bright is not None and bright < 140),
+        "too_dark": bool(bright is not None and bright < 100),
         "known": True,
     }
 

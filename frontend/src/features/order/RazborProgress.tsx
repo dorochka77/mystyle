@@ -1,6 +1,6 @@
 "use client";
 import { razborImageUrl, retakeText, STEPS, type Razbor } from "@/features/order/razbor";
-import { cx, outlineButton } from "@/shared/ui/styles";
+import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
 
 type State = "done" | "now" | "next";
 
@@ -33,6 +33,9 @@ export function RazborProgress({
             ? retakeText(razbor.retake_reason)
             : "Что-то пошло не так на нашей стороне. Мы уже знаем и вернём деньги, если разбор не получится."}
         </p>
+        <a href="/s/razbor" className={cx("mt-4 inline-flex", primaryButton)}>
+          {razbor.retake_reason ? "Загрузить другое фото" : "Попробовать ещё раз"}
+        </a>
       </div>
     );
   }
