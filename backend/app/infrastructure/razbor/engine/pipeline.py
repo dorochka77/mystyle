@@ -167,12 +167,45 @@ def shade_list(ctype, level):
     return nat
 
 
-def build_prompt(ctype, measures, gender="female", level=None):
+def shortlist(cuts, shape, k=4):
+    """Стрижки для формы лица выбирает код, а не модель: одно и то же фото всегда даёт один и тот же набор.
+    Берём подходящие форме и не противопоказанные, самые универсальные, по одной на длину (средняя, длинная, короткая), затем следующие по универсальности и простоте укладки."""
+    fit = [
+        h
+        for h in cuts
+        if shape in h["fits_face_shapes"]
+        and shape not in h["avoid_face_shapes"]
+        and h["length"] != "any"
+    ]
+    rank = sorted(
+        fit,
+        key=lambda h: (
+            -len(h["fits_face_shapes"]) + len(h["avoid_face_shapes"]),
+            h["effort"],
+            not h["ok_for_thin_hair"],
+            h["id"],
+        ),
+    )
+    out = []
+    for length in ("medium", "long", "short"):
+        for h in rank:
+            if h["length"] == length and h not in out:
+                out.append(h)
+                break
+    for h in rank:
+        if len(out) >= k:
+            break
+        if h not in out:
+            out.append(h)
+    return out[:k] or cuts[:k]
+
+
+def build_prompt(ctype, measures, gender="female", level=None, shape=None):
     if gender == "male":
-        return build_prompt_m(ctype, level)
+        return build_prompt_m(ctype, level, shape)
     cat_h = "\n".join(
         f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
-        for h in HC
+        for h in (shortlist(HC, shape) if shape else HC)
     )
     cat_f = "\n".join(f"{s['id']} | {s['name_ru']} | {s['signs']}" for s in FS)
     t = CT[ctype]
@@ -202,10 +235,10 @@ def build_prompt(ctype, measures, gender="female", level=None):
 Правила: haircuts ровно 4, у каждой форма лица есть в «подходит». haircuts_avoid от 2 до 3 из тех, где форма лица в «не подходит» (для овала допустимо пустой массив). hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из списка выше, уровень светлоты не дальше 1 от hair_level_now, если таких нет, то не дальше 2. Три оттенка должны заметно отличаться друг от друга по тону (например тёплый, нейтральный, холодный) или по светлоте, а не быть тремя близкими золотистыми. clothing: в каждом из трёх списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
-def build_prompt_m(ctype, level=None):
+def build_prompt_m(ctype, level=None, shape=None):
     cat_h = "\n".join(
         f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
-        for h in HCM
+        for h in (shortlist(HCM, shape) if shape else HCM)
     )
     cat_b = "\n".join(
         f"{b['id']} | {b['name_ru']} | густота: {b['needs_density']} | подходит: {','.join(b['fits_face_shapes'])} | не подходит: {','.join(b['avoid_face_shapes']) or '-'}"
@@ -477,8 +510,8 @@ def analyze(path, m, lc):
     fsc = face_shape_code(path)
     res["face_shape_code"] = fsc
     prompt = (
-        build_prompt(cl["id"], m, gender, lvl)
-        + f"\n\nФорма лица уже определена замерами по точкам лица: {fsc['id']}. Укажи face_shape.id строго {fsc['id']} и выбирай стрижки только подходящие для этой формы."
+        build_prompt(cl["id"], m, gender, lvl, fsc["id"])
+        + f"\n\nФорма лица уже определена замерами по точкам лица: {fsc['id']}. Укажи face_shape.id строго {fsc['id']} и выбери стрижки из списка выше."
     )
     total = gc
     a = None

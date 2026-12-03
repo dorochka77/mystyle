@@ -46,30 +46,6 @@
     "why": "Высота на макушке визуально вытягивает лицо и смягчает линии."
   },
   {
-    "id": "bixie",
-    "name_ru": "Биксi (пикси-боб)",
-    "category": "cut",
-    "length": "short",
-    "textures": [
-      "straight",
-      "wavy"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "square",
-      "heart",
-      "diamond"
-    ],
-    "avoid_face_shapes": [
-      "oblong",
-      "round"
-    ],
-    "effort": 2,
-    "ok_for_thin_hair": true,
-    "description": "Нечто между пикси и каре: рваные пряди до скул.",
-    "why": "Мягкая рамка вокруг лица без тяжести."
-  },
-  {
     "id": "crop_textured",
     "name_ru": "Короткая текстурная стрижка",
     "category": "cut",
