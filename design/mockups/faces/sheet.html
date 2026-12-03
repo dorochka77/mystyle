@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyStyle: шесть образцов лиц</title>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/ds.css">
+  <style>
+    body { background: var(--paper); color: var(--ink); margin: 0; }
+    .sheet { max-width: 72rem; margin: 0 auto; padding: 2rem 1.25rem 2.5rem; }
+    .sheet h1 { font-family: var(--font-display); font-size: clamp(1.6rem, 3vw, 2.4rem); margin: 0 0 0.35rem; }
+    .sheet .lead { margin: 0 0 1.5rem; color: var(--muted); font-size: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+    figure { margin: 0; background: var(--white); border: 3px solid var(--ink); border-radius: 1.1rem; padding: 0.55rem; box-shadow: 0.35rem 0.35rem 0 var(--ink); }
+    figure img { width: 100%; height: auto; aspect-ratio: 3/4; object-fit: cover; border-radius: 0.7rem; display: block; }
+    figcaption { padding: 0.65rem 0.25rem 0.2rem; }
+    figcaption b { display: block; font-family: var(--font-display); font-size: 1.05rem; }
+    figcaption span { font-size: 0.85rem; color: var(--muted); }
+    @media (max-width: 700px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; } }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <h1>Шесть образцов MyStyle</h1>
+    <p class="lead">Синтетические лица для демо. Контур и палитра рисуются кодом.</p>
+    <div class="grid">
+      <figure><img src="face-1.webp" alt="Овал, тёплый, мягкая осень" width="960" height="1280"><figcaption><b>1. Овал</b><span>Тёплый, мягкая осень</span></figcaption></figure>
+      <figure><img src="face-2.webp" alt="Сердце, холодный, яркая зима" width="960" height="1280"><figcaption><b>2. Сердце</b><span>Холодный, яркая зима</span></figcaption></figure>
+      <figure><img src="face-3.webp" alt="Круг, мягкий, мягкое лето" width="960" height="1280"><figcaption><b>3. Круг</b><span>Мягкий, мягкое лето</span></figcaption></figure>
+      <figure><img src="face-4.webp" alt="Квадрат, яркий, яркая весна" width="960" height="1280"><figcaption><b>4. Квадрат</b><span>Яркий, яркая весна</span></figcaption></figure>
+      <figure><img src="face-5.webp" alt="Овал, холодный, холодная зима" width="960" height="1280"><figcaption><b>5. Овал</b><span>Холодный, холодная зима</span></figcaption></figure>
+      <figure><img src="face-6.webp" alt="Сердце, тёплый, тёплая осень" width="960" height="1280"><figcaption><b>6. Сердце</b><span>Тёплый, тёплая осень</span></figcaption></figure>
+    </div>
+  </main>
+</body>
+</html>

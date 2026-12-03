@@ -1,0 +1,85 @@
+[data-theme="soft"] body {
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 0%, #fde8f0 0%, transparent 60%),
+    radial-gradient(ellipse 50% 45% at 100% 15%, #ece4f8 0%, transparent 55%),
+    linear-gradient(180deg, #fde8f0 0%, #f3eef8 42%, #eef6f4 100%);
+}
+[data-theme="soft"] .review-bar {
+  background: #fff7fb;
+  border-bottom: 0;
+  box-shadow: 0 8px 24px rgba(80, 40, 70, 0.05);
+}
+[data-theme="soft"] .logo {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+[data-theme="soft"] .logo .mark {
+  color: var(--accent);
+  font-weight: 800;
+}
+[data-theme="soft"] .hero-title {
+  font-weight: 800;
+  line-height: 1.08;
+  max-width: 14ch;
+}
+[data-theme="soft"] .lead { color: var(--muted); }
+[data-theme="soft"] .price {
+  font-weight: 800;
+  color: #c45c7a;
+}
+[data-theme="soft"] .btn-primary {
+  background: linear-gradient(180deg, #f0a8bc, #e089a5);
+  color: var(--on-accent);
+  font-weight: 800;
+  box-shadow: var(--shadow-glow);
+}
+[data-theme="soft"] .btn-ghost {
+  background: #fff;
+  border: 0;
+  box-shadow: 0 8px 24px rgba(80, 40, 70, 0.08);
+  color: var(--ink);
+}
+[data-theme="soft"] .hero-stage,
+[data-theme="soft"] .feature,
+[data-theme="soft"] .step,
+[data-theme="soft"] .preview,
+[data-theme="soft"] .upload-block {
+  border: 0;
+  background: var(--card);
+  box-shadow: 0 14px 40px -16px rgba(80, 40, 70, 0.22);
+}
+[data-theme="soft"] .feature .n,
+[data-theme="soft"] .step::before {
+  color: #c45c7a;
+  font-weight: 800;
+}
+[data-theme="soft"] .section-title { font-weight: 800; }
+[data-theme="soft"] .drop {
+  border: 2px dashed #e8cdd8;
+  background: #fff;
+  border-radius: 2rem;
+}
+[data-theme="soft"] .hints i {
+  background: #fde8f0;
+  border: 0;
+  color: #c45c7a;
+}
+[data-theme="soft"] .swatch { border-radius: 50%; border: 0; box-shadow: 0 4px 10px rgba(80,40,70,.08); }
+[data-theme="soft"] .portrait-frame {
+  background: var(--media);
+  border-radius: var(--radius-media);
+  overflow: hidden;
+  position: relative;
+}
+[data-theme="soft"] .ph-label {
+  position: absolute;
+  left: 0.5rem; right: 0.5rem; bottom: 0.45rem;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #7d6a80;
+  background: color-mix(in srgb, #fff7fb 80%, transparent);
+  border-radius: 999px;
+  padding: 0.2rem 0.4rem;
+}
+[data-theme="soft"] .footer { border-top: 0; }

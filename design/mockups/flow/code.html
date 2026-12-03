@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyStyle: Код из письма</title>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/ds.css">
+  <link rel="stylesheet" href="flow-local.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18v.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></symbol>
+</defs></svg>
+  <div class="dev-bar"><span>Макет 3 из 9: <b>Код из письма</b></span><span class="dev-nav"><a href="upload.html">назад</a><a href="index.html">все</a><a href="pay.html">дальше</a></span></div>
+  <header class="app-header"><a class="logo" href="landing-min.html">My<i>/</i>Style</a></header>
+  <main class="screen screen--narrow">
+
+    <div class="panel">
+      <ol class="stepper" aria-label="Шаги"><li class="done">1. Фото</li><li class="now">2. Почта</li><li class="">3. Оплата</li></ol>
+      <h1 class="t-title">Введи код из письма</h1>
+      <p class="t-lead">Мы отправили 6 цифр на <b>name@mail.ru</b>. Фото и данные сохранены.</p>
+      <div class="field">
+        <div class="otp" id="otp" role="group" aria-label="Код из письма">
+          <input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Цифра 1"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Цифра 2"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Цифра 3"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Цифра 4"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Цифра 5"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Цифра 6">
+        </div>
+        <p class="field-error" id="otp-err" role="alert">Код не подошёл. Проверь цифры или запроси новый.</p>
+      </div>
+      <a class="btn btn-primary" id="go" href="pay.html" aria-disabled="true">Подтвердить</a>
+      <div class="resend">
+        <p class="t-caption" id="timer">Отправить код ещё раз можно через <b id="sec">45</b> с</p>
+        <button class="btn btn-quiet" id="resend" type="button" hidden>Отправить код ещё раз</button>
+        <a class="btn btn-quiet" href="upload.html">Изменить почту</a>
+      </div>
+    </div>
+  </main>
+  <script src="flow.js"></script>
+  <script>
+  (function(){
+    var box=document.getElementById("otp"),ins=[].slice.call(box.querySelectorAll("input")),go=document.getElementById("go"),err=document.getElementById("otp-err");
+    function code(){return ins.map(function(i){return i.value;}).join("");}
+    function sync(){ins.forEach(function(i){i.classList.toggle("filled",!!i.value);});go.setAttribute("aria-disabled",code().length===6?"false":"true");box.dataset.invalid="false";err.classList.remove("show");}
+    ins.forEach(function(inp,k){
+      inp.addEventListener("input",function(){inp.value=inp.value.replace(/\D/g,"").slice(0,1);if(inp.value&&ins[k+1])ins[k+1].focus();sync();});
+      inp.addEventListener("keydown",function(e){if(e.key==="Backspace"&&!inp.value&&ins[k-1])ins[k-1].focus();});
+      inp.addEventListener("paste",function(e){var t=(e.clipboardData.getData("text")||"").replace(/\D/g,"").slice(0,6);if(!t)return;e.preventDefault();t.split("").forEach(function(ch,j){ins[j].value=ch;});(ins[Math.min(t.length,5)]).focus();sync();});
+    });
+    go.addEventListener("click",function(e){if(code().length<6){e.preventDefault();return;}if(code()==="000000"){e.preventDefault();box.dataset.invalid="true";err.classList.add("show");}});
+    var s=45,sec=document.getElementById("sec"),timer=document.getElementById("timer"),re=document.getElementById("resend");
+    var t=setInterval(function(){s--;sec.textContent=s;if(s<=0){clearInterval(t);timer.hidden=true;re.hidden=false;}},1000);
+    re.addEventListener("click",function(){re.hidden=true;timer.hidden=false;s=45;sec.textContent=s;t=setInterval(function(){s--;sec.textContent=s;if(s<=0){clearInterval(t);timer.hidden=true;re.hidden=false;}},1000);});
+    ins[0].focus();
+  })();
+</script>
+</body>
+</html>

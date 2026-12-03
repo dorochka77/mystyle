@@ -1,0 +1,572 @@
+[
+ {
+  "id": "m_crew",
+  "name_ru": "Короткая стрижка «крю»",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart"
+  ],
+  "avoid_face_shapes": [
+   "oblong"
+  ],
+  "effort": 1,
+  "ok_for_thin_hair": true,
+  "description": "Короткие бока, чуть длиннее сверху, без чёлки.",
+  "why": "Чистая линия, не требует укладки, подчёркивает скулы."
+ },
+ {
+  "id": "m_buzz",
+  "name_ru": "Под машинку",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square"
+  ],
+  "avoid_face_shapes": [
+   "round",
+   "heart",
+   "diamond"
+  ],
+  "effort": 1,
+  "ok_for_thin_hair": true,
+  "description": "Ровная короткая длина по всей голове.",
+  "why": "Открывает лицо и подчёркивает его форму, подходит при хорошей форме черепа."
+ },
+ {
+  "id": "m_fade_classic",
+  "name_ru": "Классический фейд с зачёсом",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Бока плавно сходят на нет, сверху зачёс набок.",
+  "why": "Универсальная чёткая форма, добавляет высоту и собранность."
+ },
+ {
+  "id": "m_fade_textured",
+  "name_ru": "Фейд с текстурным верхом",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "diamond",
+   "oblong"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Бока короткие, сверху рваные пряди без укладки.",
+  "why": "Объём сверху вытягивает округлое лицо."
+ },
+ {
+  "id": "m_quiff",
+  "name_ru": "Квифф",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart"
+  ],
+  "avoid_face_shapes": [
+   "oblong"
+  ],
+  "effort": 3,
+  "ok_for_thin_hair": false,
+  "description": "Объём спереди и зачёс вверх, бока короче.",
+  "why": "Высота спереди визуально вытягивает лицо."
+ },
+ {
+  "id": "m_pompadour",
+  "name_ru": "Помпадур",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square"
+  ],
+  "avoid_face_shapes": [
+   "oblong",
+   "diamond"
+  ],
+  "effort": 4,
+  "ok_for_thin_hair": false,
+  "description": "Высокий объём сверху, бока подстрижены ближе.",
+  "why": "Вертикаль и аккуратность, нужна ежедневная укладка."
+ },
+ {
+  "id": "m_side_part",
+  "name_ru": "Боковой пробор",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Чёткий пробор, волосы зачёсаны набок.",
+  "why": "Делает силуэт собранным, асимметрия смягчает прямые линии."
+ },
+ {
+  "id": "m_slick_back",
+  "name_ru": "Зачёс назад",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "diamond"
+  ],
+  "avoid_face_shapes": [
+   "round",
+   "oblong"
+  ],
+  "effort": 3,
+  "ok_for_thin_hair": false,
+  "description": "Волосы уложены назад, бока короче.",
+  "why": "Открывает лоб и скулы, лучше смотрится на выраженных чертах."
+ },
+ {
+  "id": "m_caesar",
+  "name_ru": "Цезарь с короткой чёлкой",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oblong",
+   "oval",
+   "diamond",
+   "heart"
+  ],
+  "avoid_face_shapes": [
+   "round"
+  ],
+  "effort": 1,
+  "ok_for_thin_hair": true,
+  "description": "Короткая ровная чёлка вперёд, бока короче.",
+  "why": "Чёлка укорачивает высокий лоб и баланс по длине лица."
+ },
+ {
+  "id": "m_french_crop",
+  "name_ru": "Французский кроп",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "oblong",
+   "diamond"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Короткие бока и текстурная чёлка поверх.",
+  "why": "Мягкая линия лба, не требует сложной укладки."
+ },
+ {
+  "id": "m_textured_crop",
+  "name_ru": "Текстурный кроп",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "oblong"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Рваная чёлка и короткие бока.",
+  "why": "Добавляет текстуру, скрывает лоб, подходит тонким волосам."
+ },
+ {
+  "id": "m_ivy",
+  "name_ru": "Айви-лига",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [
+   "round"
+  ],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Классическая короткая с пробором, аккуратнее обычной.",
+  "why": "Строгая, чистая линия, подходит офису."
+ },
+ {
+  "id": "m_medium_flow",
+  "name_ru": "Средняя длина с волной",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "heart",
+   "diamond",
+   "oblong"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Волосы до ушей и ниже, естественная волна.",
+  "why": "Смягчает острые углы и добавляет ширину у висков."
+ },
+ {
+  "id": "m_long_natural",
+  "name_ru": "Длинные естественные волосы",
+  "category": "cut",
+  "gender": "male",
+  "length": "long",
+  "textures": [
+   "straight",
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "heart",
+   "round"
+  ],
+  "avoid_face_shapes": [
+   "oblong"
+  ],
+  "effort": 3,
+  "ok_for_thin_hair": false,
+  "description": "Длина ниже плеч, без жёсткой формы.",
+  "why": "Рамка вокруг лица, смягчает жёсткие линии."
+ },
+ {
+  "id": "m_man_bun",
+  "name_ru": "Пучок",
+  "category": "cut",
+  "gender": "male",
+  "length": "long",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "diamond"
+  ],
+  "avoid_face_shapes": [
+   "round",
+   "heart"
+  ],
+  "effort": 3,
+  "ok_for_thin_hair": false,
+  "description": "Волосы собраны в пучок на макушке.",
+  "why": "Открывает лицо и скулы."
+ },
+ {
+  "id": "m_curly_top",
+  "name_ru": "Кудри сверху с коротким низом",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Кудри оставлены сверху, бока коротко.",
+  "why": "Естественная текстура и объём сверху."
+ },
+ {
+  "id": "m_curly_medium",
+  "name_ru": "Кудри средней длины",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "oblong",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [
+   "round"
+  ],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Кудри на длину до подбородка.",
+  "why": "Добавляют ширину и смягчают удлинённое лицо."
+ },
+ {
+  "id": "m_taper",
+  "name_ru": "Тейпер",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart",
+   "diamond",
+   "oblong"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Бока и затылок плавно укорочены, верх оставлен.",
+  "why": "Мягче фейда, подходит на каждый день."
+ },
+ {
+  "id": "m_undercut",
+  "name_ru": "Андеркат",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [
+   "oblong"
+  ],
+  "effort": 3,
+  "ok_for_thin_hair": false,
+  "description": "Бока и затылок коротко, верх длиннее.",
+  "why": "Чёткий контраст, высота сверху."
+ },
+ {
+  "id": "m_bro_flow",
+  "name_ru": "Волосы до ушей с чёлкой",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "oblong",
+   "heart",
+   "diamond",
+   "square"
+  ],
+  "avoid_face_shapes": [
+   "round"
+  ],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Чёлка на лоб, волосы закрывают уши.",
+  "why": "Скрывает лоб, смягчает линию скул."
+ },
+ {
+  "id": "m_butch",
+  "name_ru": "Бач-кат",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square"
+  ],
+  "avoid_face_shapes": [
+   "round",
+   "heart",
+   "diamond"
+  ],
+  "effort": 1,
+  "ok_for_thin_hair": true,
+  "description": "Очень короткие бока, чуть длиннее сверху.",
+  "why": "Подчёркивает форму головы и лица."
+ },
+ {
+  "id": "m_comb_over",
+  "name_ru": "Комб-овер",
+  "category": "cut",
+  "gender": "male",
+  "length": "short",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart"
+  ],
+  "avoid_face_shapes": [],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Бока коротко, верх зачёсан набок с чётким пробором.",
+  "why": "Классика, добавляет собранности."
+ },
+ {
+  "id": "m_messy_fringe",
+  "name_ru": "Небрежная чёлка",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "straight",
+   "wavy"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "oblong",
+   "diamond",
+   "square"
+  ],
+  "avoid_face_shapes": [
+   "round"
+  ],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Рваная чёлка, немного длиннее по бокам.",
+  "why": "Скрывает высокий лоб, добавляет лёгкость."
+ },
+ {
+  "id": "m_surfer",
+  "name_ru": "Сёрфер",
+  "category": "cut",
+  "gender": "male",
+  "length": "medium",
+  "textures": [
+   "wavy",
+   "curly"
+  ],
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "oblong",
+   "heart"
+  ],
+  "avoid_face_shapes": [
+   "round"
+  ],
+  "effort": 2,
+  "ok_for_thin_hair": true,
+  "description": "Волны средней длины, зачёс назад или набок.",
+  "why": "Естественная лёгкость и объём у висков."
+ }
+]

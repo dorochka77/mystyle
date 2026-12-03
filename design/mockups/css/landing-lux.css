@@ -1,0 +1,131 @@
+[data-theme="lux"] body {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -10%, #2a2214 0%, transparent 58%),
+    #0a0908;
+}
+[data-theme="lux"] .review-bar {
+  background: #0e0c0a;
+  border-bottom: 1px solid #3a3224;
+}
+[data-theme="lux"] .logo {
+  letter-spacing: 0.22em;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+[data-theme="lux"] .site-header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+[data-theme="lux"] .hero-lux {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3.25rem 0 3.5rem;
+  gap: 0;
+}
+[data-theme="lux"] .hero-lux .hero-title {
+  font-style: italic;
+  font-weight: 500;
+  max-width: 16ch;
+  line-height: 0.95;
+  margin: 0 auto;
+}
+[data-theme="lux"] .hero-lux .hero-title::after {
+  content: "";
+  display: block;
+  width: 4.5rem;
+  height: 1px;
+  background: var(--accent);
+  margin: 1.35rem auto 0;
+}
+[data-theme="lux"] .hero-lux .lead {
+  margin: 1.25rem auto 0;
+  max-width: 38ch;
+}
+[data-theme="lux"] .hero-lux .hero-actions {
+  align-items: center;
+  margin-top: 1.75rem;
+}
+[data-theme="lux"] .hero-lux .price {
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 2.15rem;
+  font-style: italic;
+}
+[data-theme="lux"] .btn-primary {
+  background: linear-gradient(180deg, #e8d5a3 0%, #c4a15a 100%);
+  color: var(--on-accent);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
+  min-width: 16rem;
+  box-shadow: var(--shadow-glow);
+}
+[data-theme="lux"] .btn-ghost {
+  border-color: var(--accent);
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  border-radius: var(--radius-action);
+}
+[data-theme="lux"] .hero-lux .hero-stage {
+  width: 100%;
+  margin-top: 2.75rem;
+  background: transparent;
+  border: 1px solid var(--stone);
+  padding: 1.1rem;
+}
+[data-theme="lux"] .feature,
+[data-theme="lux"] .step,
+[data-theme="lux"] .preview,
+[data-theme="lux"] .upload-block {
+  background: linear-gradient(180deg, #16130e 0%, #100e0b 100%);
+  border: 1px solid #3a3224;
+  box-shadow: inset 0 1px 0 rgba(232, 213, 163, 0.08);
+}
+[data-theme="lux"] .feature .n,
+[data-theme="lux"] .step::before {
+  color: var(--accent);
+  letter-spacing: 0.14em;
+}
+[data-theme="lux"] .section-title {
+  font-style: italic;
+  font-weight: 500;
+  text-align: center;
+}
+[data-theme="lux"] .section-title::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 1px;
+  background: var(--accent);
+  margin: 0.85rem auto 0;
+}
+[data-theme="lux"] .drop {
+  border: 1px dashed var(--accent);
+  background: #0c0b09;
+}
+[data-theme="lux"] .portrait-frame {
+  background: var(--media);
+  border-radius: var(--radius-media);
+  overflow: hidden;
+  position: relative;
+  border: 1px solid #3a3224;
+}
+[data-theme="lux"] .ph-label {
+  position: absolute;
+  left: 0.4rem; right: 0.4rem; bottom: 0.4rem;
+  text-align: center;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+  border-radius: 0;
+  padding: 0.2rem 0.3rem;
+}
+[data-theme="lux"] .footer { border-top-color: var(--stone); }

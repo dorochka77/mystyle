@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyStyle: Переход к оплате</title>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/ds.css">
+  <link rel="stylesheet" href="flow-local.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18v.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></symbol>
+</defs></svg>
+  <div class="dev-bar"><span>Макет 4 из 9: <b>Переход к оплате</b></span><span class="dev-nav"><a href="code.html">назад</a><a href="index.html">все</a><a href="paid.html">дальше</a></span></div>
+  <header class="app-header"><a class="logo" href="landing-min.html">My<i>/</i>Style</a></header>
+  <main class="screen screen--narrow">
+
+    <div class="panel">
+      <ol class="stepper" aria-label="Шаги"><li class="done">1. Фото</li><li class="done">2. Почта</li><li class="now">3. Оплата</li></ol>
+      <h1 class="t-title">Переходим к оплате</h1>
+      <p class="t-lead">Откроется страница ЮKassa. Сумма 199&nbsp;₽.</p>
+      <div class="card card--sky stub">
+        <span class="sticker">Макет страницы ЮKassa</span>
+        <div class="stub-row"><span>Разбор MyStyle</span><b>199 ₽</b></div>
+        <div class="stub-row"><span>Способ оплаты</span><b>Карта, СБП</b></div>
+        <p class="t-caption" style="color:var(--ink)">Платёжную страницу показывает ЮKassa. Здесь только заглушка.</p>
+      </div>
+      <a class="btn btn-primary" href="paid.html">Оплата прошла</a>
+      <a class="btn btn-ghost" href="error-pay.html">Оплата не прошла</a>
+      <p class="t-caption">Две кнопки выше нужны только в макете. В продукте экран сам вернётся с ЮKassa.</p>
+    </div>
+  </main>
+  <script src="flow.js"></script>
+  
+</body>
+</html>

@@ -1,0 +1,139 @@
+[
+ {
+  "id": "b_stubble",
+  "name_ru": "Лёгкая щетина",
+  "category": "beard",
+  "gender": "male",
+  "description": "Щетина 2-4 мм.",
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "square",
+   "heart",
+   "diamond",
+   "oblong"
+  ],
+  "avoid_face_shapes": [],
+  "needs_density": "low",
+  "why": "Придаёт структуру подбородку и смягчает контуры, не мешает форме лица."
+ },
+ {
+  "id": "b_short_boxed",
+  "name_ru": "Короткая борода с чёткой линией",
+  "category": "beard",
+  "gender": "male",
+  "description": "Борода 1-2 см, линия по скулам и шее.",
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "heart",
+   "oblong"
+  ],
+  "avoid_face_shapes": [],
+  "needs_density": "mid",
+  "why": "Добавляет ширины подбородку и собирает силуэт."
+ },
+ {
+  "id": "b_full",
+  "name_ru": "Полная борода",
+  "category": "beard",
+  "gender": "male",
+  "description": "Густая борода по всему подбородку и щекам.",
+  "fits_face_shapes": [
+   "oval",
+   "round",
+   "heart",
+   "diamond"
+  ],
+  "avoid_face_shapes": [
+   "square"
+  ],
+  "needs_density": "high",
+  "why": "Скрывает узкий подбородок и добавляет массы лицу."
+ },
+ {
+  "id": "b_goatee",
+  "name_ru": "Эспаньолка",
+  "category": "beard",
+  "gender": "male",
+  "description": "Борода только на подбородке и усы.",
+  "fits_face_shapes": [
+   "round",
+   "oval"
+  ],
+  "avoid_face_shapes": [
+   "oblong",
+   "diamond"
+  ],
+  "needs_density": "mid",
+  "why": "Удлиняет лицо визуально, сужает округлые щёки."
+ },
+ {
+  "id": "b_chinstrap",
+  "name_ru": "Бородка по линии челюсти",
+  "category": "beard",
+  "gender": "male",
+  "description": "Узкая полоса вдоль челюсти.",
+  "fits_face_shapes": [
+   "round",
+   "oval",
+   "heart"
+  ],
+  "avoid_face_shapes": [
+   "oblong"
+  ],
+  "needs_density": "mid",
+  "why": "Подчёркивает челюсть и углы."
+ },
+ {
+  "id": "b_mustache",
+  "name_ru": "Усы",
+  "category": "beard",
+  "gender": "male",
+  "description": "Аккуратные усы без бороды.",
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "oblong"
+  ],
+  "avoid_face_shapes": [
+   "round",
+   "heart"
+  ],
+  "needs_density": "low",
+  "why": "Подчёркивают центр лица и визуально смягчают прямые линии."
+ },
+ {
+  "id": "b_circle",
+  "name_ru": "Круговая борода",
+  "category": "beard",
+  "gender": "male",
+  "description": "Усы и бородка, соединённые вокруг рта.",
+  "fits_face_shapes": [
+   "oval",
+   "square",
+   "oblong",
+   "diamond"
+  ],
+  "avoid_face_shapes": [],
+  "needs_density": "mid",
+  "why": "Собирает центр лица, добавляет акцент на нижнюю часть."
+ },
+ {
+  "id": "b_ducktail",
+  "name_ru": "Борода уточкой",
+  "category": "beard",
+  "gender": "male",
+  "description": "Короткая по бокам, на подбородке выступает вперёд.",
+  "fits_face_shapes": [
+   "round",
+   "oval",
+   "square"
+  ],
+  "avoid_face_shapes": [
+   "oblong"
+  ],
+  "needs_density": "high",
+  "why": "Удлиняет подбородок и добавляет вертикаль."
+ }
+]

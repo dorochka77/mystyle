@@ -1,0 +1,212 @@
+/* MyStyle mockups. Токены «Кино» — из docs/design.md videograph. */
+
+:root,
+[data-theme="kino"] {
+  --paper: #0d0c0b;
+  --ink: #f5efe6;
+  --accent: #ff6a3d;
+  --on-accent: #140c08;
+  --muted: #a0968a;
+  --stone: #3d3732;
+  --line: #2e2a26;
+  --card: #181614;
+  --raised: #221f1c;
+  --media: #000000;
+  --danger: #ff5a4e;
+  --skin: #cbb9a6;
+  --skin-shadow: #b4a08c;
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --radius-action: 1rem;
+  --radius-card: 1.375rem;
+  --radius-media: 1.125rem;
+  --radius-pill: 999px;
+  --shadow-glow: 0 0.5rem 1.875rem -0.5rem color-mix(in srgb, var(--accent) 70%, transparent);
+  --gutter: 1.125rem;
+  --max: 72rem;
+  --hero-size: clamp(2.25rem, 7vw, 3.75rem);
+  --tracking-display: -0.02em;
+  --tracking-eyebrow: 0.14em;
+  color-scheme: dark;
+}
+
+[data-theme="atelier"] {
+  --paper: #f3ebe0;
+  --ink: #2a2118;
+  --accent: #b85c38;
+  --on-accent: #fff8f1;
+  --muted: #7a6e62;
+  --stone: #d4c6b4;
+  --line: #e4d8c8;
+  --card: #fffaf3;
+  --raised: #ffffff;
+  --media: #e6d7c4;
+  --danger: #c4473a;
+  --skin: #d7c4b0;
+  --skin-shadow: #c3ad97;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --radius-action: 1.25rem;
+  --radius-card: 1.5rem;
+  --radius-media: 1.25rem;
+  --shadow-glow: 0 0.85rem 2rem -0.8rem color-mix(in srgb, var(--accent) 40%, transparent);
+  --hero-size: clamp(2.35rem, 7vw, 3.85rem);
+  --tracking-display: -0.015em;
+  color-scheme: light;
+}
+
+[data-theme="clean"] {
+  --paper: #f7f5f2;
+  --ink: #161412;
+  --accent: #161412;
+  --on-accent: #f7f5f2;
+  --muted: #6f6a64;
+  --stone: #cfcac3;
+  --line: #e6e1db;
+  --card: #ffffff;
+  --raised: #ffffff;
+  --media: #ece8e2;
+  --danger: #c4473a;
+  --skin: #d2c4b4;
+  --skin-shadow: #bbaa97;
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --radius-action: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-media: 0.5rem;
+  --shadow-glow: none;
+  --hero-size: clamp(2.15rem, 6.5vw, 3.4rem);
+  --tracking-display: -0.03em;
+  color-scheme: light;
+}
+
+[data-theme="report"] {
+  --paper: #f7f2ea;
+  --ink: #241c16;
+  --accent: #8c4a32;
+  --on-accent: #fff8f1;
+  --muted: #74685c;
+  --stone: #d8ccbe;
+  --line: #e8ddd0;
+  --card: #fffdf9;
+  --raised: #ffffff;
+  --media: #eadfcf;
+  --danger: #b24335;
+  --skin: #d5c3af;
+  --skin-shadow: #c0ab95;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --radius-action: 0.85rem;
+  --radius-card: 1.125rem;
+  --radius-media: 1rem;
+  --shadow-glow: none;
+  --hero-size: clamp(2rem, 5vw, 2.75rem);
+  --tracking-display: -0.02em;
+  --max: 64rem;
+  color-scheme: light;
+}
+
+[data-theme="lux"] {
+  --paper: #0a0908;
+  --ink: #f3ead8;
+  --accent: #c9a86c;
+  --on-accent: #1a1408;
+  --muted: #b3a58a;
+  --stone: #3a3224;
+  --line: #2c261c;
+  --card: #12100c;
+  --raised: #1a1712;
+  --media: #070605;
+  --danger: #e08a7a;
+  --skin: #cbb9a6;
+  --skin-shadow: #b4a08c;
+  --font-display: "Cormorant Garamond", "Fraunces", Georgia, serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --radius-action: 0.15rem;
+  --radius-card: 0.25rem;
+  --radius-media: 0.15rem;
+  --shadow-glow: 0 0 2rem -0.4rem color-mix(in srgb, var(--accent) 45%, transparent);
+  --hero-size: clamp(2.8rem, 8vw, 5.25rem);
+  --tracking-display: 0.01em;
+  --tracking-eyebrow: 0.22em;
+  color-scheme: dark;
+}
+
+[data-theme="pop"] {
+  --paper: #fff6ee;
+  --ink: #1a0a14;
+  --accent: #ff2d6a;
+  --on-accent: #ffffff;
+  --muted: #5c3d4a;
+  --stone: #1a0a14;
+  --line: #1a0a14;
+  --card: #ffffff;
+  --raised: #ffe9c8;
+  --media: #1a0a14;
+  --danger: #d10f4a;
+  --skin: #e8c8b4;
+  --skin-shadow: #d4b09a;
+  --font-display: "Montserrat", "Unbounded", system-ui, sans-serif;
+  --font-sans: "Montserrat", "Manrope", system-ui, sans-serif;
+  --radius-action: 999px;
+  --radius-card: 1.75rem;
+  --radius-media: 1.25rem;
+  --shadow-glow: 0 0.6rem 0 #1a0a14;
+  --hero-size: clamp(3rem, 10vw, 6.1rem);
+  --tracking-display: -0.05em;
+  --tracking-eyebrow: 0.12em;
+  color-scheme: light;
+}
+
+[data-theme="editorial"] {
+  --paper: #f3efe6;
+  --ink: #161412;
+  --accent: #9c1c2a;
+  --on-accent: #f7f1e6;
+  --muted: #5a5348;
+  --stone: #161412;
+  --line: #161412;
+  --card: #f3efe6;
+  --raised: #ece6d8;
+  --media: #e4dcc8;
+  --danger: #9c1c2a;
+  --skin: #d7c4b0;
+  --skin-shadow: #c3ad97;
+  --font-display: "Playfair Display", "Fraunces", Georgia, serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --radius-action: 0;
+  --radius-card: 0;
+  --radius-media: 0;
+  --shadow-glow: none;
+  --hero-size: clamp(3.1rem, 9.2vw, 6.75rem);
+  --tracking-display: -0.035em;
+  --tracking-eyebrow: 0.18em;
+  --max: 76rem;
+  color-scheme: light;
+}
+
+[data-theme="soft"] {
+  --paper: #f8eef3;
+  --ink: #4a3750;
+  --accent: #e089a5;
+  --on-accent: #4a2030;
+  --muted: #7d6a80;
+  --stone: #e8cdd8;
+  --line: #f0d5e0;
+  --card: #fff7fb;
+  --raised: #ffffff;
+  --media: #f0dce6;
+  --danger: #c45c6a;
+  --skin: #e6cfc0;
+  --skin-shadow: #d4b8a8;
+  --font-display: "Nunito", "Manrope", system-ui, sans-serif;
+  --font-sans: "Nunito", "Manrope", system-ui, sans-serif;
+  --radius-action: 999px;
+  --radius-card: 2rem;
+  --radius-media: 2.25rem;
+  --shadow-glow: 0 1rem 2.25rem -0.6rem rgba(80, 40, 70, 0.18);
+  --hero-size: clamp(2.4rem, 6.5vw, 3.9rem);
+  --tracking-display: -0.02em;
+  --tracking-eyebrow: 0.16em;
+  color-scheme: light;
+}

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyStyle: Ожидание разбора</title>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/ds.css">
+  <link rel="stylesheet" href="flow-local.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18v.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></symbol>
+</defs></svg>
+  <div class="dev-bar"><span>Макет 6 из 9: <b>Ожидание разбора</b></span><span class="dev-nav"><a href="paid.html">назад</a><a href="index.html">все</a><a href="report.html">дальше</a></span></div>
+  <header class="app-header"><a class="logo" href="landing-min.html">My<i>/</i>Style</a></header>
+  <main class="screen screen--narrow">
+
+    <div class="panel">
+      <h1 class="t-title" id="w-title">Делаем твой разбор</h1>
+      <p class="t-lead" id="w-lead">Обычно это занимает от 1 до 3 минут.</p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i id="fill"></i></div>
+      <p class="t-caption" id="pct">0%</p>
+      <ul class="steps-list" id="steps">
+        <li class="done"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Фото получено</li>
+        <li><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Определяем форму лица</li>
+        <li><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Определяем цветотип</li>
+        <li><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Примеряем стрижки и оттенки</li>
+        <li><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Собираем PDF</li>
+      </ul>
+      <p class="t-caption" id="w-note">Страницу можно закрыть. Ссылку на разбор пришлём на почту.</p>
+      <a class="btn btn-primary" id="open" href="report.html" aria-disabled="true">Открыть разбор</a>
+    </div>
+  </main>
+  <script src="flow.js"></script>
+  <script>
+  (function(){
+    var items=[].slice.call(document.querySelectorAll("#steps li")),fill=document.getElementById("fill"),pct=document.getElementById("pct"),bar=document.getElementById("bar"),open=document.getElementById("open");
+    var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,total=items.length,p=0,idx=1;
+    items[1].classList.add("now");
+    function set(v){fill.parentNode.style.setProperty("--p",v+"%");fill.style.setProperty("--p",v+"%");fill.style.width=v+"%";pct.textContent=v+"%";bar.setAttribute("aria-valuenow",v);}
+    var timer=setInterval(function(){ p+=reduce?25:4; if(p>100)p=100; set(p);
+      var need=Math.floor(p/100*(total-1))+1; while(idx<need&&idx<total){items[idx].classList.remove("now");items[idx].classList.add("done");idx++; if(idx<total)items[idx].classList.add("now");}
+      if(p>=100){clearInterval(timer);items.forEach(function(li){li.classList.remove("now");li.classList.add("done");});
+        document.getElementById("w-title").textContent="Разбор готов";document.getElementById("w-lead").textContent="Открывай, всё уже собрано.";
+        document.getElementById("w-note").hidden=true;open.setAttribute("aria-disabled","false");}
+    },reduce?100:500);
+    open.addEventListener("click",function(e){if(open.getAttribute("aria-disabled")==="true")e.preventDefault();});
+  })();
+</script>
+</body>
+</html>

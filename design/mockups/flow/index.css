@@ -1,0 +1,8 @@
+.links { display: grid; gap: var(--s-3); max-width: 24rem; margin-top: var(--s-4); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin-top: var(--s-5); }
+.scr { display: grid; gap: var(--s-2); align-content: start; text-decoration: none; padding: var(--s-3); } .scr img { width: 100%; aspect-ratio: 390 / 560; object-fit: cover; object-position: top; border: 2px solid var(--ink); border-radius: 0.8rem; background: var(--white); }
+.scr b { font-weight: 900; } .scr span { font-size: 0.8125rem; font-weight: 500; line-height: 1.35; }
+.flow { display: grid; gap: var(--s-2); margin-top: var(--s-4); justify-items: stretch; } .node { display: grid; gap: 0.2rem; } .node span { font-size: 0.875rem; font-weight: 500; }
+.arr { height: 1.5rem; width: 0.3rem; background: var(--ink); justify-self: center; position: relative; } .arr::after { content: ""; position: absolute; left: 50%; bottom: -0.35rem; transform: translateX(-50%); border: 0.6rem solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+.errs { display: grid; gap: var(--s-3); margin-top: var(--s-3); } .errs .card { display: grid; gap: 0.2rem; } .errs span { font-weight: 500; font-size: 0.875rem; }
+@media (min-width: 720px) { .grid { grid-template-columns: repeat(3, 1fr); } .flow { grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; } .flow .arr { height: 0.3rem; width: 1.5rem; align-self: center; } .flow .arr::after { left: auto; right: -0.35rem; bottom: 50%; transform: translateY(50%); border: 0.6rem solid transparent; border-left-color: var(--ink); border-right: 0; } .errs { grid-template-columns: repeat(3, 1fr); } }

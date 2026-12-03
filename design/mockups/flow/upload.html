@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyStyle: Загрузи фото</title>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/ds.css">
+  <link rel="stylesheet" href="flow-local.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18v.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></symbol>
+</defs></svg>
+  <div class="dev-bar"><span>Макет 2 из 9: <b>Загрузи фото</b></span><span class="dev-nav"><a href="landing-min.html">назад</a><a href="index.html">все</a><a href="code.html">дальше</a></span></div>
+  <header class="app-header"><a class="logo" href="landing-min.html">My<i>/</i>Style</a></header>
+  <main class="screen screen--narrow">
+
+    <div class="panel">
+      <ol class="stepper" aria-label="Шаги"><li class="now">1. Фото</li><li class="">2. Почта</li><li class="">3. Оплата</li></ol>
+      <h1 class="t-title">Загрузи фото</h1>
+      <ul class="checks hints">
+        <li class="done"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Дневной свет у окна, без лампы и фильтров</li>
+        <li class="done"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Без макияжа, так цвет кожи виден точнее</li>
+        <li class="done"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Волосы убраны назад, лицо открыто</li>
+        <li class="done"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Анфас, одно лицо в кадре</li>
+      </ul>
+      <label class="drop" id="drop" data-state="idle" tabindex="0">
+        <input type="file" id="photo" accept="image/*">
+        <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>
+        <strong id="drop-title">Выбери фото</strong>
+        <span class="t-caption" id="drop-sub">JPG или PNG</span>
+      </label>
+      <ul class="checks" id="photo-checks" hidden>
+        <li data-k="1"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Одно лицо в кадре</li>
+        <li data-k="2"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Лицо анфас</li>
+        <li data-k="3"><span class="dot"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>Фото не размыто</li>
+      </ul>
+      <div class="alert alert--error" id="photo-error" hidden><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><span>Фото не подошло. <a href="error-photo.html">Что не так</a></span></div>
+      <section class="card card--yellow pay-card" aria-label="Оплата">
+        <div class="price">199&nbsp;₽ <small>за один разбор</small></div>
+        <p class="t-caption" style="color:var(--ink)">Разбор хранится 30 дней, PDF можно скачать.</p>
+      </section>
+      <div class="field">
+        <label class="label" for="email">Почта</label>
+        <input class="input" id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@mail.ru">
+        <p class="t-caption">Пришлём код для входа и ссылку на разбор.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="c1"><span>Принимаю <a href="#">оферту</a></span></label>
+      <label class="check"><input type="checkbox" id="c2"><span>Разрешаю обработать фото для разбора. После обработки фото удалим.</span></label>
+      <a class="btn btn-primary" id="pay" href="code.html" aria-disabled="true">Оплатить 199&nbsp;₽</a>
+      <p class="t-caption">Сначала подтвердим почту кодом, затем откроется страница ЮKassa. Это рекомендации по фото, а не услуга салона. Цветотип зависит от света на снимке и остаётся ориентиром.</p>
+    </div>
+  </main>
+  <script src="flow.js"></script>
+  <script>
+  (function(){
+    var drop=document.getElementById("drop"),file=document.getElementById("photo"),list=document.getElementById("photo-checks"),
+        err=document.getElementById("photo-error"),pay=document.getElementById("pay"),email=document.getElementById("email"),
+        c1=document.getElementById("c1"),c2=document.getElementById("c2"),ok=false;
+    function valid(){return ok&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value)&&c1.checked&&c2.checked;}
+    function sync(){pay.setAttribute("aria-disabled",valid()?"false":"true");}
+    pay.addEventListener("click",function(e){if(!valid())e.preventDefault();});
+    [email,c1,c2].forEach(function(el){el.addEventListener("input",sync);el.addEventListener("change",sync);});
+    file.addEventListener("change",function(){
+      if(!file.files[0])return; var bad=/bad|two/i.test(file.files[0].name);
+      drop.dataset.state="checking"; ok=false; sync(); err.hidden=true; list.hidden=false;
+      document.getElementById("drop-title").textContent="Проверяем фото";
+      var items=list.querySelectorAll("li"); items.forEach(function(li){li.className="";});
+      var i=0; (function step(){ if(i>0) items[i-1].className="done"; if(i===items.length){
+          if(bad){items[1].className="bad";drop.dataset.state="error";err.hidden=false;document.getElementById("drop-title").textContent="Фото не подошло";}
+          else{drop.dataset.state="ok";ok=true;document.getElementById("drop-title").textContent="Фото подходит";document.getElementById("drop-sub").textContent="Можно выбрать другое";}
+          sync(); return;}
+        items[i].className="run"; i++; setTimeout(step,450);})();
+    });
+  })();
+</script>
+</body>
+</html>

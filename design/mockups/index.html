@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyStyle — макеты</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/base.css">
+  <style>
+    .grid { display:grid; gap:1rem; grid-template-columns:1fr; padding:0 0 2.5rem; }
+    @media (min-width:800px) { .grid.landings { grid-template-columns:1fr 1fr; } .grid.reports { grid-template-columns:1fr 1fr; } }
+    @media (min-width:1100px) { .grid.landings { grid-template-columns:1fr 1fr 1fr 1fr; } }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius-card); padding:1.25rem; text-decoration:none; display:block; color:inherit; min-height:8.5rem; }
+    .card h2 { font-size:1.25rem; margin-bottom:.4rem; }
+    .card p { margin:0; color:var(--muted); }
+    .card .tag { display:inline-block; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); margin-bottom:.45rem; font-weight:650; font-family:var(--font-sans); }
+    .group { margin-top:2.25rem; }
+    .group h2 { font-size:1.35rem; margin-bottom:1rem; }
+  </style>
+</head>
+<body>
+  <header class="wrap site-header">
+    <span class="logo">My<span class="mark">/</span>Style</span>
+  </header>
+  <main class="wrap">
+    <p class="eyebrow">Макеты для согласования</p>
+    <h1 class="hero-title">Семь тем лендинга и два образца отчёта</h1>
+    <p class="lead">Цена везде 199 ₽. Лиц нет — только силуэты. Это статичные HTML, без бэкенда.</p>
+
+    <div class="group">
+      <h2>Первые три темы</h2>
+      <div class="grid landings">
+        <a class="card" href="landing-kino.html"><span class="tag">исходные</span><h2>«Кино»</h2><p>Тёмная тема из дизайн-системы myfacevideo: коралловый акцент, Unbounded и Manrope.</p></a>
+        <a class="card" href="landing-atelier.html"><span class="tag">исходные</span><h2>«Ателье»</h2><p>Тёплый кремовый салон, заголовки Fraunces, терракотовый акцент.</p></a>
+        <a class="card" href="landing-clean.html"><span class="tag">исходные</span><h2>«Чистый»</h2><p>Светлый фон, много воздуха, чёрная кнопка, строгая геометрия.</p></a>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Новые вариации</h2>
+      <div class="grid landings">
+        <a class="card" href="landing-pop-v2.html"><span class="tag">выбрано Jaja</span><h2>«Поп v2»</h2><p>«Поп» после Impeccable и unslop: мобильная версия первой, анимации, липкая кнопка оплаты.</p></a>
+        <a class="card" href="landing-lux.html"><span class="tag">новые</span><h2>«Люкс»</h2><p>Тёмный глянец, золото, тонкие линии, заголовки Cormorant italic, цена в центре.</p></a>
+        <a class="card" href="landing-pop.html"><span class="tag">новые</span><h2>«Поп»</h2><p>Крупная типографика, градиенты, цветные карточки, Montserrat ExtraBold.</p></a>
+        <a class="card" href="landing-editorial.html"><span class="tag">новые</span><h2>«Редакция»</h2><p>Журнальный разворот: шапка номера, огромный заголовок Playfair, острые края.</p></a>
+        <a class="card" href="landing-soft.html"><span class="tag">новые</span><h2>«Нежность»</h2><p>Пастель, очень круглые карточки, мягкие тени, Nunito и пыльная роза.</p></a>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Образцы отчёта</h2>
+      <div class="grid reports">
+        <a class="card" href="report-autumn.html"><h2>Отчёт «Мягкая осень»</h2><p>Овал, тёплая палитра, мягкие стрижки и карамель–каштан–медь.</p></a>
+        <a class="card" href="report-winter.html"><h2>Отчёт «Яркая зима»</h2><p>Сердце, высокий контраст, графика и холодные тёмные оттенки.</p></a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

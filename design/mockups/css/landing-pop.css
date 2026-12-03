@@ -1,0 +1,141 @@
+[data-theme="pop"] body {
+  background:
+    radial-gradient(ellipse 70% 45% at 0% 0%, #ffb3d9 0%, transparent 52%),
+    radial-gradient(ellipse 55% 40% at 100% 8%, #ffe566 0%, transparent 50%),
+    radial-gradient(ellipse 50% 35% at 90% 85%, #c9b8ff 0%, transparent 55%),
+    #fff6ee;
+}
+[data-theme="pop"] .review-bar {
+  background: #1a0a14;
+  color: #ffe9c8;
+  border-bottom: 3px solid #1a0a14;
+}
+[data-theme="pop"] .review-bar strong { color: #fff; }
+[data-theme="pop"] .review-bar a {
+  border-color: #ffe9c8;
+  color: #ffe9c8;
+}
+[data-theme="pop"] .review-bar a.is-current,
+[data-theme="pop"] .review-bar a:hover {
+  color: #1a0a14;
+  background: #ffe566;
+  border-color: #ffe566;
+}
+[data-theme="pop"] .logo {
+  font-weight: 900;
+  font-size: 1.55rem;
+  letter-spacing: -0.06em;
+}
+[data-theme="pop"] .logo .mark { color: var(--accent); }
+[data-theme="pop"] .hero-title {
+  font-weight: 900;
+  line-height: 0.88;
+  max-width: 11ch;
+  text-transform: uppercase;
+  background: linear-gradient(120deg, #ff2d6a 0%, #ff7a18 48%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+[data-theme="pop"] .lead {
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 32ch;
+}
+[data-theme="pop"] .price {
+  font-weight: 900;
+  font-size: 2.4rem;
+  letter-spacing: -0.05em;
+  background: #ffe566;
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  transform: rotate(-3deg);
+}
+[data-theme="pop"] .price small { color: var(--ink); font-weight: 700; }
+[data-theme="pop"] .btn-primary {
+  background: linear-gradient(90deg, #ff2d6a, #ff7a18);
+  border: 3px solid var(--ink);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  box-shadow: 0 0.4rem 0 #1a0a14;
+}
+[data-theme="pop"] .btn-primary:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+}
+[data-theme="pop"] .btn-ghost {
+  border: 3px solid var(--ink);
+  font-weight: 800;
+  background: #fff;
+}
+[data-theme="pop"] .hero-stage {
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0.6rem 0.6rem 0 #ff2d6a;
+  transform: rotate(1.4deg);
+}
+[data-theme="pop"] .feature {
+  border: 3px solid var(--ink);
+  box-shadow: 0.35rem 0.35rem 0 var(--ink);
+  color: var(--ink);
+}
+[data-theme="pop"] .feature p { color: var(--ink); }
+[data-theme="pop"] .feature .n { color: inherit; font-weight: 800; font-family: var(--font-display); }
+[data-theme="pop"] .feature:nth-child(1) { background: #ffe566; }
+[data-theme="pop"] .feature:nth-child(2) { background: #ffd0e6; }
+[data-theme="pop"] .feature:nth-child(3) { background: #c9b8ff; }
+[data-theme="pop"] .feature:nth-child(4) { background: #b8f0d8; }
+[data-theme="pop"] .feature:nth-child(5) { background: #ffc48a; }
+[data-theme="pop"] .feature:nth-child(6) { background: #a8d4ff; }
+[data-theme="pop"] .section-title {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.04em;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+[data-theme="pop"] .preview,
+[data-theme="pop"] .step,
+[data-theme="pop"] .upload-block {
+  border: 3px solid var(--ink);
+  background: #fff;
+}
+[data-theme="pop"] .step:nth-child(1) { background: #ffe566; }
+[data-theme="pop"] .step:nth-child(2) { background: #ffd0e6; }
+[data-theme="pop"] .step:nth-child(3) { background: #c9b8ff; }
+[data-theme="pop"] .step:nth-child(4) { background: #b8f0d8; }
+[data-theme="pop"] .step p { color: var(--ink); }
+[data-theme="pop"] .step::before { color: var(--ink); font-weight: 900; }
+[data-theme="pop"] .drop {
+  border: 3px dashed var(--ink);
+  background: #fff3d6;
+}
+[data-theme="pop"] .portrait-frame {
+  background: var(--media);
+  border-radius: 1rem;
+  overflow: hidden;
+  position: relative;
+  border: 2px solid var(--ink);
+}
+[data-theme="pop"] .ph-label {
+  position: absolute;
+  left: 0.3rem; right: 0.3rem; bottom: 0.3rem;
+  text-align: center;
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #1a0a14;
+  background: #ffe566;
+  border-radius: 999px;
+  padding: 0.12rem 0.15rem;
+  white-space: nowrap;
+}
+[data-theme="pop"] .footer {
+  border-top: 3px solid var(--ink);
+  background: #1a0a14;
+  color: #ffe9c8;
+}
+[data-theme="pop"] .footer a { color: #ffe9c8; }

@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>MyStyle: схема пути</title>
+<script>document.documentElement.classList.add('js')</script><link rel="stylesheet" href="../css/fonts.css"><link rel="stylesheet" href="../css/ds.css"><link rel="stylesheet" href="flow-local.css"><link rel="stylesheet" href="index.css"></head><body>
+<header class="app-header"><a class="logo" href="index.html">My<i>/</i>Style</a></header><main class="screen" style="max-width:64rem"><span class="sticker">Схема пути</span><h1 class="t-title" style="margin-top:.5rem">От лендинга до отчёта</h1>
+<div class="flow">
+<div class="node card card--yellow"><b>1. Лендинг</b><span>Попробовать</span></div><i class="arr"></i>
+<div class="node card card--pink"><b>2. Загрузи фото</b><span>Проверка, 199 ₽, почта, две галочки</span></div><i class="arr"></i>
+<div class="node card card--lilac"><b>3. Код из письма</b><span>6 цифр, повтор через 45 с</span></div><i class="arr"></i>
+<div class="node card card--sky"><b>4. Оплата</b><span>Страница ЮKassa</span></div><i class="arr"></i>
+<div class="node card card--mint"><b>5. Оплачено</b><span>Разбор начался</span></div><i class="arr"></i>
+<div class="node card card--peach"><b>6. Ожидание</b><span>От 1 до 3 минут</span></div><i class="arr"></i>
+<div class="node card card--yellow"><b>7. Отчёт</b><span>Описание и PDF A4</span></div>
+</div>
+<h2 class="t-sub" style="margin-top:2rem">Ветки ошибок</h2>
+<div class="errs"><div class="card alert--error"><b>Фото не подошло</b><span>со шага 2, возврат на шаг 2. Деньги не списывались</span></div><div class="card alert--error"><b>Оплата не прошла</b><span>со шага 4, возврат на шаг 4. Фото и почта сохранены</span></div><div class="card alert--info"><b>Неверный код</b><span>остаёмся на шаге 3, можно запросить новый</span></div></div>
+<p class="t-caption" style="margin-top:1rem">Та же схема в тексте: <code>flow/path.mmd</code> (mermaid).</p></main></body></html>

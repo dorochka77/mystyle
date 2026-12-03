@@ -1,0 +1,34 @@
+/* Только для страницы-документации design-system.html */
+.doc { gap: var(--s-7); max-width: 60rem; }
+.doc section { display: grid; gap: var(--s-4); }
+.doc code { font-size: 0.8125rem; background: var(--white); border: 2px solid var(--ink); border-radius: 0.4rem; padding: 0.05rem 0.4rem; font-weight: 600; word-break: break-word; }
+.doc-btn { width: auto; min-width: 0; min-height: 3rem; padding: 0.4rem 1rem; }
+.principles { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); counter-reset: p; }
+.principles li { counter-increment: p; background: var(--white); border: var(--bw) solid var(--ink); border-radius: var(--radius-field); padding: var(--s-4) var(--s-4) var(--s-4) 3.5rem; position: relative; font-weight: 500; }
+.principles li::before { content: counter(p); position: absolute; left: var(--s-4); top: var(--s-3); width: 2rem; height: 2rem; display: grid; place-items: center; background: var(--yellow); border: 2px solid var(--ink); border-radius: 50%; font-weight: 900; }
+.tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--s-3); }
+.tk { display: grid; gap: 0.2rem; background: var(--white); border: 2px solid var(--ink); border-radius: var(--radius-field); padding: var(--s-2); font-size: 0.75rem; line-height: 1.3; }
+.tk i { height: 3rem; border: 2px solid var(--ink); border-radius: 0.6rem; } .tk b { font-weight: 800; font-size: 0.875rem; } .tk code { width: fit-content; } .tk span { color: var(--muted); font-weight: 500; }
+.specimens { display: grid; gap: var(--s-4); } .specimens > div { display: grid; gap: var(--s-2); border-bottom: 2px solid var(--ink); padding-bottom: var(--s-4); } .specimens > div:last-child { border: 0; padding: 0; }
+.specimens .t-display { font-size: clamp(2rem, 8vw, 3.5rem); }
+.spacing { display: grid; gap: var(--s-2); } .sp { display: flex; align-items: center; gap: var(--s-3); } .sp i { height: 1rem; background: var(--pink); border: 2px solid var(--ink); border-radius: 0.3rem; flex: none; }
+.row-demo { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; } .row-demo .btn { width: auto; min-width: 12rem; }
+.forms { display: grid; gap: var(--s-4); background: var(--white); border: var(--bw) solid var(--ink); border-radius: var(--radius-card); padding: var(--s-5); max-width: 28rem; }
+.drops { display: grid; gap: var(--s-3); } .stack { display: grid; gap: var(--s-3); max-width: 28rem; }
+.cards-demo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); } .cards-demo .card:first-child { grid-column: 1 / -1; }
+.demo-grid { display: grid; gap: var(--s-5); align-items: start; } .demo-grid--compact { grid-template-columns: 1fr 1fr; max-width: 26rem; gap: var(--s-3); }
+.contours { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); } .contours .card { display: grid; gap: var(--s-2); padding: var(--s-3); } .contours .demo-face { max-width: 11rem; }
+.contours .portrait-frame { height: auto; }
+.motion { width: 100%; border-collapse: collapse; background: var(--white); border: var(--bw) solid var(--ink); border-radius: var(--radius-field); font-size: 0.875rem; display: block; overflow-x: auto; }
+.motion th, .motion td { padding: var(--s-3); text-align: left; border-bottom: 2px solid var(--ink); vertical-align: top; } .motion th { background: var(--yellow); font-weight: 800; }
+.rules { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--s-2); font-weight: 500; max-width: 60ch; }
+.plain-list { margin: var(--s-3) 0 0; padding-left: 1.25rem; display: grid; gap: var(--s-2); font-weight: 500; }
+@media (min-width: 720px) { .tokens { grid-template-columns: repeat(4, 1fr); } .drops { grid-template-columns: repeat(3, 1fr); } .demo-grid { grid-template-columns: 1fr 1fr 1fr; } .cards-demo { grid-template-columns: repeat(3, 1fr); } .contours { grid-template-columns: repeat(4, 1fr); } .motion { display: table; } }
+
+.faces-sheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4); }
+@media (min-width: 800px) { .faces-sheet { grid-template-columns: repeat(3, 1fr); } }
+.faces-sheet .card { padding: 0.6rem; }
+.faces-sheet .portrait-frame { margin-bottom: 0.5rem; }
+.faces-sheet figcaption { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; }
+.faces-sheet figcaption b { font-family: var(--font-display); font-size: 0.95rem; }
+.faces-sheet figcaption span { font-size: 0.8rem; color: var(--muted); }
