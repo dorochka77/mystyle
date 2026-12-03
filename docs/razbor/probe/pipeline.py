@@ -90,7 +90,7 @@ def build_prompt(ctype,measures,gender='female',level=None):
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 "clothing":{{"necklines":["...","..."],"earrings":["...","..."],"glasses":["...","..."]}},
 "summary":"образ в трёх словах, до 60 знаков"}}
-Правила: haircuts ровно 4, у каждой форма лица есть в «подходит». haircuts_avoid от 2 до 3 из тех, где форма лица в «не подходит» (для овала допустимо пустой массив). hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из списка выше, уровень светлоты не дальше 1 от hair_level_now, если таких нет, то не дальше 2. clothing: в каждом из трёх списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+Правила: haircuts ровно 4, у каждой форма лица есть в «подходит». haircuts_avoid от 2 до 3 из тех, где форма лица в «не подходит» (для овала допустимо пустой массив). hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из списка выше, уровень светлоты не дальше 1 от hair_level_now, если таких нет, то не дальше 2. Три оттенка должны заметно отличаться друг от друга по тону (например тёплый, нейтральный, холодный) или по светлоте, а не быть тремя близкими золотистыми. clothing: в каждом из трёх списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 def build_prompt_m(ctype,level=None):
     cat_h="\n".join(f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}" for h in HCM)
     cat_b="\n".join(f"{b['id']} | {b['name_ru']} | густота: {b['needs_density']} | подходит: {','.join(b['fits_face_shapes'])} | не подходит: {','.join(b['avoid_face_shapes']) or '-'}" for b in BEARD)
@@ -159,6 +159,30 @@ def validate(a,ctype,gender="female"):
         if not 2<=len(v)<=3: errs.append("clothing_"+k)
     if not a.get("summary"): errs.append("summary")
     return errs
+def _lab(hexc):
+    r,g,b=[int(hexc[i:i+2],16) for i in (1,3,5)]
+    return cv2.cvtColor(np.uint8([[[b,g,r]]]),cv2.COLOR_BGR2LAB)[0,0].astype(float)*[100/255,1,1]-[0,128,128]
+MIN_SHADE_DIST=14.0
+def diversify(a,ctype,level):
+    """Три оттенка должны заметно отличаться на глаз (расстояние в Lab не меньше 14), иначе клиент видит три одинаковые картинки.
+    Если два слишком похожи, второй из пары заменяем самым далёким от остальных оттенком из допустимых для цветотипа и уровня волос."""
+    hc=a.get("hair_colors") or []; by={c["id"]:c for c in HCOL}
+    if len(hc)!=3 or any(c.get("id") not in by for c in hc): return a
+    lab={c["id"]:_lab(c["hex"]) for c in HCOL}
+    def dist(x,y): return float(np.linalg.norm(lab[x]-lab[y]))
+    pool=[c["id"] for c in shade_list(ctype,level) if not isinstance(level,(int,float)) or abs(c["level"]-level)<=2]
+    for _ in range(2):
+        ids=[c["id"] for c in hc]
+        pairs=sorted(((dist(ids[i],ids[j]),i,j) for i in range(3) for j in range(i+1,3)))
+        d,i,j=pairs[0]
+        if d>=MIN_SHADE_DIST: break
+        keep=[ids[k] for k in range(3) if k!=j]
+        cand=[x for x in pool if x not in ids]
+        if not cand: break
+        best=max(cand,key=lambda x:min(dist(x,k) for k in keep))
+        if min(dist(best,k) for k in keep)<=d: break
+        hc[j]={"id":best,"reason":by[best]["note"]}
+    a["hair_colors"]=hc; return a
 def clean(a):
     for k,v in (a.get('clothing') or {}).items():
         a['clothing'][k]=[re.sub(r'\b(\w+)-\1\b',r'\1',x) for x in v]
@@ -216,7 +240,7 @@ def run(path,out,test_mode=False):
         prompt+="\n\nПредыдущий ответ не прошёл проверку: "+", ".join(errs)+". Исправь строго по правилам."
     res["llm_cost_rub"]=round(total,4); res["attempts"]=attempt+1
     if a is None or validate(a,cl["id"],gender): res["status"]="failed"; res["analysis"]=a
-    else: res["status"]="ok"; res["analysis"]=clean(a)
+    else: res["status"]="ok"; res["analysis"]=clean(diversify(a,cl["id"],lvl))
     json.dump(res,open(out,"w"),ensure_ascii=False,indent=2); return res
 if __name__=="__main__":
     r=run(sys.argv[1],sys.argv[2],test_mode="--test" in sys.argv)
