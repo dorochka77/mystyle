@@ -52,6 +52,7 @@ export function OrderStatus({ id }: { id: string }) {
   const paid = Boolean(order && order.status !== "awaiting_payment" && order.status !== "canceled");
   const { razbor, stalled: razborStalled, recheck: razborRecheck } = useRazbor(id, paid);
 
+  const waiting = Boolean(order && razbor && razbor.status !== "succeeded");
   return (
     <div className="mx-auto flex min-h-dvh max-w-purchase flex-col">
       <header className="flex items-center justify-between px-page-gutter pt-page-gutter">
@@ -66,8 +67,14 @@ export function OrderStatus({ id }: { id: string }) {
         </span>
       </header>
 
-      <main className="flex-1 px-page-gutter pt-5 pb-16" aria-live="polite">
-        {order && (
+      <main
+        className={cx(
+          "flex-1 px-page-gutter pt-5 pb-16",
+          waiting && "flex flex-col items-center justify-center pb-20 text-center",
+        )}
+        aria-live="polite"
+      >
+        {order && !waiting && (
           <h1 className="font-display text-display leading-heading">{order.product_title}</h1>
         )}
         {order && razbor && razbor.status === "succeeded" ? (

@@ -326,7 +326,7 @@ def _catalogs(gender):
     return cuts, shapes
 
 
-def build_prompt(gender="female", shape_id=None, types=None):
+def build_prompt(gender="female", shape_id=None, types=None, level=None):
     """Форму лица и кандидатов цветотипа считает код по замерам, модель выбирает из них и подбирает стрижки и оттенки."""
     cuts, shapes = _catalogs(gender)
     if shape_id:
@@ -342,12 +342,21 @@ def build_prompt(gender="female", shape_id=None, types=None):
         f"{t['id']} | {t['name_ru']} | подтон {t['undertone']} | {t['lightness']} светлота | контраст {t['contrast']} | {t['signs']}"
         for t in ctypes
     )
-    cat_c = "\n".join(
-        f"{c['id']} | {c['name_ru']} | уровень {c['level']} | цветотипы: {','.join(c['seasons'])}"
+    shades = [
+        c
         for c in HCOL
         if not types or any(t in c["seasons"] or c["id"] in CT[t]["hair_shade_ids"] for t in types)
+    ]
+    if level is not None:
+        # Оттенки не дальше 2 уровней от замера; если осталось мало, расширяем до 3.
+        near = [c for c in shades if abs(c["level"] - level) <= 2]
+        shades = near if len(near) >= 3 else [c for c in shades if abs(c["level"] - level) <= 3]
+    cat_c = "\n".join(
+        f"{c['id']} | {c['name_ru']} | уровень {c['level']} | цветотипы: {','.join(c['seasons'])}"
+        for c in shades
     )
     who = "Клиент мужчина. " if gender == "male" else ""
+    lvl_note = f"; замер даёт {level}, укажи именно его" if level is not None else ""
     if gender == "male":
         cat_b = "\n".join(
             f"{b['id']} | {b['name_ru']} | густота: {b['needs_density']} | подходит: {','.join(b['fits_face_shapes'])} | не подходит: {','.join(b['avoid_face_shapes']) or '-'}"
@@ -392,7 +401,7 @@ def build_prompt(gender="female", shape_id=None, types=None):
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 {wear},
 "summary":"образ в трёх словах, до 60 знаков"}}
-Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип, уровень светлоты не дальше 2 от hair_level_now. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10{lvl_note}. hair_colors ровно 3 из оттенков, где указан выбранный цветотип, уровень светлоты не дальше 2 от hair_level_now. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
 def validate(a, gender="female", shape_id=None, types=None):
@@ -494,9 +503,9 @@ def analyze(path, m, lc):
     types = color_candidates(m, lc["cast"])
     res["shape_measured"] = shape_id
     res["types_measured"] = types
-    prompt = build_prompt(gender, shape_id, types)
     hm = m.get("hair")
     level = level_from_L(hm["L"]) if hm else None
+    prompt = build_prompt(gender, shape_id, types, level)
     total = gc
     a = None
     for _attempt in range(3):

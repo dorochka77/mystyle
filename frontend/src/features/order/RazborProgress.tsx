@@ -10,6 +10,15 @@ function stateOf(i: number, razbor: Razbor): State {
   return i === current ? "now" : "next";
 }
 
+/** Готовность в процентах: шаги дают опорные точки, рисование растёт по числу готовых картинок. */
+function progressOf(razbor: Razbor): number {
+  if (razbor.status === "succeeded" || razbor.step === "done") return 100;
+  if (razbor.step === "check") return 8;
+  if (razbor.step === "analysis") return 25;
+  const share = razbor.images_total > 0 ? razbor.images_done / razbor.images_total : 0;
+  return Math.min(95, Math.round(35 + share * 60));
+}
+
 /** Экран ожидания: четыре шага, счётчик картинок и готовые картинки по мере появления. */
 export function RazborProgress({
   orderId,
@@ -24,10 +33,10 @@ export function RazborProgress({
 }) {
   if (razbor.status === "failed") {
     return (
-      <div className="mt-5" role="alert">
-        <h2 className="font-display text-section leading-heading">
+      <div className="flex flex-col items-center" role="alert">
+        <h1 className="font-display text-display leading-heading">
           {razbor.retake_reason ? "Нужно другое фото" : "Не получилось сделать разбор"}
-        </h2>
+        </h1>
         <p className="mt-2 text-sm text-muted">
           {razbor.retake_reason
             ? retakeText(razbor.retake_reason)
@@ -40,13 +49,37 @@ export function RazborProgress({
     );
   }
 
+  const percent = progressOf(razbor);
+  const DOTS = ["bg-yellow", "bg-lilac", "bg-mint", "bg-pink-soft"];
   return (
-    <div className="mt-5">
-      <h2 className="font-display text-section leading-heading">Делаем ваш разбор</h2>
-      <p className="mt-2 text-sm text-muted">
+    <div className="flex w-full flex-col items-center">
+      <div className="flex gap-2" aria-hidden>
+        {DOTS.map((c, i) => (
+          <span
+            key={c}
+            style={{ animationDelay: `${i * 0.15}s` }}
+            className={cx("size-5 animate-bounce rounded-pill border-control border-ink", c)}
+          />
+        ))}
+      </div>
+      <h1 className="mt-6 font-display text-display leading-display tracking-display">Делаем ваш разбор</h1>
+      <p className="mt-3 max-w-intro text-body text-muted">
         Обычно это занимает несколько минут. Страницу можно не закрывать: всё появится здесь.
       </p>
-      <ol className="mt-5 space-y-4">
+      <div className="mt-6 flex w-full items-center gap-3">
+        <div
+          role="progressbar"
+          aria-label="Готовность разбора"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="h-5 flex-1 overflow-hidden rounded-pill border-heavy border-ink bg-card"
+        >
+          <div className="h-full rounded-pill bg-pop transition-all duration-700" style={{ width: `${percent}%` }} />
+        </div>
+        <span className="w-12 text-right text-control font-extrabold">{percent}%</span>
+      </div>
+      <ol className="mt-6 w-full space-y-4 rounded-card border-heavy border-ink bg-card p-5 text-left shadow-glow">
         {STEPS.map((s, i) => {
           const st = stateOf(i, razbor);
           const counter = s.id === "draw" && st !== "next" && razbor.images_total > 0;
@@ -60,8 +93,8 @@ export function RazborProgress({
               <span
                 aria-hidden
                 className={cx(
-                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-pill text-xs font-bold",
-                  st === "done" && "bg-accent text-on-accent",
+                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-pill text-xs font-extrabold",
+                  st === "done" && "border-control border-ink bg-mint",
                   st === "now" && "border-4 border-stone border-t-accent animate-spin",
                   st === "next" && "border-control border-line",
                 )}
@@ -82,7 +115,7 @@ export function RazborProgress({
         })}
       </ol>
       {razbor.image_variants.length > 0 && (
-        <ul className="mt-6 grid grid-cols-3 gap-2" aria-label="Готовые картинки">
+        <ul className="mt-6 grid w-full grid-cols-4 gap-2" aria-label="Готовые картинки">
           {razbor.image_variants.map((v, n) => (
             <li key={v}>
               {/* Картинка отдаётся владельцу заказа через подписанную ссылку. */}
@@ -90,14 +123,14 @@ export function RazborProgress({
               <img
                 src={razborImageUrl(orderId, v)}
                 alt={`Готовая картинка ${n + 1}`}
-                className="aspect-portrait w-full rounded-media bg-media object-cover"
+                className="aspect-photo w-full rounded-media border-control border-ink bg-media object-cover"
               />
             </li>
           ))}
         </ul>
       )}
       {stalled && (
-        <div className="mt-5">
+        <div className="mt-5 flex flex-col items-center">
           <p className="text-sm text-muted">
             Разбор идёт дольше обычного. Он не потеряется: можно закрыть страницу и вернуться позже.
           </p>
