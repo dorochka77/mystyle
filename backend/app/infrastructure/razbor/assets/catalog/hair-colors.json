@@ -1,20 +1,5 @@
 [
   {
-    "id": "platinum",
-    "name_ru": "Платиновый блонд",
-    "hex": "#E6E3DC",
-    "undertone": "холодный",
-    "level": 10,
-    "upkeep": 3,
-    "boldness": "смело",
-    "seasons": [
-      "light_summer",
-      "cool_winter",
-      "bright_winter"
-    ],
-    "note": "Нужно осветление до 10 уровня, дорогой уход и тонирование каждые 4-6 недель."
-  },
-  {
     "id": "ash_blonde",
     "name_ru": "Пепельный блонд",
     "hex": "#CFC3A8",
@@ -27,7 +12,7 @@
       "cool_summer",
       "soft_summer"
     ],
-    "note": "Тонирование каждые 6-8 недель, иначе уходит в жёлтый."
+    "note": "Тонирование каждые 6–8 недель, иначе уходит в жёлтый."
   },
   {
     "id": "beige_blonde",
@@ -76,21 +61,6 @@
     "note": "Мягкий, хорошо выглядит на любой длине."
   },
   {
-    "id": "strawberry_blonde",
-    "name_ru": "Клубничный блонд",
-    "hex": "#D99A7A",
-    "undertone": "тёплый",
-    "level": 7,
-    "upkeep": 2,
-    "boldness": "умеренно",
-    "seasons": [
-      "light_spring",
-      "warm_spring",
-      "soft_autumn"
-    ],
-    "note": "Лёгкий рыжий оттенок, мягко смотрится на светлой коже."
-  },
-  {
     "id": "light_copper",
     "name_ru": "Светлый медный",
     "hex": "#C46A3D",
@@ -104,21 +74,6 @@
       "warm_autumn"
     ],
     "note": "Тёплая медь, красиво горит на свету."
-  },
-  {
-    "id": "copper_red",
-    "name_ru": "Медно-рыжий",
-    "hex": "#A84A24",
-    "undertone": "тёплый",
-    "level": 5,
-    "upkeep": 3,
-    "boldness": "смело",
-    "seasons": [
-      "warm_autumn",
-      "deep_autumn",
-      "bright_spring"
-    ],
-    "note": "Яркий рыжий, смывается быстро, нужны специальные шампуни."
   },
   {
     "id": "auburn",
@@ -145,7 +100,8 @@
     "seasons": [
       "cool_summer",
       "soft_summer",
-      "soft_autumn"
+      "soft_autumn",
+      "light_summer"
     ],
     "note": "Пепельно-русый оттенок, близок к естественному."
   },
@@ -190,7 +146,9 @@
     "seasons": [
       "deep_autumn",
       "deep_winter",
-      "warm_autumn"
+      "warm_autumn",
+      "cool_winter",
+      "bright_winter"
     ],
     "note": "Глубокий коричневый с блеском."
   },
@@ -226,36 +184,6 @@
     "note": "Классический тёплый каштан."
   },
   {
-    "id": "cherry_burgundy",
-    "name_ru": "Вишнёвый бордо",
-    "hex": "#5A1A2B",
-    "undertone": "холодный",
-    "level": 3,
-    "upkeep": 3,
-    "boldness": "смело",
-    "seasons": [
-      "deep_winter",
-      "cool_winter",
-      "bright_winter"
-    ],
-    "note": "Глубокий холодный красный, смывается быстро."
-  },
-  {
-    "id": "burgundy_plum",
-    "name_ru": "Сливовый",
-    "hex": "#4A1A3A",
-    "undertone": "холодный",
-    "level": 3,
-    "upkeep": 3,
-    "boldness": "смело",
-    "seasons": [
-      "deep_winter",
-      "cool_winter",
-      "bright_winter"
-    ],
-    "note": "Фиолетово-красный, выглядит выразительно на контрастных."
-  },
-  {
     "id": "espresso",
     "name_ru": "Эспрессо",
     "hex": "#281A14",
@@ -266,24 +194,10 @@
     "seasons": [
       "deep_autumn",
       "deep_winter",
-      "bright_winter"
+      "bright_winter",
+      "cool_winter"
     ],
     "note": "Почти чёрный, но мягче чёрного."
-  },
-  {
-    "id": "blue_black",
-    "name_ru": "Иссиня-чёрный",
-    "hex": "#0F1115",
-    "undertone": "холодный",
-    "level": 1,
-    "upkeep": 1,
-    "boldness": "умеренно",
-    "seasons": [
-      "deep_winter",
-      "cool_winter",
-      "bright_winter"
-    ],
-    "note": "Глубокий чёрный с холодным отливом."
   },
   {
     "id": "soft_black_brown",
@@ -296,38 +210,11 @@
     "seasons": [
       "deep_autumn",
       "deep_winter",
-      "bright_spring"
+      "bright_spring",
+      "cool_winter",
+      "bright_winter"
     ],
     "note": "Тёмный, но тёплый."
-  },
-  {
-    "id": "rose_gold",
-    "name_ru": "Розовое золото",
-    "hex": "#D8A08E",
-    "undertone": "тёплый-нейтральный",
-    "level": 8,
-    "upkeep": 3,
-    "boldness": "смело",
-    "seasons": [
-      "light_spring",
-      "light_summer"
-    ],
-    "note": "Нужно осветление, держится 3-5 недель."
-  },
-  {
-    "id": "pearl_blonde",
-    "name_ru": "Жемчужный блонд",
-    "hex": "#DDD3C4",
-    "undertone": "нейтральный",
-    "level": 9,
-    "upkeep": 3,
-    "boldness": "умеренно",
-    "seasons": [
-      "light_summer",
-      "soft_summer",
-      "light_spring"
-    ],
-    "note": "Почти белый с лёгким бежевым отливом."
   },
   {
     "id": "copper_brown",
@@ -343,20 +230,5 @@
       "soft_autumn"
     ],
     "note": "Тёмный каштан с медным бликом."
-  },
-  {
-    "id": "silver_graphite",
-    "name_ru": "Серебристо-графитовый",
-    "hex": "#A9ADB3",
-    "undertone": "холодный",
-    "level": 7,
-    "upkeep": 3,
-    "boldness": "смело",
-    "seasons": [
-      "cool_summer",
-      "cool_winter",
-      "bright_winter"
-    ],
-    "note": "Смелый серый, для тех, кто готов к осветлению и уходу."
   }
 ]

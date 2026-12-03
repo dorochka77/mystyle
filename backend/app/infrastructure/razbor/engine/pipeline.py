@@ -326,9 +326,13 @@ def _catalogs(gender):
     return cuts, shapes
 
 
-def build_prompt(gender="female"):
-    """Модель сама смотрит на целое фото: определяет форму лица и цветотип и выбирает из полных каталогов."""
+def build_prompt(gender="female", shape_id=None, types=None):
+    """Форму лица и кандидатов цветотипа считает код по замерам, модель выбирает из них и подбирает стрижки и оттенки."""
     cuts, shapes = _catalogs(gender)
+    if shape_id:
+        cuts = [h for h in cuts if shape_id in h["fits_face_shapes"]]
+        shapes = [s for s in shapes if s["id"] == shape_id]
+    ctypes = [CT[t] for t in types] if types else list(CT.values())
     cat_h = "\n".join(
         f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
         for h in cuts
@@ -336,11 +340,12 @@ def build_prompt(gender="female"):
     cat_f = "\n".join(f"{s['id']} | {s['name_ru']} | {s['signs']}" for s in shapes)
     cat_t = "\n".join(
         f"{t['id']} | {t['name_ru']} | подтон {t['undertone']} | {t['lightness']} светлота | контраст {t['contrast']} | {t['signs']}"
-        for t in CT.values()
+        for t in ctypes
     )
     cat_c = "\n".join(
         f"{c['id']} | {c['name_ru']} | уровень {c['level']} | цветотипы: {','.join(c['seasons'])}"
         for c in HCOL
+        if not types or any(t in c["seasons"] or c["id"] in CT[t]["hair_shade_ids"] for t in types)
     )
     who = "Клиент мужчина. " if gender == "male" else ""
     if gender == "male":
@@ -364,7 +369,7 @@ def build_prompt(gender="female"):
         rules = "haircuts ровно 4. haircuts_avoid от 2 до 3, только такие, где форма лица в «не подходит» (для овала допустим пустой массив)."
         keys = ("necklines", "earrings", "glasses")
     del keys
-    return f"""Ты стилист. {who}По фото определи форму лица и цветотип и выбери рекомендации ТОЛЬКО из каталогов ниже. {SYSTEM_RULES}
+    return f"""Ты стилист. {who}Форма лица уже измерена по точкам лица и не обсуждается, её id в списке один. Цветотип выбери по фото только из списка ниже (кандидатов один или два, их дал замер цвета). Остальные рекомендации бери ТОЛЬКО из каталогов ниже и только натуральные оттенки волос. {SYSTEM_RULES}
 
 ФОРМЫ ЛИЦА:
 {cat_f}
@@ -390,7 +395,7 @@ def build_prompt(gender="female"):
 Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип, уровень светлоты не дальше 2 от hair_level_now. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
-def validate(a, gender="female"):
+def validate(a, gender="female", shape_id=None, types=None):
     """Проверка ответа модели: id из каталогов, числа и совместимость. Пустой список значит ответ годится."""
     cuts, shapes = _catalogs(gender)
     errs = []
@@ -398,9 +403,9 @@ def validate(a, gender="female"):
     cid = {c["id"]: c for c in HCOL}
     shape = (a.get("face_shape") or {}).get("id")
     ctype = (a.get("color_type") or {}).get("id")
-    if shape not in {s["id"] for s in shapes}:
+    if shape not in {s["id"] for s in shapes} or (shape_id and shape != shape_id):
         errs.append("face_shape")
-    if ctype not in CT:
+    if ctype not in CT or (types and ctype not in types):
         errs.append("color_type")
     be = a.get("beards") or []
     if gender == "male":
@@ -462,12 +467,36 @@ def _tidy_avoid(a, gender):
     ][:3]
 
 
+def measured_shape(path):
+    """Форма лица по замеру точек; None, если замер не удался."""
+    try:
+        return face_shape_code(path)["id"]
+    except Exception:
+        return None
+
+
+def color_candidates(m, cast):
+    """Цветотип по замеру цвета: один кандидат при уверенном замере, два при сомнении."""
+    if not m.get("skin"):
+        return None
+    c = classify(m, cast)
+    if c["confidence"] >= 0.85:
+        return [c["id"]]
+    return [c["id"], c["second"]]
+
+
 def analyze(path, m, lc):
-    """Модель по целому фото определяет форму лица, цветотип и подбор, код проверяет ответ и просит повторить."""
+    """Форму лица и кандидатов цветотипа считает код, модель выбирает цветотип из них и подбирает стрижки и оттенки."""
     res = {"measure": m, "light_warning": lc["cast"] > 12}
     gender, lvl, gc = detect_gender(path)
     res["gender"] = gender
-    prompt = build_prompt(gender)
+    shape_id = measured_shape(path)
+    types = color_candidates(m, lc["cast"])
+    res["shape_measured"] = shape_id
+    res["types_measured"] = types
+    prompt = build_prompt(gender, shape_id, types)
+    hm = m.get("hair")
+    level = level_from_L(hm["L"]) if hm else None
     total = gc
     a = None
     for _attempt in range(3):
@@ -475,7 +504,9 @@ def analyze(path, m, lc):
         total += c
         if a is None:
             continue
-        errs = validate(a, gender)
+        if level is not None:
+            a["hair_level_now"] = level
+        errs = validate(a, gender, shape_id, types)
         if not errs:
             break
         prompt += (
@@ -483,12 +514,13 @@ def analyze(path, m, lc):
             + ", ".join(errs)
             + ". Исправь строго по правилам."
         )
-    if a is None or validate(a, gender):
+    if a is None or validate(a, gender, shape_id, types):
         return None, total
     ctype = a["color_type"]["id"]
     conf = a["color_type"].get("confidence")
     res["color_type"] = {"id": ctype, "confidence": conf if isinstance(conf, (int, float)) else 0.5}
-    res["hair_level"] = a.get("hair_level_now")
+    level = a.get("hair_level_now")
+    res["hair_level"] = level
     _tidy_avoid(a, gender)
-    res["analysis"] = clean(diversify(a, ctype, a.get("hair_level_now")))
+    res["analysis"] = clean(diversify(a, ctype, level))
     return res, total

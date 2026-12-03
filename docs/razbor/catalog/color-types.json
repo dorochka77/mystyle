@@ -80,10 +80,7 @@
     "hair_shade_ids": [
       "beige_blonde",
       "golden_blonde",
-      "honey_blonde",
-      "strawberry_blonde",
-      "rose_gold",
-      "pearl_blonde"
+      "honey_blonde"
     ]
   },
   {
@@ -167,7 +164,6 @@
     "hair_shade_ids": [
       "golden_blonde",
       "honey_blonde",
-      "strawberry_blonde",
       "light_copper",
       "caramel_brown",
       "chestnut"
@@ -254,7 +250,6 @@
     "hair_shade_ids": [
       "golden_blonde",
       "light_copper",
-      "copper_red",
       "caramel_brown",
       "soft_black_brown"
     ]
@@ -338,11 +333,9 @@
       }
     ],
     "hair_shade_ids": [
-      "platinum",
       "ash_blonde",
       "beige_blonde",
-      "rose_gold",
-      "pearl_blonde"
+      "light_brown_ash"
     ]
   },
   {
@@ -426,8 +419,7 @@
     "hair_shade_ids": [
       "ash_blonde",
       "light_brown_ash",
-      "mushroom_brown",
-      "silver_graphite"
+      "mushroom_brown"
     ]
   },
   {
@@ -513,8 +505,7 @@
       "beige_blonde",
       "light_brown_ash",
       "mushroom_brown",
-      "milk_chocolate",
-      "pearl_blonde"
+      "milk_chocolate"
     ]
   },
   {
@@ -598,7 +589,6 @@
     "hair_shade_ids": [
       "beige_blonde",
       "honey_blonde",
-      "strawberry_blonde",
       "light_brown_ash",
       "mushroom_brown",
       "milk_chocolate",
@@ -686,7 +676,6 @@
     ],
     "hair_shade_ids": [
       "light_copper",
-      "copper_red",
       "auburn",
       "milk_chocolate",
       "dark_chocolate",
@@ -774,7 +763,6 @@
       }
     ],
     "hair_shade_ids": [
-      "copper_red",
       "auburn",
       "dark_chocolate",
       "chestnut",
@@ -863,10 +851,7 @@
     ],
     "hair_shade_ids": [
       "dark_chocolate",
-      "cherry_burgundy",
-      "burgundy_plum",
       "espresso",
-      "blue_black",
       "soft_black_brown"
     ]
   },
@@ -949,11 +934,9 @@
       }
     ],
     "hair_shade_ids": [
-      "platinum",
-      "cherry_burgundy",
-      "burgundy_plum",
-      "blue_black",
-      "silver_graphite"
+      "dark_chocolate",
+      "espresso",
+      "soft_black_brown"
     ]
   },
   {
@@ -1035,12 +1018,9 @@
       }
     ],
     "hair_shade_ids": [
-      "platinum",
-      "cherry_burgundy",
-      "burgundy_plum",
+      "dark_chocolate",
       "espresso",
-      "blue_black",
-      "silver_graphite"
+      "soft_black_brown"
     ]
   }
 ]
