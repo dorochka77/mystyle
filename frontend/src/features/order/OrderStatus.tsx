@@ -26,8 +26,7 @@ const TITLES: Record<View, string> = {
 };
 
 const TEXTS: Record<View, string> = {
-  making:
-    "Заказ принят, разбор делается. Страницу можно закрыть: готовый разбор появится в разделе «Мои разборы», а на почту придёт письмо.",
+  making: "Заказ принят, разбор делается. Страницу можно не закрывать: всё появится здесь.",
   ready: "Разбор ваш: смотрите и сохраняйте в PDF.",
   expired: "Разбор хранится 30 дней, этот срок прошёл.",
   failed: `Создание завершилось ошибкой. Напишите нам на ${OPERATOR.email} — разберёмся.`,
@@ -89,9 +88,8 @@ export function OrderStatus({ id }: { id: string }) {
             className="mx-auto mt-5 aspect-portrait max-h-order-cover-height"
           />
         ) : view === "making" && !stalled ? (
-          <div className="mx-auto mt-5 flex aspect-portrait max-h-order-cover-height w-full flex-col items-center justify-center rounded-media bg-media">
-            <span className="size-12 animate-spin rounded-pill border-4 border-stone border-t-accent" aria-hidden />
-            <span className="mt-3 text-sm text-muted">{w("Создаём видео…")}</span>
+          <div className="mt-8 flex justify-center" aria-hidden>
+            <span className="size-12 animate-spin rounded-pill border-4 border-stone border-t-accent" />
           </div>
         ) : (
           view &&
