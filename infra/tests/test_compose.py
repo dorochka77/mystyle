@@ -92,6 +92,13 @@ class ComposeContract(unittest.TestCase):
             self.assertNotIn("VG_YOOKASSA_TEST_MODE", self.stack[service]["environment"])
             self.assertNotIn("VG_PAYMENT_PROVIDER", self.stack[service]["environment"])
 
+    def test_razbor_has_own_single_process_queue(self) -> None:
+        razbor = self.stack["worker-razbor"]["command"]
+        self.assertIn("razbor", razbor)
+        self.assertEqual(razbor[razbor.index("-c") + 1], "1")
+        main = self.stack["worker"]["command"]
+        self.assertEqual(main[main.index("-Q") + 1], "celery")
+
     def test_worker_scaling_does_not_duplicate_beat(self) -> None:
         self.assertNotIn("--beat", self.stack["worker"]["command"])
         self.assertIn("beat", self.stack["scheduler"]["command"])

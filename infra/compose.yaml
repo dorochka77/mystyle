@@ -98,9 +98,28 @@ services:
     restart: unless-stopped
     stop_grace_period: 3m30s
     environment: *api-env
-    command: ["celery", "-A", "worker", "worker", "--hostname=worker@%h", "--loglevel=INFO"]
+    command: ["celery", "-A", "worker", "worker", "-Q", "celery", "--hostname=worker@%h", "--loglevel=INFO"]
     healthcheck:
       test: ["CMD-SHELL", "celery -A worker inspect ping --destination worker@$$HOSTNAME --timeout=5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Разбор по фото: свой процесс на одну задачу, чтобы модели (около 0,5 ГБ на пике) не мешали
+  # остальным задачам. Раньше общий worker занял бы минуты на один разбор.
+  worker-razbor:
+    init: true
+    image: ${VG_API_IMAGE}
+    restart: unless-stopped
+    stop_grace_period: 10m
+    environment: *api-env
+    command: ["celery", "-A", "worker", "worker", "-Q", "razbor", "-c", "1", "--hostname=razbor@%h", "--loglevel=INFO"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A worker inspect ping --destination razbor@$$HOSTNAME --timeout=5"]
       interval: 30s
       timeout: 10s
       retries: 3
