@@ -1,0 +1,46 @@
+import type { Schemas } from "@/shared/api/contract";
+import { api } from "@/shared/api/public-api";
+
+export type Razbor = Schemas["RazborOut"];
+
+export const getRazbor = (id: string) =>
+  api("get", "/api/orders/{order_id}/razbor", {
+    path: { order_id: id },
+    init: { cache: "no-store" },
+  });
+
+/** Картинка разбора: отдаётся только владельцу заказа. */
+export const razborImageUrl = (id: string, variant: string) =>
+  `/api/orders/${encodeURIComponent(id)}/razbor/images/${encodeURIComponent(variant)}`;
+
+export const STEPS = [
+  { id: "check", title: "Проверяем фото", note: "Лицо, свет и резкость" },
+  { id: "analysis", title: "Определяем цветотип и форму лица", note: "По точкам лица и цвету кожи" },
+  { id: "draw", title: "Рисуем стрижки и оттенки на вашем лице", note: "" },
+  { id: "done", title: "Собираем разбор", note: "" },
+] as const;
+
+export type StepId = (typeof STEPS)[number]["id"];
+
+/** Что сказать клиентке, если фото не подошло. Причины приходят с сервера. */
+export const RETAKE_TEXTS: Record<string, string> = {
+  no_face: "Не нашли лицо на фото. Снимите так, чтобы лицо было целиком в кадре.",
+  many_faces: "На фото больше одного лица. Нужен снимок, где вы одна.",
+  face_small: "Лицо слишком маленькое. Подойдите ближе или обрежьте фото вокруг лица.",
+  blur: "Фото размытое. Снимите при хорошем свете и держите телефон ровно.",
+  too_dark: "На фото темно, цвета искажаются. Встаньте лицом к окну при дневном свете.",
+  colored_light: "Свет на фото цветной, из-за этого цвета неверные. Снимите при дневном свете.",
+};
+
+export const retakeText = (reason: string) =>
+  RETAKE_TEXTS[reason] ?? "Это фото не подошло для разбора. Попробуйте снять другое при дневном свете.";
+
+const STEP_IDS: string[] = STEPS.map((s) => s.id);
+
+/** Ответ считаем разбором только если в нём есть известный шаг: так заказ другого вида не спутаем. */
+export const isRazbor = (r: unknown): r is Razbor =>
+  typeof r === "object" &&
+  r !== null &&
+  typeof (r as { step?: unknown }).step === "string" &&
+  STEP_IDS.includes((r as { step: string }).step) &&
+  Array.isArray((r as { image_variants?: unknown }).image_variants);

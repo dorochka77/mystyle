@@ -893,6 +893,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/razbor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Order Razbor
+         * @description Ход разбора для экрана ожидания. Текст разбора приходит только когда он готов.
+         */
+        get: operations["orders_get_order_razbor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/razbor/images/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Order Razbor Image
+         * @description Картинка разбора владельцу: редирект на подписанную ссылку S3.
+         */
+        get: operations["orders_get_order_razbor_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/video": {
         parameters: {
             query?: never;
@@ -2016,6 +2056,31 @@ export interface components {
             sort_order?: number | null;
             /** Title */
             title?: string | null;
+        };
+        /** RazborOut */
+        RazborOut: {
+            /** Image Variants */
+            image_variants: string[];
+            /** Images Done */
+            images_done: number;
+            /** Images Total */
+            images_total: number;
+            /** Report */
+            report?: {
+                [key: string]: unknown;
+            } | null;
+            /** Retake Reason */
+            retake_reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "check" | "analysis" | "draw" | "done";
         };
         /** RefundIn */
         RefundIn: {
@@ -4884,6 +4949,92 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
                 };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_get_order_razbor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RazborOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_get_order_razbor_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                variant: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Редирект на короткоживущую подписанную ссылку на файл */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description validation_failed или бизнес-отказ */
             422: {

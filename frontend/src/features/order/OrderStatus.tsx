@@ -1,6 +1,8 @@
 "use client";
 import { orderVideoUrl } from "@/features/order/orders";
 import { useOrder, type View } from "@/features/order/useOrder";
+import { RazborProgress } from "@/features/order/RazborProgress";
+import { useRazbor } from "@/features/order/useRazbor";
 import { VideoActions } from "@/features/order/VideoActions";
 import { VideoExpiry } from "@/features/order/VideoExpiry";
 import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
@@ -47,6 +49,8 @@ const SPINNER: View[] = ["making", "waiting", "unknown", "refunding"];
 export function OrderStatus({ id }: { id: string }) {
   const { order, error, busy, view, done, stalled, recheck, retry } = useOrder(id);
   const w = wordsFor(order?.kind);
+  const paid = Boolean(order && order.status !== "awaiting_payment" && order.status !== "canceled");
+  const { razbor, stalled: razborStalled, recheck: razborRecheck } = useRazbor(id, paid);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-purchase flex-col">
@@ -66,7 +70,14 @@ export function OrderStatus({ id }: { id: string }) {
         {order && (
           <h1 className="font-display text-display leading-heading">{order.product_title}</h1>
         )}
-        {order && view === "ready" ? (
+        {order && razbor ? (
+          <RazborProgress
+            orderId={order.id}
+            razbor={razbor}
+            stalled={razborStalled}
+            recheck={razborRecheck}
+          />
+        ) : order && view === "ready" ? (
           <ResultMedia
             kind={order.kind}
             label={w("Ваше видео")}
@@ -88,7 +99,7 @@ export function OrderStatus({ id }: { id: string }) {
             </div>
           )
         )}
-        {view && order && (
+        {view && order && !razbor && (
           <>
             <h2 className="mt-5 font-display text-section leading-heading">
               {w(TITLES[view])}
