@@ -5,12 +5,12 @@ import { cx, primaryButton } from "@/shared/ui/styles";
 export const RAZBOR_PATH = "/s/razbor";
 
 const WHAT = [
-  ["Форма лица", "Определяем по точкам лица и объясняем, что вам идёт."],
-  ["Цветотип", "Один из 12 с палитрой цветов, которые освежают лицо."],
-  ["Стрижки на вашем лице", "Четыре варианта, нарисованные на вашем фото, а не на чужой модели."],
-  ["Оттенки волос", "Три оттенка, которые видно друг от друга и от вашего цвета."],
-  ["Одежда и аксессуары", "Вырезы, серьги, очки и цвета, с которыми вы выглядите лучше."],
-  ["PDF на A4", "Весь разбор одним файлом: сохранить, распечатать, показать парикмахеру."],
+  ["Форма лица", "Определяем по точкам лица и объясняем, что вам идёт.", "bg-yellow"],
+  ["Цветотип", "Один из 12 с палитрой цветов, которые освежают лицо.", "bg-pink-soft"],
+  ["4 стрижки на вашем лице", "Нарисованы на вашем фото, а не на чужой модели.", "bg-mint"],
+  ["3 оттенка волос", "Видно друг от друга и от вашего цвета.", "bg-peach"],
+  ["Одежда и аксессуары", "Вырезы, серьги, очки и цвета, с которыми вы выглядите лучше.", "bg-sky"],
+  ["PDF на A4", "Весь разбор одним файлом: сохранить, распечатать, показать парикмахеру.", "bg-lilac"],
 ] as const;
 
 const STEPS = [
@@ -19,55 +19,62 @@ const STEPS = [
   ["Получите разбор", "Обычно это несколько минут. Страница обновится сама."],
 ] as const;
 
+const card = "rounded-card border-heavy border-ink p-5 shadow-pop";
+
 export function Landing() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-site flex-col px-5 md:px-8">
       <header className="relative z-10 flex items-center justify-between py-5 text-sm font-semibold">
-        <a href="/" className="text-lead"><Logo /></a>
+        <a href="/" className="text-title"><Logo /></a>
         <SiteMenu />
       </header>
 
       <main className="flex-1">
-        <section className="pt-6 pb-10 md:pt-12 md:pb-14">
+        <section className="pt-6 pb-12 md:pt-12 md:pb-16">
           <p className="eyebrow">Персональный разбор по одной фотографии</p>
-          <h1 className="mt-3 font-display text-display leading-heading md:text-hero">
-            Узнайте, какие стрижки, цвета и оттенки идут именно вам
+          <h1 className="mt-3 max-w-3xl font-display text-feature leading-display uppercase md:text-hero">
+            Какие <span className="rounded-media bg-pop px-2 box-decoration-clone">стрижки и цвета</span> идут именно вам
           </h1>
-          <p className="mt-4 text-base leading-normal text-muted md:mt-6 md:max-w-intro">
+          <p className="mt-5 text-lead font-semibold md:max-w-intro">
             Загрузите одно фото и получите разбор с картинками: стрижки показаны на вашем лице.
             Для женщин и мужчин.
           </p>
-          <a href={RAZBOR_PATH} className={cx("mt-8 inline-flex items-center gap-3", primaryButton)}>
-            Сделать разбор за 199 ₽
-          </a>
-          <p className="mt-3 text-caption text-muted">
+          <p className="mt-6 inline-block -rotate-3 rounded-pill border-heavy border-ink bg-yellow px-4 py-1 font-display text-title">
+            199 ₽
+          </p>
+          <div>
+            <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>
+              Сделать разбор
+            </a>
+          </div>
+          <p className="mt-3 text-caption font-medium text-muted">
             Результат откроется после оплаты. Исходное фото удаляем после обработки.
           </p>
         </section>
 
-        <section aria-labelledby="what" className="border-t border-line pt-6 pb-10">
-          <h2 id="what" className="pb-4 font-display text-section">Что внутри</h2>
+        <section aria-labelledby="what" className="pb-12">
+          <h2 id="what" className="pb-5 font-display text-section uppercase">Что вы получите</h2>
           <ul className="grid gap-5 md:grid-cols-3">
-            {WHAT.map(([title, text]) => (
-              <li key={title}>
-                <p className="font-semibold">{title}</p>
-                <p className="mt-0.5 text-sm text-muted">{text}</p>
+            {WHAT.map(([title, text, bg]) => (
+              <li key={title} className={cx(card, bg)}>
+                <p className="font-extrabold">{title}</p>
+                <p className="mt-1 text-sm font-medium">{text}</p>
               </li>
             ))}
           </ul>
         </section>
 
-        <section aria-labelledby="how" className="border-t border-line pt-6 pb-12">
-          <h2 id="how" className="pb-4 font-display text-section">Как это работает</h2>
-          <ol className="grid gap-4 md:grid-cols-3 md:gap-8">
+        <section aria-labelledby="how" className="pb-14">
+          <h2 id="how" className="pb-5 font-display text-section uppercase">Как это работает</h2>
+          <ol className="grid gap-5 md:grid-cols-3">
             {STEPS.map(([title, text], i) => (
-              <li key={title} className="flex gap-3">
-                <span className="grid size-7 flex-none place-items-center rounded-pill border-control border-ink text-caption font-semibold">
+              <li key={title} className={cx(card, "flex gap-3 bg-card")}>
+                <span className="grid size-9 flex-none place-items-center rounded-pill border-heavy border-ink bg-accent font-display text-caption">
                   {i + 1}
                 </span>
                 <div>
-                  <p className="font-semibold">{title}</p>
-                  <p className="mt-0.5 text-sm text-muted">{text}</p>
+                  <p className="font-extrabold">{title}</p>
+                  <p className="mt-1 text-sm font-medium">{text}</p>
                 </div>
               </li>
             ))}
