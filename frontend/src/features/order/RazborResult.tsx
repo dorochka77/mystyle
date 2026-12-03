@@ -1,0 +1,165 @@
+"use client";
+import { razborImageUrl, type Razbor } from "@/features/order/razbor";
+import { cx, outlineButton } from "@/shared/ui/styles";
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
+const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+function Picture({ orderId, variant, variants, alt }: {
+  orderId: string;
+  variant: string;
+  variants: string[];
+  alt: string;
+}) {
+  if (!variants.includes(variant)) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie
+    <img
+      src={razborImageUrl(orderId, variant)}
+      alt={alt}
+      className="aspect-portrait w-full rounded-media bg-media object-cover"
+    />
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-8 break-inside-avoid border-t border-line pt-5">
+      <h2 className="font-display text-section leading-heading">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Готовый разбор: форма лица, цветотип, стрижки, оттенки, одежда. Печатается на A4 как PDF. */
+export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Razbor }) {
+  const r = obj(razbor.report);
+  const face = obj(r.face_shape);
+  const color = obj(r.color_type);
+  const palette = list(color.palette);
+  const clothing = obj(r.clothing);
+  const v = razbor.image_variants;
+  const cuts = list(r.haircuts);
+  const beards = list(r.beards);
+  const shades = list(r.hair_colors);
+  const avoidCuts = list(r.haircuts_avoid);
+  const necklines = strings(clothing.necklines);
+  const earrings = strings(clothing.earrings);
+  const glasses = strings(clothing.glasses);
+
+  return (
+    <article className="mt-5 razbor-print">
+      <h2 className="font-display text-title leading-heading">Ваш разбор готов</h2>
+      {text(r.summary) && <p className="mt-2 text-base text-muted">{text(r.summary)}</p>}
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className={cx("mt-4 print:hidden", outlineButton)}
+      >
+        Скачать PDF
+      </button>
+
+      <Section title={`Форма лица: ${text(face.name)}`}>
+        {text(face.signs) && <p className="mt-2 text-sm">{text(face.signs)}</p>}
+        {text(face.note) && <p className="mt-2 text-sm text-muted">{text(face.note)}</p>}
+        {text(face.hair_rule) && <p className="mt-2 text-sm">{text(face.hair_rule)}</p>}
+      </Section>
+
+      <Section title={`Цветотип: ${text(color.name)}`}>
+        {text(color.signs) && <p className="mt-2 text-sm">{text(color.signs)}</p>}
+        {palette.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-3" aria-label="Ваша палитра">
+            {palette.map((c, i) => (
+              <li key={i} className="flex w-20 flex-col items-center gap-1 text-center text-xs">
+                <span
+                  className="size-12 rounded-pill border border-line"
+                  style={{ backgroundColor: text(c.hex) }}
+                />
+                {text(c.name_ru)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {strings(color.avoid).length > 0 && (
+          <p className="mt-3 text-sm text-muted">Лучше обойти: {strings(color.avoid).join(", ")}.</p>
+        )}
+        {text(color.metals) && <p className="mt-2 text-sm">Металлы: {text(color.metals)}</p>}
+        {text(color.makeup) && <p className="mt-2 text-sm">Макияж: {text(color.makeup)}</p>}
+      </Section>
+
+      {cuts.length > 0 && (
+        <Section title="Стрижки, которые вам подойдут">
+          <ul className="mt-4 grid grid-cols-2 gap-4">
+            {cuts.map((c) => (
+              <li key={text(c.id)} className="break-inside-avoid">
+                <Picture orderId={orderId} variant={`cut_${text(c.id)}`} variants={v} alt={text(c.name)} />
+                <p className="mt-2 font-semibold">{text(c.name)}</p>
+                <p className="text-sm text-muted">{text(c.reason)}</p>
+              </li>
+            ))}
+          </ul>
+          {avoidCuts.length > 0 && (
+            <p className="mt-4 text-sm text-muted">
+              Лучше не делать: {avoidCuts.map((c) => text(c.name)).join(", ")}.
+            </p>
+          )}
+        </Section>
+      )}
+
+      {beards.length > 0 && (
+        <Section title="Борода и усы">
+          <ul className="mt-4 grid grid-cols-2 gap-4">
+            {beards.map((c) => (
+              <li key={text(c.id)} className="break-inside-avoid">
+                <Picture orderId={orderId} variant={`beard_${text(c.id)}`} variants={v} alt={text(c.name)} />
+                <p className="mt-2 font-semibold">{text(c.name)}</p>
+                <p className="text-sm text-muted">{text(c.reason)}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {shades.length > 0 && (
+        <Section title="Оттенки волос">
+          <ul className="mt-4 grid grid-cols-3 gap-3">
+            {shades.map((c) => (
+              <li key={text(c.id)} className="break-inside-avoid">
+                <Picture orderId={orderId} variant={`color_${text(c.id)}`} variants={v} alt={text(c.name)} />
+                <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+                  <span
+                    aria-hidden
+                    className="size-4 rounded-pill border border-line"
+                    style={{ backgroundColor: text(c.hex) }}
+                  />
+                  {text(c.name)}
+                </p>
+                <p className="text-xs text-muted">{text(c.reason)}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {(necklines.length > 0 || earrings.length > 0 || glasses.length > 0) && (
+        <Section title="Одежда и аксессуары">
+          <dl className="mt-3 space-y-2 text-sm">
+            {necklines.length > 0 && (
+              <div><dt className="inline font-semibold">Вырез: </dt><dd className="inline">{necklines.join(", ")}</dd></div>
+            )}
+            {earrings.length > 0 && (
+              <div><dt className="inline font-semibold">Серьги: </dt><dd className="inline">{earrings.join(", ")}</dd></div>
+            )}
+            {glasses.length > 0 && (
+              <div><dt className="inline font-semibold">Очки: </dt><dd className="inline">{glasses.join(", ")}</dd></div>
+            )}
+          </dl>
+        </Section>
+      )}
+    </article>
+  );
+}

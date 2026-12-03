@@ -12,6 +12,13 @@ import { KindPill } from "@/shared/ui/KindPill";
 
 const STEPS: Step[] = [1, 2];
 
+const RAZBOR_SLUG = "razbor";
+
+const RAZBOR_TITLES: Record<Step, string> = {
+  1: "Ваше фото",
+  2: "Оплата",
+};
+
 const TITLES: Record<Step, string> = {
   1: "Ваши данные",
   2: "Создание видео",
@@ -42,12 +49,14 @@ export function ProductFlow({ product }: { product: Product }) {
     onLoggedIn,
   } = useOrderFlow(product);
   const w = wordsFor(product.kind);
+  const razbor = product.slug === RAZBOR_SLUG;
+  const titles = razbor ? RAZBOR_TITLES : TITLES;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="mx-auto w-full max-w-checkout flex-1 px-5 pb-10">
         <header className="flex items-center justify-between py-5 text-sm font-semibold">
-          <a href={product.category_slug ? `/#${product.category_slug}` : "/"}>{w("← Все видео")}</a>
+          <a href={razbor || !product.category_slug ? "/" : `/#${product.category_slug}`}>{razbor ? "← На главную" : w("← Все видео")}</a>
           <span className="text-muted" aria-live="polite">
             Шаг {step} из 2
           </span>
@@ -60,6 +69,7 @@ export function ProductFlow({ product }: { product: Product }) {
 
         {/* Пример всегда на экране: проигрывается один раз со звуком, если браузер разрешил.
             Загруженное фото сюда не попадает — только маленькой миниатюрой в шаге. */}
+        {!razbor && (
         <figure className="mx-auto mt-5 w-preview max-w-preview">
           <ResultMedia
             kind={product.kind}
@@ -73,6 +83,12 @@ export function ProductFlow({ product }: { product: Product }) {
             {w("Пример видео")}
           </figcaption>
         </figure>
+        )}
+        {razbor && (
+          <p className="mt-3 text-sm text-muted">
+            Одно фото лицом к окну, при дневном свете. Без фильтров, очков и кепки, в кадре только вы. Разбор стоит 199 ₽ и открывается после оплаты.
+          </p>
+        )}
 
         <ol className="mt-6 border-t border-line" aria-label="Шаги">
           {STEPS.map((s) => {
@@ -108,7 +124,7 @@ export function ProductFlow({ product }: { product: Product }) {
                       !open && !done && "text-muted",
                     )}
                   >
-                    {w(TITLES[s])}
+                    {w(titles[s])}
                   </span>
                   {!open && done && (
                     <span
@@ -143,8 +159,7 @@ export function ProductFlow({ product }: { product: Product }) {
                           disabled={busy}
                         />
                         <p className="mt-4 text-sm text-muted">
-                          Заполните поля. Исходные фото удалим после
-                          обработки.
+                          {razbor ? "Исходное фото удалим после обработки." : "Заполните поля. Исходные фото удалим после обработки."}
                         </p>
                       </>
                     )}
@@ -161,9 +176,11 @@ export function ProductFlow({ product }: { product: Product }) {
                               </p>
                             )}
                             <p className="mt-2 text-sm text-muted">
-                              {w(
-                                "Оплата откроется на отдельной странице. Готовое видео появится в вашем профиле: его можно скачать или поделиться ссылкой в течение 30 дней.",
-                              )}
+                              {razbor
+                                ? "Оплата откроется на отдельной странице. После оплаты разбор начнёт собираться сразу, обычно это несколько минут."
+                                : w(
+                                    "Оплата откроется на отдельной странице. Готовое видео появится в вашем профиле: его можно скачать или поделиться ссылкой в течение 30 дней.",
+                                  )}
                             </p>
                             <p className="mt-2 text-sm text-muted">
                               Нажимая «Оплатить», вы принимаете условия{" "}

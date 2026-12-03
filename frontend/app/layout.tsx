@@ -4,8 +4,8 @@ import { Analytics } from "@/features/analytics/Analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "myfacevideo",
-  description: "Персональные видео с вашим лицом",
+  title: "MyStyle: разбор лица и стиля по одной фотографии",
+  description: "Форма лица, цветотип, подходящие стрижки на вашем лице, оттенки волос и цвета одежды. 199 ₽, результат после оплаты.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

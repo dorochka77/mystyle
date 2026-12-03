@@ -399,3 +399,12 @@ test("текстовый шаблон не навязывает скрытую �
   fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
   expect(await screen.findByRole("button", { name: /Оплатить/ })).toBeEnabled();
 });
+
+test("разбор: без примера видео, шаги «Ваше фото» и «Оплата», ссылка на главную", () => {
+  server({ "GET /api/me": ANON });
+  render(<ProductFlow product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля" }} />);
+  expect(screen.queryByText("Пример видео")).toBeNull();
+  expect(screen.getByText("Ваше фото")).toBeTruthy();
+  expect(screen.getByText("Оплата")).toBeTruthy();
+  expect(screen.getByText("← На главную").getAttribute("href")).toBe("/");
+});

@@ -2,6 +2,7 @@
 import { orderVideoUrl } from "@/features/order/orders";
 import { useOrder, type View } from "@/features/order/useOrder";
 import { RazborProgress } from "@/features/order/RazborProgress";
+import { RazborResult } from "@/features/order/RazborResult";
 import { useRazbor } from "@/features/order/useRazbor";
 import { VideoActions } from "@/features/order/VideoActions";
 import { VideoExpiry } from "@/features/order/VideoExpiry";
@@ -70,7 +71,9 @@ export function OrderStatus({ id }: { id: string }) {
         {order && (
           <h1 className="font-display text-display leading-heading">{order.product_title}</h1>
         )}
-        {order && razbor ? (
+        {order && razbor && razbor.status === "succeeded" ? (
+          <RazborResult orderId={order.id} razbor={razbor} />
+        ) : order && razbor ? (
           <RazborProgress
             orderId={order.id}
             razbor={razbor}

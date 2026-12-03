@@ -1,0 +1,37 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { RazborResult } from "@/features/order/RazborResult";
+import type { Razbor } from "@/features/order/razbor";
+
+const razbor: Razbor = {
+  status: "succeeded",
+  step: "done",
+  images_done: 2,
+  images_total: 2,
+  image_variants: ["cut_bob", "color_honey"],
+  report: {
+    summary: "Мягкий светлый образ",
+    face_shape: { name: "Овал", signs: "Лоб и челюсть почти равны" },
+    color_type: { name: "Светлая весна", palette: [{ name_ru: "Персиковый", hex: "#FFCBA4" }] },
+    haircuts: [{ id: "bob", name: "Боб", reason: "Подчёркивает скулы" }],
+    hair_colors: [{ id: "honey", name: "Мёд", hex: "#C99A4E", reason: "Тёплый" }],
+    clothing: { necklines: ["V-образный"], earrings: ["гвоздики"], glasses: [] },
+  },
+};
+
+describe("RazborResult", () => {
+  it("показывает форму лица, цветотип, стрижки с картинками и одежду", () => {
+    render(<RazborResult orderId="o1" razbor={razbor} />);
+    expect(screen.getByText("Форма лица: Овал")).toBeTruthy();
+    expect(screen.getByText("Цветотип: Светлая весна")).toBeTruthy();
+    expect(screen.getByAltText("Боб").getAttribute("src")).toBe("/api/orders/o1/razbor/images/cut_bob");
+    expect(screen.getByAltText("Мёд")).toBeTruthy();
+    expect(screen.getByText(/V-образный/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Скачать PDF" })).toBeTruthy();
+  });
+
+  it("не рисует секцию стрижек, если их нет", () => {
+    render(<RazborResult orderId="o1" razbor={{ ...razbor, report: { face_shape: {}, color_type: {} } }} />);
+    expect(screen.queryByText("Стрижки, которые вам подойдут")).toBeNull();
+  });
+});

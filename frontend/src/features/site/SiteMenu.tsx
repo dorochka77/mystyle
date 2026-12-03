@@ -26,7 +26,7 @@ export function SiteMenu() {
   useEffect(() => {
     void getMe().then((r) => setInside(r.ok));
   }, []);
-  const [href, label] = inside ? ["/account", "Мои видео"] : ["/login", "Войти"];
+  const [href, label] = inside ? ["/account", "Мои разборы"] : ["/login", "Войти"];
   return (
     <nav aria-label="Разделы" className="text-sm font-semibold">
       <a href={href} className="underline-offset-4 hover:underline">{label}</a>
@@ -38,7 +38,7 @@ export function SiteMenu() {
 export function SiteFooter() {
   return (
     <footer className="flex flex-col gap-1.5 border-t border-line pt-5 pb-8 text-caption text-muted md:flex-row md:justify-between">
-      <span>© 2026 myfacevideo</span>
+      <span>© 2026 MyStyle</span>
       <span className="flex flex-wrap gap-x-3 gap-y-1">
         {DOCS.map(([href, label]) => (
           <a key={href} href={href} className="underline underline-offset-2">{label}</a>

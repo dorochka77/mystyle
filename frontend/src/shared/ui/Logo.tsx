@@ -1,4 +1,4 @@
-// Логотип myfacevideo: «my» + смайл + «video» (вариант 1, 25.11.2026).
+// Логотип MyStyle: смайл + название.
 import { cx } from "./styles";
 
 export function FaceMark({ className }: { className?: string }) {
@@ -14,10 +14,9 @@ export function FaceMark({ className }: { className?: string }) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-logo-gap font-display font-bold leading-none", className)} aria-label="myfacevideo">
-      <span aria-hidden>my</span>
+    <span className={cx("inline-flex items-center gap-logo-gap font-display font-bold leading-none", className)} aria-label="MyStyle">
       <FaceMark className="size-logo-mark" />
-      <span aria-hidden>video</span>
+      <span aria-hidden>MyStyle</span>
     </span>
   );
 }

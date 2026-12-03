@@ -1,8 +1,5 @@
-import { HomeView } from "@/features/catalog/HomeView";
-import { fetchProducts } from "@/features/catalog/api";
+import { Landing } from "@/features/mystyle/Landing";
 
-export const dynamic = "force-dynamic";
-
-export default async function Home() {
-  return <HomeView products={await fetchProducts()} />;
+export default function Home() {
+  return <Landing />;
 }
