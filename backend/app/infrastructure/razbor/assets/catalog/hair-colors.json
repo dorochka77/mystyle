@@ -1,5 +1,20 @@
 [
   {
+    "id": "platinum",
+    "name_ru": "Платиновый блонд",
+    "hex": "#E6E3DC",
+    "undertone": "холодный",
+    "level": 10,
+    "upkeep": 3,
+    "boldness": "смело",
+    "seasons": [
+      "light_summer",
+      "cool_winter",
+      "bright_winter"
+    ],
+    "note": "Нужно осветление до 10 уровня, дорогой уход и тонирование каждые 4–6 недель."
+  },
+  {
     "id": "ash_blonde",
     "name_ru": "Пепельный блонд",
     "hex": "#CFC3A8",
@@ -61,6 +76,21 @@
     "note": "Мягкий, хорошо выглядит на любой длине."
   },
   {
+    "id": "strawberry_blonde",
+    "name_ru": "Клубничный блонд",
+    "hex": "#D99A7A",
+    "undertone": "тёплый",
+    "level": 7,
+    "upkeep": 2,
+    "boldness": "умеренно",
+    "seasons": [
+      "light_spring",
+      "warm_spring",
+      "soft_autumn"
+    ],
+    "note": "Лёгкий рыжий оттенок, мягко смотрится на светлой коже."
+  },
+  {
     "id": "light_copper",
     "name_ru": "Светлый медный",
     "hex": "#C46A3D",
@@ -74,6 +104,22 @@
       "warm_autumn"
     ],
     "note": "Тёплая медь, красиво горит на свету."
+  },
+  {
+    "id": "copper_red",
+    "name_ru": "Медно-рыжий",
+    "hex": "#A84A24",
+    "undertone": "тёплый",
+    "level": 5,
+    "upkeep": 3,
+    "boldness": "смело",
+    "seasons": [
+      "warm_autumn",
+      "deep_autumn",
+      "bright_spring",
+      "warm_spring"
+    ],
+    "note": "Яркий рыжий, смывается быстро, нужны специальные шампуни."
   },
   {
     "id": "auburn",
@@ -215,6 +261,36 @@
       "bright_winter"
     ],
     "note": "Тёмный, но тёплый."
+  },
+  {
+    "id": "pearl_blonde",
+    "name_ru": "Жемчужный блонд",
+    "hex": "#DDD3C4",
+    "undertone": "нейтральный",
+    "level": 9,
+    "upkeep": 3,
+    "boldness": "умеренно",
+    "seasons": [
+      "light_summer",
+      "soft_summer",
+      "light_spring"
+    ],
+    "note": "Почти белый с лёгким бежевым отливом."
+  },
+  {
+    "id": "silver_graphite",
+    "name_ru": "Серебристо-графитовый",
+    "hex": "#A9ADB3",
+    "undertone": "холодный",
+    "level": 7,
+    "upkeep": 3,
+    "boldness": "смело",
+    "seasons": [
+      "cool_summer",
+      "cool_winter",
+      "bright_winter"
+    ],
+    "note": "Смелый серый, для тех, кто готов к осветлению и уходу."
   },
   {
     "id": "copper_brown",

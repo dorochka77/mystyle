@@ -11,6 +11,7 @@ const CUTS = [
 const COLORS = [
   ["col1", "Карамельный каштан"],
   ["col2", "Молочный шоколад"],
+  ["col3", "Медно-рыжий"],
 ] as const;
 
 const frame = "rounded-media border-heavy border-ink bg-media object-cover shadow-pop";
@@ -25,8 +26,8 @@ function Pic({ name, alt, className }: { name: string; alt: string; className?: 
 
 export function HeroCollage() {
   return (
-    <div className="mx-auto grid w-full max-w-purchase-inner grid-cols-2 gap-4" aria-label="Пример: фото и результат">
-      <figure className="col-span-1 row-span-2 -rotate-2">
+    <div className="mx-auto grid w-full max-w-purchase-inner grid-cols-3 gap-4" aria-label="Пример: фото и результат">
+      <figure className="col-span-2 row-span-2 -rotate-1">
         <Pic name="photo" alt="Исходное фото, вымышленная модель" />
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Одно фото</figcaption>
       </figure>
@@ -34,8 +35,8 @@ export function HeroCollage() {
         <Pic name="cut2" alt="Стрижка баттерфляй на той же модели" />
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Стрижка</figcaption>
       </figure>
-      <figure className="-rotate-1">
-        <Pic name="col1" alt="Карамельный каштан на той же модели" />
+      <figure className="-rotate-2">
+        <Pic name="col3" alt="Медно-рыжий оттенок на той же модели" />
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Оттенок</figcaption>
       </figure>
     </div>

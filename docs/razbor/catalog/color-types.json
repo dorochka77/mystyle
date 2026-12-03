@@ -80,7 +80,9 @@
     "hair_shade_ids": [
       "beige_blonde",
       "golden_blonde",
-      "honey_blonde"
+      "honey_blonde",
+      "strawberry_blonde",
+      "pearl_blonde"
     ]
   },
   {
@@ -164,7 +166,9 @@
     "hair_shade_ids": [
       "golden_blonde",
       "honey_blonde",
+      "strawberry_blonde",
       "light_copper",
+      "copper_red",
       "caramel_brown",
       "chestnut"
     ]
@@ -250,6 +254,7 @@
     "hair_shade_ids": [
       "golden_blonde",
       "light_copper",
+      "copper_red",
       "caramel_brown",
       "soft_black_brown"
     ]
@@ -333,9 +338,11 @@
       }
     ],
     "hair_shade_ids": [
+      "platinum",
       "ash_blonde",
       "beige_blonde",
-      "light_brown_ash"
+      "light_brown_ash",
+      "pearl_blonde"
     ]
   },
   {
@@ -419,7 +426,8 @@
     "hair_shade_ids": [
       "ash_blonde",
       "light_brown_ash",
-      "mushroom_brown"
+      "mushroom_brown",
+      "silver_graphite"
     ]
   },
   {
@@ -505,7 +513,8 @@
       "beige_blonde",
       "light_brown_ash",
       "mushroom_brown",
-      "milk_chocolate"
+      "milk_chocolate",
+      "pearl_blonde"
     ]
   },
   {
@@ -589,6 +598,7 @@
     "hair_shade_ids": [
       "beige_blonde",
       "honey_blonde",
+      "strawberry_blonde",
       "light_brown_ash",
       "mushroom_brown",
       "milk_chocolate",
@@ -676,6 +686,7 @@
     ],
     "hair_shade_ids": [
       "light_copper",
+      "copper_red",
       "auburn",
       "milk_chocolate",
       "dark_chocolate",
@@ -763,6 +774,7 @@
       }
     ],
     "hair_shade_ids": [
+      "copper_red",
       "auburn",
       "dark_chocolate",
       "chestnut",
@@ -934,9 +946,11 @@
       }
     ],
     "hair_shade_ids": [
+      "platinum",
       "dark_chocolate",
       "espresso",
-      "soft_black_brown"
+      "soft_black_brown",
+      "silver_graphite"
     ]
   },
   {
@@ -1018,9 +1032,11 @@
       }
     ],
     "hair_shade_ids": [
+      "platinum",
       "dark_chocolate",
       "espresso",
-      "soft_black_brown"
+      "soft_black_brown",
+      "silver_graphite"
     ]
   }
 ]
