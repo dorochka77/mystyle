@@ -1,22 +1,23 @@
 import sample from "@/features/mystyle/sample.json";
 import { cx } from "@/shared/ui/styles";
 
+/** Стрижки показаны на второй модели, оттенки на третьей: так видно, что разбор работает на разных лицах. */
 const CUTS = [
-  ["cut1", "Лонг-боб с волнами"],
-  ["cut2", "Баттерфляй"],
-  ["cut3", "Чёлка-шторы"],
-  ["cut4", "Многослойная средняя длина"],
+  ["a-bob-french", "Французское каре с чёлкой"],
+  ["a-curtain-medium", "Чёлка-шторы"],
+  ["a-pixie-long-top", "Пикси с удлинённой макушкой"],
+  ["a-long-layers", "Длинные слои"],
 ] as const;
 
 const COLORS = [
-  ["col1", "Карамельный каштан"],
-  ["col2", "Молочный шоколад"],
-  ["col3", "Медно-рыжий"],
+  ["b-beige-blonde", "Бежевый блонд"],
+  ["b-caramel-brown", "Карамельный каштан"],
+  ["b-dark-chocolate", "Тёмный шоколад"],
 ] as const;
 
 const frame = "rounded-media border-heavy border-ink bg-media object-cover shadow-pop";
 
-/** Пример для лендинга: вымышленная женщина, картинки нарисованы тем же конвейером, что и настоящий разбор. */
+/** Пример для лендинга: вымышленные женщины, картинки нарисованы тем же конвейером, что и настоящий разбор. */
 function Pic({ name, alt, className }: { name: string; alt: string; className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -32,11 +33,11 @@ export function HeroCollage() {
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Одно фото</figcaption>
       </figure>
       <figure className="rotate-2">
-        <Pic name="cut2" alt="Стрижка баттерфляй на той же модели" />
+        <Pic name="a-pixie-long-top" alt="Стрижка пикси на другой вымышленной модели" />
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Стрижка</figcaption>
       </figure>
       <figure className="-rotate-2">
-        <Pic name="col3" alt="Медно-рыжий оттенок на той же модели" />
+        <Pic name="b-beige-blonde" alt="Бежевый блонд на третьей вымышленной модели" />
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Оттенок</figcaption>
       </figure>
     </div>
@@ -48,7 +49,7 @@ export function SampleReport() {
     <section aria-labelledby="sample" className="pb-14">
       <h2 id="sample" className="pb-2 font-display text-section uppercase">Так выглядит разбор</h2>
       <p className="pb-5 text-sm font-medium text-muted">
-        Пример на вымышленной модели. У вас будет ваше лицо и ваши данные.
+        Пример на вымышленных моделях. У вас будет ваше лицо и ваши данные.
       </p>
       <div className="rounded-card border-heavy border-ink bg-card p-5 shadow-pop md:p-8">
         <div className="grid gap-6 md:grid-cols-3">
@@ -82,7 +83,7 @@ export function SampleReport() {
           ))}
         </ul>
         <p className="mt-8 text-caption font-extrabold uppercase">Оттенки волос</p>
-        <ul className="mt-3 grid grid-cols-3 gap-3 md:gap-4">
+        <ul className="mt-3 grid grid-cols-3 gap-3 md:w-3/4 md:gap-4">
           {COLORS.map(([name, title]) => (
             <li key={name}>
               <Pic name={name} alt={title} />
