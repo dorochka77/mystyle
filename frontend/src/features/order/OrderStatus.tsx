@@ -77,7 +77,12 @@ export function OrderStatus({ id }: { id: string }) {
         {order && !waiting && (
           <h1 className="font-display text-display leading-heading">{order.product_title}</h1>
         )}
-        {order && razbor && razbor.status === "succeeded" ? (
+        {order && razbor && razbor.status === "succeeded" && razbor.expired ? (
+          <p className="mt-4 text-body text-muted" role="status">
+            Срок хранения разбора закончился: через 30 дней после готовности мы удаляем картинки,
+            PDF и копию фото.
+          </p>
+        ) : order && razbor && razbor.status === "succeeded" ? (
           <RazborResult orderId={order.id} razbor={razbor} />
         ) : order && razbor ? (
           <RazborProgress

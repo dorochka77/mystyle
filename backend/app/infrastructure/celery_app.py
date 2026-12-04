@@ -55,7 +55,12 @@ def ping() -> str:
 
 @celery_app.task(name="videograph.purge_expired")
 def purge_expired() -> list[int]:
-    from app.application.retention.service import purge, purge_orders, purge_template_runs_sources
+    from app.application.retention.service import (
+        purge,
+        purge_orders,
+        purge_razbor_results,
+        purge_template_runs_sources,
+    )
     from app.infrastructure.persistence.session import get_sessionmaker
     from app.infrastructure.photos.s3 import get_storage
 
@@ -66,7 +71,8 @@ def purge_expired() -> list[int]:
         template_run_sources = purge_template_runs_sources(
             RetentionRepository(session), storage.delete
         )
-        return [photos, codes, orders, template_run_sources]
+        razbors = purge_razbor_results(RetentionRepository(session), storage.delete)
+        return [photos, codes, orders, template_run_sources, razbors]
 
 
 @celery_app.task(name="videograph.process_order_videos")
@@ -265,7 +271,7 @@ def process_razbor(report_id: str) -> bool:
         if not acquired:
             return False
         with get_sessionmaker()() as session:
-            process_report(RazborRepository(session), build_deps(), rid)
+            process_report(RazborRepository(session), build_deps(session), rid)
     return True
 
 

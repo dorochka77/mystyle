@@ -2084,6 +2084,13 @@ export interface components {
         };
         /** RazborOut */
         RazborOut: {
+            /**
+             * Expired
+             * @default false
+             */
+            expired: boolean;
+            /** Expires At */
+            expires_at?: string | null;
             /** Image Variants */
             image_variants: string[];
             /** Images Done */

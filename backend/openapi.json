@@ -2190,6 +2190,23 @@
       },
       "RazborOut": {
         "properties": {
+          "expired": {
+            "default": false,
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
           "image_variants": {
             "items": {
               "type": "string"

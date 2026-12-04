@@ -44,7 +44,7 @@ from app.application.photos.storage import ObjectNotFoundError, ObjectStorage
 from app.application.receipts.ports import ReceiptsOutbox
 from app.domain.catalog.fields import MAX_FIELDS, InputValues
 from app.domain.catalog.media import PhotoInputs
-from app.domain.errors import LimitError
+from app.domain.errors import LimitError, NotFoundError
 from app.domain.orders.entities import Order
 from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
@@ -328,6 +328,9 @@ class RazborOut(BaseModel):
     image_variants: list[str]
     # Если фото не подошло: причина, по которой клиент переснимает (too_dark, no_face и т. п.).
     retake_reason: str | None = None
+    # Когда готовый разбор удалится; после этого expired и пустые картинки.
+    expires_at: datetime | None = None
+    expired: bool = False
 
 
 @router.get("/orders/{order_id}/razbor")
@@ -347,6 +350,8 @@ def get_order_razbor(
         report=view.report,
         image_variants=view.image_variants,
         retake_reason=view.retake_reason,
+        expires_at=view.expires_at,
+        expired=view.expired,
     )
 
 
@@ -362,6 +367,18 @@ def get_order_razbor_image(
     """Картинка разбора владельцу: редирект на подписанную ссылку S3."""
     key = razbor_image_key(session, order_id, variant, Viewer(user_id, draft))
     return redirect_to(storage, key)
+
+
+def _first_object(storage: ObjectStorage, keys: list[str]) -> bytes:
+    for key in keys[:-1]:
+        try:
+            return storage.get(key)
+        except ObjectNotFoundError:
+            continue
+    try:
+        return storage.get(keys[-1])
+    except ObjectNotFoundError as e:
+        raise NotFoundError("not_found") from e
 
 
 @router.get("/orders/{order_id}/razbor/pdf")
@@ -380,7 +397,7 @@ def get_order_razbor_pdf(
         pdf = storage.get(cache_key)
     except ObjectNotFoundError:
         images = {name: storage.get(key) for name, key in src.image_keys.items()}
-        pdf = render_pdf(src.report, storage.get(src.photo_key), images)
+        pdf = render_pdf(src.report, _first_object(storage, src.photo_keys), images)
         storage.put(cache_key, pdf, "application/pdf")
     return Response(
         pdf,

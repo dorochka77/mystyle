@@ -9,11 +9,13 @@ from app.domain.generation.entities import OrderVideo as OrderVideoRecord
 from app.domain.generation.entities import TemplateRun as TemplateRunRecord
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.photos.entities import Photo as PhotoRecord
+from app.domain.razbor.entities import OrderReport as OrderReportRecord
 from app.domain.retention.policy import DONE, PURGED, UNPAID_KEEP, VIDEO_KEEP
 from app.infrastructure.persistence.models import (
     LoginChallenge,
     Order,
     OrderPhoto,
+    OrderReport,
     OrderVideo,
     PaymentAttempt,
     Photo,
@@ -24,6 +26,22 @@ from app.infrastructure.photos.repo import SqlPhotoSources
 
 
 class SqlRepository(SqlPhotoSources):
+    def razbor_results_due(self, cutoff: datetime, limit: int) -> list[OrderReportRecord]:
+        """Завершённые разборы старше срока, у которых ещё лежат картинки или текст."""
+        return list(
+            self.session.scalars(
+                select(OrderReport)
+                .where(
+                    OrderReport.status.in_(("succeeded", "failed")),
+                    func.coalesce(OrderReport.finished_at, OrderReport.created_at) <= cutoff,
+                    OrderReport.purged_at.is_(None),
+                )
+                .order_by(OrderReport.id)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+            )
+        )
+
     def orders_for_photo(self, identifier: uuid.UUID) -> list[OrderRecord]:
         return list(
             self.session.scalars(

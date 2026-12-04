@@ -16,6 +16,14 @@ def video_deadline(
 
 
 UNPAID_KEEP = timedelta(days=3)
+# Готовый разбор (картинки, копия лица, PDF) доступен 30 дней с момента готовности.
+RAZBOR_KEEP = timedelta(days=30)
+
+
+def razbor_deadline(finished_at: datetime | None, created_at: datetime) -> datetime:
+    return aware(finished_at or created_at) + RAZBOR_KEEP
+
+
 DONE = ("fulfilled", "failed", "refunded")
 PURGED = "purged"
 

@@ -215,3 +215,27 @@ test("долгое ожидание оплаты: видно, что идёт п
   expect(screen.getByText(/Страница обновится сама/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Вернуться к оплате/ })).toBeInTheDocument();
 });
+
+test("разбор старше 30 дней: сообщение об удалении, без картинок и PDF", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(async (url: string) =>
+      String(url).endsWith("/razbor")
+        ? reply({
+            status: "succeeded",
+            step: "done",
+            images_done: 3,
+            images_total: 3,
+            report: null,
+            image_variants: [],
+            expired: true,
+            expires_at: "2026-11-01T00:00:00Z",
+          })
+        : reply({ ...ORDER, status: "fulfilled", payment: { status: "succeeded", confirmation_url: null } }),
+    ),
+  );
+  render(<OrderStatus id="o1" />);
+  expect(await screen.findByRole("status")).toHaveTextContent("Срок хранения разбора закончился");
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /PDF/ })).not.toBeInTheDocument();
+});

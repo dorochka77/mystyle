@@ -15,6 +15,9 @@ STEPS = (STEP_CHECK, STEP_ANALYSIS, STEP_DRAW, STEP_DONE)
 
 RAZBOR_KEY = "razbor"
 RAZBOR_SLUG = "razbor"
+# Уменьшенная копия лица клиента для PDF. Исходник удаляется сразу после разбора,
+# копия живёт вместе с готовыми картинками и уходит с ними через RAZBOR_KEEP.
+PORTRAIT = "portrait"
 
 
 def razbor_marker(example_snapshot: dict[str, object] | None) -> dict[str, object] | None:
@@ -39,5 +42,7 @@ class OrderReport(Entity):
     cost_kopecks: int
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    # Срок хранения вышел: файлы и текст удалены.
+    purged_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

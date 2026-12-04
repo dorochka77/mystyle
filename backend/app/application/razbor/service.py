@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from app.application.razbor.ports import Repository
 from app.domain.orders.entities import Order
 from app.domain.razbor.entities import (
+    PORTRAIT,
     STEP_ANALYSIS,
     STEP_CHECK,
     STEP_DONE,
@@ -58,6 +59,8 @@ class Deps:
     recolor: Callable[[bytes, str], Drawn] | None = None
     notify: Callable[[Order], None] | None = None
     cleanup_sources: Callable[[Order], None] | None = None
+    # Уменьшенная копия лица для PDF; без неё кладём исходные байты.
+    make_portrait: Callable[[bytes], bytes] | None = None
 
 
 def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
@@ -134,6 +137,13 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         return
     if refusal is not None:
         _fail(session, r, order, f"retake:{refusal}")
+        return
+    try:
+        portrait = deps.make_portrait(data) if deps.make_portrait is not None else data
+        deps.save_image(image_key(order.id, PORTRAIT), portrait)
+    except Exception:
+        log.exception("razbor portrait failed order=%s", order.id)
+        _fail(session, r, order, "portrait_failed")
         return
     _step(session, r, STEP_ANALYSIS)
     try:

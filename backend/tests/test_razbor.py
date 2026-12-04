@@ -102,7 +102,10 @@ def test_success_goes_through_steps_and_fulfils_order() -> None:
     assert r.cost_kopecks == 10 + 3 * 194
     assert order.status == "fulfilled"
     assert set(r.image_keys or {}) == {"lob", "bob", "honey"}
-    assert len(deps.saved) == 3  # type: ignore[attr-defined]
+    saved = deps.saved  # type: ignore[attr-defined]
+    # Три картинки и копия лица для PDF: исходник после разбора удаляется.
+    assert len(saved) == 4
+    assert saved[f"orders/{order.id}/razbor/portrait.jpg"] == b"photo"
     assert ("running", "check", 0) in repo.steps
     assert ("running", "analysis", 0) in repo.steps
     assert ("running", "draw", 3) in repo.steps

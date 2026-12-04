@@ -7,11 +7,12 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.application.retention.service import purge, purge_orders
+from app.application.retention.service import purge, purge_orders, purge_razbor_results
 from app.domain.photos.keys import frame_key
 from app.infrastructure.persistence.models import (
     LoginChallenge,
     Order,
+    OrderReport,
     OrderVideo,
     PaymentAttempt,
     Photo,
@@ -232,3 +233,35 @@ def test_blocked_first_page_does_not_starve_later_sources(
     assert deleted == ["ready-to-purge", frame_key(ready.id)]
     assert shared.status != "purged"
     assert purge_orders(RetentionRepository(db), deleted.append, NOW) == 0
+
+
+def report(db: Session, finished: datetime, status: str = "succeeded") -> OrderReport:
+    r = OrderReport(
+        id=uuid.uuid4(),
+        order_id=uuid.uuid4(),
+        status=status,
+        step="done",
+        report={"face": "oval"},
+        image_keys={"lob": "k/lob.jpg"},
+        finished_at=finished,
+        created_at=finished,
+    )
+    db.add(r)
+    db.commit()
+    return r
+
+
+def test_purges_razbor_after_30_days(db: Session) -> None:
+    old = report(db, NOW - timedelta(days=31))
+    fresh = report(db, NOW - timedelta(days=29))
+    running = report(db, NOW - timedelta(days=40), status="running")
+    deleted: list[str] = []
+    assert purge_razbor_results(RetentionRepository(db), deleted.append, NOW) == 1
+    base = f"orders/{old.order_id}/razbor"
+    assert deleted == ["k/lob.jpg", f"{base}/portrait.jpg", f"{base}/razbor.pdf"]
+    db.refresh(old)
+    assert (old.report, old.image_keys, old.purged_at is not None) == (None, None, True)
+    assert fresh.report is not None
+    assert running.report is not None
+    # Повторный проход ничего не трогает.
+    assert purge_razbor_results(RetentionRepository(db), deleted.append, NOW) == 0

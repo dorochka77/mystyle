@@ -1,12 +1,32 @@
 """Сборка зависимостей разбора. Платные модели только при generation_provider=routerai."""
 
+import io
+
+from PIL import Image
+from sqlalchemy.orm import Session
+
 from app.application.razbor.service import Deps
+from app.application.retention.service import purge_order_sources
+from app.domain.orders.entities import Order
 from app.infrastructure.config import get_settings
 from app.infrastructure.photos.s3 import get_storage
 from app.infrastructure.razbor import mock
+from app.infrastructure.retention.repository import SqlRepository as RetentionRepository
+
+PORTRAIT_SIDE = 1200
 
 
-def build_deps() -> Deps:
+def make_portrait(data: bytes) -> bytes:
+    """Копия лица для PDF: не больше 1200 px по длинной стороне, JPEG без метаданных."""
+    with Image.open(io.BytesIO(data)) as im:
+        rgb = im.convert("RGB")
+    rgb.thumbnail((PORTRAIT_SIDE, PORTRAIT_SIDE))
+    out = io.BytesIO()
+    rgb.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+def build_deps(session: Session) -> Deps:
     s = get_settings()
     storage = get_storage()
 
@@ -15,6 +35,10 @@ def build_deps() -> Deps:
 
     def save_image(key: str, data: bytes) -> None:
         storage.put(key, data, "image/jpeg")
+
+    def cleanup_sources(order: Order) -> None:
+        # Исходное фото удаляем сразу после разбора, удачного или нет.
+        purge_order_sources(RetentionRepository(session), order, storage.delete)
 
     if s.generation_provider == "routerai":
         assert s.routerai_api_key is not None
@@ -32,6 +56,8 @@ def build_deps() -> Deps:
             save_image=save_image,
             max_parallel=6,
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
+            cleanup_sources=cleanup_sources,
+            make_portrait=make_portrait,
         )
     return Deps(
         load_photo=load_photo,
@@ -40,4 +66,6 @@ def build_deps() -> Deps:
         draw=mock.draw,
         save_image=save_image,
         max_parallel=2,
+        cleanup_sources=cleanup_sources,
+        make_portrait=make_portrait,
     )

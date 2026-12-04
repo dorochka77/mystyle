@@ -9,11 +9,13 @@ from app.domain.generation.entities import TemplateRun
 from app.domain.orders.entities import Order
 from app.domain.photos.entities import Photo
 from app.domain.photos.keys import frame_key
+from app.domain.razbor.entities import PORTRAIT
 from app.domain.retention.policy import (
     CHALLENGE_KEEP,
     DONE,
     EXTERNAL_ACTIVE,
     PURGED,
+    RAZBOR_KEEP,
     UNPAID_KEEP,
     VIDEO_KEEP,
     aware,
@@ -179,3 +181,30 @@ def purge_template_runs_sources(
             run.video_s3_key = None
     session.commit()
     return processed
+
+
+def razbor_files(order_id: uuid.UUID, image_keys: dict[str, str] | None) -> list[str]:
+    """Всё, что разбор оставляет в хранилище: картинки, копия лица и собранный PDF."""
+    base = f"orders/{order_id}/razbor"
+    return [*(image_keys or {}).values(), f"{base}/{PORTRAIT}.jpg", f"{base}/razbor.pdf"]
+
+
+def purge_razbor_results(
+    session: Repository, delete_object: Callable[[str], None], now: datetime | None = None
+) -> int:
+    """Через RAZBOR_KEEP после готовности разбор удаляется целиком: файлы и текст."""
+    now = now or datetime.now(UTC)
+    done = 0
+    while True:
+        reports = session.razbor_results_due(now - RAZBOR_KEEP, BATCH_SIZE)
+        if not reports:
+            break
+        for report in reports:
+            for key in razbor_files(report.order_id, report.image_keys):
+                delete_object(key)
+            report.image_keys = None
+            report.report = None
+            report.purged_at = now
+            done += 1
+        session.commit()
+    return done

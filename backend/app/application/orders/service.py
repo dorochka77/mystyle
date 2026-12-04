@@ -34,8 +34,8 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
 from app.domain.photos.drafts import owns
 from app.domain.photos.status import is_ready
-from app.domain.razbor.entities import razbor_marker
-from app.domain.retention.policy import video_deadline
+from app.domain.razbor.entities import PORTRAIT, OrderReport, razbor_marker
+from app.domain.retention.policy import razbor_deadline, video_deadline
 from app.domain.statuses import ShareState
 
 
@@ -253,6 +253,20 @@ class RazborView:
     image_variants: list[str]
     retake_reason: str | None
     failed: bool
+    # Готовый разбор хранится RAZBOR_KEEP: потом файлы и текст удаляются.
+    expires_at: datetime | None = None
+    expired: bool = False
+
+
+def _razbor_deadline(report: OrderReport) -> datetime | None:
+    if report.status not in ("succeeded", "failed"):
+        return None
+    return razbor_deadline(report.finished_at, report.created_at)
+
+
+def _razbor_expired(report: OrderReport) -> bool:
+    deadline = _razbor_deadline(report)
+    return report.purged_at is not None or (deadline is not None and datetime.now(UTC) >= deadline)
 
 
 def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> RazborView:
@@ -261,7 +275,8 @@ def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Ra
     report = session.report_for_order(order.id) if order.paid_at is not None else None
     if report is None:
         raise NotFoundError("not_found")
-    done = report.status == "succeeded"
+    expired = _razbor_expired(report)
+    done = report.status == "succeeded" and not expired
     error = report.error or ""
     return RazborView(
         status=report.status,
@@ -269,9 +284,11 @@ def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Ra
         images_done=report.images_done,
         images_total=report.images_total,
         report=report.report if done else None,
-        image_variants=sorted((report.image_keys or {}).keys()),
+        image_variants=[] if expired else sorted((report.image_keys or {}).keys()),
         retake_reason=error.removeprefix("retake:") if error.startswith("retake:") else None,
         failed=report.status == "failed",
+        expires_at=_razbor_deadline(report),
+        expired=expired,
     )
 
 
@@ -279,7 +296,7 @@ def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, vie
     order = _owned_order(session, order_id, viewer)
     report = session.report_for_order(order.id) if order.paid_at is not None else None
     key = (report.image_keys or {}).get(variant) if report is not None else None
-    if key is None:
+    if key is None or report is None or _razbor_expired(report):
         raise NotFoundError("not_found")
     return key
 
@@ -287,7 +304,8 @@ def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, vie
 @dataclass(frozen=True)
 class RazborPdfSource:
     report: dict[str, object]
-    photo_key: str
+    # Копия лица из разбора; у разборов до копии — исходник, если он ещё не удалён.
+    photo_keys: list[str]
     image_keys: dict[str, str]
 
 
@@ -295,13 +313,19 @@ def razbor_pdf_source(session: Repository, order_id: uuid.UUID, viewer: Viewer) 
     """Всё, из чего собирается PDF готового разбора, только владельцу."""
     order = _owned_order(session, order_id, viewer)
     report = session.report_for_order(order.id) if order.paid_at is not None else None
-    if report is None or report.status != "succeeded" or not report.report:
+    if (
+        report is None
+        or report.status != "succeeded"
+        or not report.report
+        or _razbor_expired(report)
+    ):
         raise NotFoundError("not_found")
+    keys = [f"orders/{order.id}/razbor/{PORTRAIT}.jpg"]
     bindings = session.order_bindings(order)
     photo = session.lock_photos([bindings[0][1]]).get(bindings[0][1]) if bindings else None
-    if photo is None or photo.s3_key is None:
-        raise NotFoundError("not_found")
-    return RazborPdfSource(report.report, photo.s3_key, dict(report.image_keys or {}))
+    if photo is not None and photo.s3_key is not None and photo.status != "purged":
+        keys.append(photo.s3_key)
+    return RazborPdfSource(report.report, keys, dict(report.image_keys or {}))
 
 
 def _shared_order(session: Repository, token: str) -> Order:
