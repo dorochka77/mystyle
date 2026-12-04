@@ -25,7 +25,9 @@
     "seasons": [
       "light_summer",
       "cool_summer",
-      "soft_summer"
+      "soft_summer",
+      "cool_winter",
+      "bright_winter"
     ],
     "note": "Тонирование каждые 6–8 недель, иначе уходит в жёлтый."
   },
@@ -41,7 +43,8 @@
       "light_summer",
       "soft_summer",
       "light_spring",
-      "soft_autumn"
+      "soft_autumn",
+      "cool_summer"
     ],
     "note": "Самый универсальный светлый, подходит многим нейтральным подтонам."
   },
@@ -71,7 +74,8 @@
     "seasons": [
       "warm_spring",
       "soft_autumn",
-      "light_spring"
+      "light_spring",
+      "bright_spring"
     ],
     "note": "Мягкий, хорошо выглядит на любой длине."
   },
@@ -147,7 +151,10 @@
       "cool_summer",
       "soft_summer",
       "soft_autumn",
-      "light_summer"
+      "light_summer",
+      "cool_winter",
+      "bright_winter",
+      "deep_winter"
     ],
     "note": "Пепельно-русый оттенок, близок к естественному."
   },
@@ -162,7 +169,11 @@
     "seasons": [
       "cool_summer",
       "soft_summer",
-      "soft_autumn"
+      "soft_autumn",
+      "cool_winter",
+      "bright_winter",
+      "deep_winter",
+      "light_summer"
     ],
     "note": "Серо-коричневый, популярный оттенок «дорогой русый»."
   },
@@ -177,7 +188,8 @@
     "seasons": [
       "soft_autumn",
       "warm_autumn",
-      "soft_summer"
+      "soft_summer",
+      "light_spring"
     ],
     "note": "Мягкий коричневый, подходит большинству."
   },
@@ -210,7 +222,8 @@
       "warm_spring",
       "soft_autumn",
       "warm_autumn",
-      "bright_spring"
+      "bright_spring",
+      "light_spring"
     ],
     "note": "Тёплый каштановый с золотистым отливом."
   },
@@ -225,7 +238,8 @@
     "seasons": [
       "warm_autumn",
       "deep_autumn",
-      "warm_spring"
+      "warm_spring",
+      "bright_spring"
     ],
     "note": "Классический тёплый каштан."
   },
@@ -273,24 +287,56 @@
     "seasons": [
       "light_summer",
       "soft_summer",
-      "light_spring"
+      "light_spring",
+      "cool_summer"
     ],
     "note": "Почти белый с лёгким бежевым отливом."
   },
   {
-    "id": "silver_graphite",
-    "name_ru": "Серебристо-графитовый",
-    "hex": "#A9ADB3",
-    "undertone": "холодный",
-    "level": 7,
-    "upkeep": 3,
-    "boldness": "смело",
+    "id": "teak_brunette",
+    "name_ru": "Тиковый брюнет",
+    "hex": "#4E3020",
+    "undertone": "тёплый",
+    "level": 4,
+    "upkeep": 1,
+    "boldness": "спокойно",
     "seasons": [
-      "cool_summer",
-      "cool_winter",
-      "bright_winter"
+      "warm_autumn",
+      "deep_autumn",
+      "soft_autumn"
     ],
-    "note": "Смелый серый, для тех, кто готов к осветлению и уходу."
+    "note": "Глубокий коричневый с золотисто-янтарными бликами на свету."
+  },
+  {
+    "id": "maple_brunette",
+    "name_ru": "Кленовый брюнет",
+    "hex": "#5E3622",
+    "undertone": "тёплый",
+    "level": 5,
+    "upkeep": 1,
+    "boldness": "спокойно",
+    "seasons": [
+      "warm_autumn",
+      "warm_spring",
+      "soft_autumn"
+    ],
+    "note": "Каштан с мелкими янтарными бликами, мягкий шаг к рыжине."
+  },
+  {
+    "id": "dark_cherry_brown",
+    "name_ru": "Тёмная вишня",
+    "hex": "#45202A",
+    "undertone": "холодный-нейтральный",
+    "level": 3,
+    "upkeep": 2,
+    "boldness": "умеренно",
+    "seasons": [
+      "deep_winter",
+      "cool_winter",
+      "bright_winter",
+      "deep_autumn"
+    ],
+    "note": "Тёмно-коричневый с отливом спелой вишни при свете."
   },
   {
     "id": "copper_brown",
@@ -306,5 +352,23 @@
       "soft_autumn"
     ],
     "note": "Тёмный каштан с медным бликом."
+  },
+  {
+    "id": "ash_brown",
+    "name_ru": "Пепельный каштан",
+    "hex": "#584A42",
+    "undertone": "холодный",
+    "level": 4,
+    "upkeep": 1,
+    "boldness": "спокойно",
+    "seasons": [
+      "cool_summer",
+      "soft_summer",
+      "light_summer",
+      "deep_winter",
+      "cool_winter",
+      "bright_winter"
+    ],
+    "note": "Холодный коричневый без рыжины, близок к натуральному тёмно-русому."
   }
 ]

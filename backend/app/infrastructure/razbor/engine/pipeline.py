@@ -143,11 +143,41 @@ def level_from_L(L):
     return 10
 
 
-def shade_list(ctype):
-    """Оттенки цветотипа без ограничения по текущей светлоте волос: светлому можно предложить тёмный и наоборот, главное сочетание с кожей и глазами. Яркие неестественные цвета (зелёный, фиолетовый, синий, красный) в каталоге не заводим, всё остальное можно."""
+MAX_LEVEL_STEP = 3
+
+
+def shade_list(ctype, level=None):
+    """Оттенки цветотипа не дальше 3 тонов от родного уровня волос в обе стороны: сильнее уже агрессивное осветление или неестественный результат.
+    Если таких меньше трёх, добираем ближайшие по уровню. Седину и неон в каталоге не заводим."""
     t = CT[ctype]
     base = [c for c in HCOL if (ctype in c["seasons"] or c["id"] in t["hair_shade_ids"])]
-    return base
+    if not isinstance(level, (int, float)):
+        return base
+    near = [c for c in base if abs(c["level"] - level) <= MAX_LEVEL_STEP]
+    if len(near) >= 3:
+        return near
+    return sorted(base, key=lambda c: abs(c["level"] - level))[: max(3, len(near))]
+
+
+def fit_level(a, ctype, level):
+    """Оттенок вне допустимого диапазона меняем на ближайший к родному уровню из допустимых."""
+    hc = a.get("hair_colors") or []
+    by = {c["id"]: c for c in HCOL}
+    pool = shade_list(ctype, level)
+    ok = {c["id"] for c in pool}
+    out = []
+    for c in hc:
+        if c.get("id") in ok and c["id"] not in {x["id"] for x in out}:
+            out.append(c)
+    for c in sorted(
+        pool, key=lambda c: abs(c["level"] - level) if isinstance(level, (int, float)) else 0
+    ):
+        if len(out) >= min(3, len(hc)):
+            break
+        if c["id"] not in {x["id"] for x in out}:
+            out.append({"id": c["id"], "reason": by[c["id"]]["note"]})
+    a["hair_colors"] = out
+    return a
 
 
 def detect_gender(path):
@@ -173,7 +203,8 @@ MIN_SHADE_DIST = 14.0
 
 def diversify(a, ctype, level):
     """Три оттенка должны заметно отличаться на глаз (расстояние в Lab не меньше 14), иначе клиент видит три одинаковые картинки.
-    Если два слишком похожи, второй из пары заменяем самым далёким от остальных оттенком из допустимых для цветотипа и уровня волос."""
+    Если два слишком похожи, второй из пары заменяем оттенком, который заметно отличается от остальных и ближе всех к родному уровню волос.
+    Самый далёкий брать нельзя: так в разбор попадали платина и неестественные цвета."""
     hc = a.get("hair_colors") or []
     by = {c["id"]: c for c in HCOL}
     if len(hc) != 3 or any(c.get("id") not in by for c in hc):
@@ -183,7 +214,12 @@ def diversify(a, ctype, level):
     def dist(x, y):
         return float(np.linalg.norm(lab[x] - lab[y]))
 
-    pool = [c["id"] for c in shade_list(ctype)]
+    pool = [c["id"] for c in shade_list(ctype, level)]
+    lvl = {c["id"]: c["level"] for c in HCOL}
+
+    def closeness(x):
+        return abs(lvl[x] - level) if isinstance(level, (int, float)) else 0
+
     for _ in range(2):
         ids = [c["id"] for c in hc]
         pairs = sorted(((dist(ids[i], ids[j]), i, j) for i in range(3) for j in range(i + 1, 3)))
@@ -194,9 +230,13 @@ def diversify(a, ctype, level):
         cand = [x for x in pool if x not in ids]
         if not cand:
             break
-        best = max(cand, key=lambda x: min(dist(x, k) for k in keep))
-        if min(dist(best, k) for k in keep) <= d:
-            break
+        far = [x for x in cand if min(dist(x, k) for k in keep) >= MIN_SHADE_DIST]
+        if far:
+            best = min(far, key=lambda x: (closeness(x), -min(dist(x, k) for k in keep)))
+        else:
+            best = max(cand, key=lambda x: min(dist(x, k) for k in keep))
+            if min(dist(best, k) for k in keep) <= d:
+                break
         hc[j] = {"id": best, "reason": by[best]["note"]}
     a["hair_colors"] = hc
     return a
@@ -321,11 +361,8 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
         f"{t['id']} | {t['name_ru']} | подтон {t['undertone']} | {t['lightness']} светлота | контраст {t['contrast']} | {t['signs']}"
         for t in ctypes
     )
-    shades = [
-        c
-        for c in HCOL
-        if not types or any(t in c["seasons"] or c["id"] in CT[t]["hair_shade_ids"] for t in types)
-    ]
+    allowed = {c["id"] for t in (types or list(CT)) for c in shade_list(t, level)}
+    shades = [c for c in HCOL if c["id"] in allowed]
     cat_c = "\n".join(
         f"{c['id']} | {c['name_ru']} | уровень {c['level']} | цветотипы: {','.join(c['seasons'])}"
         for c in shades
@@ -375,7 +412,7 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 {wear},
 "summary":"образ в трёх словах, до 60 знаков"}}
-Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Светлоту волос клиента не учитывай: светлому можно предложить тёмный оттенок и наоборот, важно только сочетание с цветотипом, кожей и глазами. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
 def validate(a, gender="female", shape_id=None, types=None):
@@ -472,7 +509,7 @@ def analyze(path, m, lc):
     res["shape_measured"] = shape_id
     res["types_measured"] = types
     hm = m.get("hair")
-    level = level_from_L(hm["L"]) if hm else None
+    level = level_from_L(hm["L"]) if hm else (lvl if isinstance(lvl, (int, float)) else None)
     prompt = build_prompt(gender, shape_id, types, level)
     total = gc
     a = None
@@ -499,5 +536,5 @@ def analyze(path, m, lc):
     level = a.get("hair_level_now")
     res["hair_level"] = level
     _tidy_avoid(a, gender)
-    res["analysis"] = clean(diversify(a, ctype, level))
+    res["analysis"] = clean(diversify(fit_level(a, ctype, level), ctype, level))
     return res, total

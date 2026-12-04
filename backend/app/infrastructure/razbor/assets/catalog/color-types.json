@@ -82,6 +82,8 @@
       "golden_blonde",
       "honey_blonde",
       "strawberry_blonde",
+      "milk_chocolate",
+      "caramel_brown",
       "pearl_blonde"
     ]
   },
@@ -170,7 +172,8 @@
       "light_copper",
       "copper_red",
       "caramel_brown",
-      "chestnut"
+      "chestnut",
+      "maple_brunette"
     ]
   },
   {
@@ -253,9 +256,11 @@
     ],
     "hair_shade_ids": [
       "golden_blonde",
+      "honey_blonde",
       "light_copper",
       "copper_red",
       "caramel_brown",
+      "chestnut",
       "soft_black_brown"
     ]
   },
@@ -342,7 +347,9 @@
       "ash_blonde",
       "beige_blonde",
       "light_brown_ash",
-      "pearl_blonde"
+      "mushroom_brown",
+      "pearl_blonde",
+      "ash_brown"
     ]
   },
   {
@@ -425,9 +432,11 @@
     ],
     "hair_shade_ids": [
       "ash_blonde",
+      "beige_blonde",
       "light_brown_ash",
       "mushroom_brown",
-      "silver_graphite"
+      "pearl_blonde",
+      "ash_brown"
     ]
   },
   {
@@ -514,7 +523,8 @@
       "light_brown_ash",
       "mushroom_brown",
       "milk_chocolate",
-      "pearl_blonde"
+      "pearl_blonde",
+      "ash_brown"
     ]
   },
   {
@@ -603,6 +613,8 @@
       "mushroom_brown",
       "milk_chocolate",
       "caramel_brown",
+      "teak_brunette",
+      "maple_brunette",
       "copper_brown"
     ]
   },
@@ -692,6 +704,8 @@
       "dark_chocolate",
       "caramel_brown",
       "chestnut",
+      "teak_brunette",
+      "maple_brunette",
       "copper_brown"
     ]
   },
@@ -780,6 +794,8 @@
       "chestnut",
       "espresso",
       "soft_black_brown",
+      "teak_brunette",
+      "dark_cherry_brown",
       "copper_brown"
     ]
   },
@@ -862,9 +878,13 @@
       }
     ],
     "hair_shade_ids": [
+      "light_brown_ash",
+      "mushroom_brown",
       "dark_chocolate",
       "espresso",
-      "soft_black_brown"
+      "soft_black_brown",
+      "dark_cherry_brown",
+      "ash_brown"
     ]
   },
   {
@@ -947,10 +967,14 @@
     ],
     "hair_shade_ids": [
       "platinum",
+      "ash_blonde",
+      "light_brown_ash",
+      "mushroom_brown",
       "dark_chocolate",
       "espresso",
       "soft_black_brown",
-      "silver_graphite"
+      "dark_cherry_brown",
+      "ash_brown"
     ]
   },
   {
@@ -1033,10 +1057,14 @@
     ],
     "hair_shade_ids": [
       "platinum",
+      "ash_blonde",
+      "light_brown_ash",
+      "mushroom_brown",
       "dark_chocolate",
       "espresso",
       "soft_black_brown",
-      "silver_graphite"
+      "dark_cherry_brown",
+      "ash_brown"
     ]
   }
 ]
