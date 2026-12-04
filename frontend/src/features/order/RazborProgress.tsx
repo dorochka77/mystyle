@@ -110,7 +110,7 @@ export function RazborProgress({
               key={s.id}
               data-state={st}
               aria-current={st === "now" ? "step" : undefined}
-              className={cx("flex items-start gap-3", st === "next" && "opacity-50")}
+              className={cx("flex items-start gap-3", st === "next" && "text-muted")}
             >
               <span
                 aria-hidden

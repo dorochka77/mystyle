@@ -179,10 +179,20 @@ html {
   color: var(--color-ink);
 }
 button:focus-visible, a:focus-visible, input[type="checkbox"]:focus-visible,
-.file-upload:has(input:focus-visible), .admin-heading:focus-visible, .table-scroll:focus-visible {
+.file-upload:has(input:focus-visible), .photo-drop:has(input:focus-visible), .admin-heading:focus-visible, .table-scroll:focus-visible {
   outline: 3px solid var(--color-ink);
   outline-offset: 3px;
   box-shadow: 0 0 0 6px var(--color-yellow);
+}
+
+/* Системная настройка «уменьшить движение»: без прыжков, вращения и плавных переходов. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Разбор печатается как PDF на A4: без шапки и подвала. */

@@ -406,5 +406,5 @@ test("разбор: без примера видео, шаги «Ваше фот
   expect(screen.queryByText("Пример видео")).toBeNull();
   expect(screen.getByText("Ваше фото")).toBeTruthy();
   expect(screen.getByText("Оплата")).toBeTruthy();
-  expect(screen.getByText("← На главную").getAttribute("href")).toBe("/");
+  expect(screen.getByRole("link", { name: "MyFace Style" }).getAttribute("href")).toBe("/");
 });

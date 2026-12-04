@@ -2,6 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { getMe } from "@/features/auth/auth";
+import type { ReactNode } from "react";
+import { Logo } from "@/shared/ui/Logo";
+import { cx } from "@/shared/ui/styles";
+
+/** Ссылка-кнопка в шапке: «Войти» или «Мои разборы». Высота 44 px под палец. */
+export const pillLink =
+  "inline-flex min-h-11 items-center rounded-pill border-control border-ink bg-card px-5 font-extrabold shadow-pop-sm transition-colors hover:bg-highlight";
 
 export const DOCS = [
   ["/offer", "Оферта"],
@@ -21,16 +28,30 @@ export function BurgerIcon({ open }: { open: boolean }) {
 }
 
 /** Шапка сайта: одна ссылка — «Войти» или «Мои разборы». Документы — в подвале. */
-export function SiteMenu() {
-  const [inside, setInside] = useState(false);
+export function SiteMenu({ account = false }: { account?: boolean }) {
+  const [inside, setInside] = useState(account);
   useEffect(() => {
-    void getMe().then((r) => setInside(r.ok));
-  }, []);
+    // Внутри заказа ссылка всегда ведёт в кабинет: лишний запрос не нужен.
+    if (!account) void getMe().then((r) => setInside(r.ok));
+  }, [account]);
   const [href, label] = inside ? ["/account", "Мои разборы"] : ["/login", "Войти"];
   return (
     <nav aria-label="Разделы" className="text-sm font-semibold">
-      <a href={href} className="inline-flex rounded-pill border-control border-ink bg-card px-4 py-1.5 font-extrabold shadow-pop-sm hover:bg-highlight">{label}</a>
+      <a href={href} className={pillLink}>{label}</a>
     </nav>
+  );
+}
+
+/** Шапка всех страниц: логотип ведёт на главную, справа «Войти» или «Мои разборы». */
+export function SiteHeader({ logoClass = "text-control", className, extra, account }: { logoClass?: string; className?: string; extra?: ReactNode; account?: boolean }) {
+  return (
+    <header className={cx("relative z-10 flex items-center justify-between gap-3 text-sm font-semibold", className)}>
+      <a href="/" className={cx("inline-flex min-h-11 items-center", logoClass)}><Logo /></a>
+      <span className="flex items-center gap-3">
+        {extra}
+        <SiteMenu account={account} />
+      </span>
+    </header>
   );
 }
 
@@ -39,9 +60,9 @@ export function SiteFooter() {
   return (
     <footer className="flex flex-col gap-1.5 border-t border-line pt-5 pb-8 text-caption text-muted md:flex-row md:justify-between">
       <span>© 2026 MyFace Style</span>
-      <span className="flex flex-wrap gap-x-3 gap-y-1">
+      <span className="flex flex-wrap gap-x-4">
         {DOCS.map(([href, label]) => (
-          <a key={href} href={href} className="underline underline-offset-2">{label}</a>
+          <a key={href} href={href} className="inline-flex min-h-11 items-center underline underline-offset-2">{label}</a>
         ))}
       </span>
     </footer>

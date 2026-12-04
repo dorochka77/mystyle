@@ -1,5 +1,4 @@
-import { SiteFooter, SiteMenu } from "@/features/site/SiteMenu";
-import { Logo } from "@/shared/ui/Logo";
+import { SiteFooter, SiteHeader } from "@/features/site/SiteMenu";
 import { HeroCollage, SampleReport } from "@/features/mystyle/Sample";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
@@ -25,10 +24,7 @@ const card = "rounded-card border-heavy border-ink p-5 shadow-pop";
 export function Landing() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-site flex-col px-5 md:px-8">
-      <header className="relative z-10 flex items-center justify-between py-5 text-sm font-semibold">
-        <a href="/" className="text-title"><Logo /></a>
-        <SiteMenu />
-      </header>
+      <SiteHeader logoClass="text-title" className="py-4" />
 
       <main className="flex-1">
         <section className="grid items-center gap-10 pt-6 pb-12 md:grid-cols-2 md:pt-12 md:pb-16">

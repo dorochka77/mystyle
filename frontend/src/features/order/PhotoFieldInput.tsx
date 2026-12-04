@@ -76,7 +76,7 @@ export function PhotoFieldInput({
         </p>
         <label
           className={cx(
-            "relative grid aspect-photo w-full max-w-64 place-items-center overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop transition-transform",
+            "photo-drop relative grid aspect-photo w-full max-w-64 place-items-center overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop transition-transform",
             !photoId && "border-dashed",
             locked ? "cursor-wait" : "cursor-pointer hover:-translate-y-0.5",
           )}

@@ -8,8 +8,8 @@ import { VideoActions } from "@/features/order/VideoActions";
 import { VideoExpiry } from "@/features/order/VideoExpiry";
 import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
 import { ErrorText } from "@/shared/ui/ErrorText";
-import { Logo } from "@/shared/ui/Logo";
 import { OPERATOR } from "@/features/legal/legal";
+import { SiteHeader } from "@/features/site/SiteMenu";
 import { ResultMedia, wordsFor } from "@/shared/ui/ResultMedia";
 
 const TITLES: Record<View, string> = {
@@ -55,17 +55,11 @@ export function OrderStatus({ id }: { id: string }) {
   const waiting = Boolean(order && razbor && razbor.status !== "succeeded");
   return (
     <div className="mx-auto flex min-h-dvh max-w-purchase flex-col">
-      <header className="flex items-center justify-between px-page-gutter pt-page-gutter">
-        <a href="/" className="text-control">
-          <Logo />
-        </a>
-        <span className="flex items-center gap-3 text-sm font-semibold">
-          {order?.test_mode && (
-            <span className="rounded-pill bg-accent px-3 py-1 text-xs text-on-accent">Тест</span>
-          )}
-          <a href="/account" className="inline-flex rounded-pill border-control border-ink bg-card px-4 py-1.5 font-extrabold shadow-pop-sm hover:bg-highlight">Мои разборы</a>
-        </span>
-      </header>
+      <SiteHeader
+        className="px-page-gutter pt-page-gutter"
+        account
+        extra={order?.test_mode && <span className="rounded-pill bg-accent px-3 py-1 text-xs text-on-accent">Тест</span>}
+      />
 
       <main
         className={cx(

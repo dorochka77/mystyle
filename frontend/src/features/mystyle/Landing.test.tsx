@@ -9,6 +9,6 @@ test("лендинг не называет цену, показывает при
   expect(cta.getAttribute("href")).toBe(RAZBOR_PATH);
   expect(screen.queryByText(/199/)).toBeNull();
   expect(screen.getByRole("heading", { name: /Так выглядит разбор/ })).toBeTruthy();
-  expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(8);
+  expect(document.querySelectorAll("img").length).toBeGreaterThanOrEqual(8);
   expect(screen.getByText("PDF на A4")).toBeTruthy();
 });

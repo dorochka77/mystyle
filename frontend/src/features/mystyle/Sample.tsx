@@ -77,7 +77,7 @@ export function SampleReport() {
         <ul className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-4">
           {CUTS.map(([name, title]) => (
             <li key={name}>
-              <Pic name={name} alt={title} />
+              <Pic name={name} alt="" />
               <p className="mt-2 text-sm font-extrabold">{title}</p>
             </li>
           ))}
@@ -86,7 +86,7 @@ export function SampleReport() {
         <ul className="mx-auto mt-3 grid grid-cols-3 gap-3 md:w-3/4 md:gap-4">
           {COLORS.map(([name, title]) => (
             <li key={name}>
-              <Pic name={name} alt={title} />
+              <Pic name={name} alt="" />
               <p className="mt-2 text-caption font-extrabold leading-tight md:text-sm">{title}</p>
             </li>
           ))}

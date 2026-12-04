@@ -9,6 +9,7 @@ import { ProductInputs } from "@/features/order/ProductInputs";
 import { cx, primaryButton } from "@/shared/ui/styles";
 import { ErrorText } from "@/shared/ui/ErrorText";
 import { KindPill } from "@/shared/ui/KindPill";
+import { SiteHeader } from "@/features/site/SiteMenu";
 
 const STEPS: Step[] = [1, 2];
 
@@ -58,15 +59,17 @@ export function ProductFlow({ product }: { product: Product }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="mx-auto w-full max-w-checkout flex-1 px-5 pb-10">
-        <header className="flex items-center justify-between py-5 text-sm font-semibold">
-          <a href={razbor || !product.category_slug ? "/" : `/#${product.category_slug}`}>{razbor ? "← На главную" : w("← Все видео")}</a>
+        <SiteHeader className="py-4" account />
+        <main>
+        <p className="eyebrow">
+          Ваш заказ
           {!free && (
-            <span className="text-muted" aria-live="polite">
-              Шаг {step} из 2
-            </span>
+            <>
+              <span aria-hidden className="text-muted">{" · "}</span>
+              <span className="text-muted" aria-live="polite">Шаг {step} из 2</span>
+            </>
           )}
-        </header>
-        <p className="eyebrow">Ваш заказ</p>
+        </p>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
           <h1 className="font-display text-title leading-heading">{product.title}</h1>
           {!razbor && <KindPill kind={product.kind} />}
@@ -101,6 +104,7 @@ export function ProductFlow({ product }: { product: Product }) {
             const open = s === step;
             return (
               <li key={s} className="border-b border-line py-4">
+                {steps.length > 1 && (
                 <button
                   type="button"
                   aria-label={`Шаг ${s}`}
@@ -150,8 +154,9 @@ export function ProductFlow({ product }: { product: Product }) {
                     </span>
                   )}
                 </button>
+                )}
                 {open && (
-                  <div className="mt-4">
+                  <div className={steps.length > 1 ? "mt-4" : undefined}>
                     {s === 1 && (
                       <>
                         <ProductInputs
@@ -230,7 +235,7 @@ export function ProductFlow({ product }: { product: Product }) {
                 ? "Сделать разбор"
                 : "Продолжить"}
           </span>
-          <span aria-hidden>→</span>
+          <ArrowIcon />
         </button>
       )}
       {step === 2 && me !== null && (
@@ -251,8 +256,18 @@ export function ProductFlow({ product }: { product: Product }) {
         </button>
       )}
         </div>
+        </main>
       </div>
 
     </div>
+  );
+}
+
+/** Стрелка на кнопке: иконкой, а не текстовым символом. */
+function ArrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-none stroke-current" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
   );
 }

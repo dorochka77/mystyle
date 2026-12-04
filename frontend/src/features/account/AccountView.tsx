@@ -9,8 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { getMe, logout, type Me } from "@/features/auth/auth";
 import { listOrders, nav, type OrderListItem } from "@/features/order/orders";
-import { Logo } from "@/shared/ui/Logo";
-import { SiteMenu } from "@/features/site/SiteMenu";
+import { SiteHeader } from "@/features/site/SiteMenu";
 
 const PAGE_SIZE = 20;
 
@@ -57,10 +56,7 @@ export function AccountView() {
 
   return (
     <main className="mx-auto min-h-dvh max-w-purchase px-page-gutter pt-page-gutter pb-16 lg:max-w-purchase-wide">
-      <header className="flex items-center justify-between">
-        <a href="/" className="text-control"><Logo /></a>
-        <SiteMenu />
-      </header>
+      <SiteHeader />
       <h1 className="mt-10 font-display text-title leading-heading">Мои разборы</h1>
 
       {me === undefined && <p className="mt-6 text-muted">Загружаем…</p>}
@@ -94,7 +90,7 @@ export function AccountView() {
               type="button"
               onClick={() => void leave()}
               disabled={leaving}
-              className={cx("shrink-0", smallOutlineButton)}
+              className={cx("min-h-11 shrink-0", smallOutlineButton)}
             >
               Выйти
             </button>
@@ -104,7 +100,7 @@ export function AccountView() {
           {orders && total === 0 && (
             <p className="mt-6 text-muted">
               Разборов пока нет.{" "}
-              <a href="/#products" className="font-semibold text-ink underline">
+              <a href="/s/razbor" className="font-semibold text-ink underline">
                 Сделать разбор
               </a>
             </p>

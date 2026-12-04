@@ -107,13 +107,13 @@ export function LoginForm({ onDone }: { onDone: (me: Me) => void }) {
           onChange={(e) => setEmail(e.target.value)}
           className={consumerInput}
         />
-        <label className="mt-3 flex items-start gap-3 text-sm leading-snug">
+        <label className="mt-3 flex min-h-11 items-center gap-3 text-sm leading-snug">
           <input
             type="checkbox"
             name="privacy"
             checked={privacy}
             onChange={(e) => setPrivacy(e.target.checked)}
-            className="mt-0.5 size-5 shrink-0 accent-accent"
+            className="size-6 shrink-0 accent-accent"
           />
           <span>
             Принимаю{" "}
@@ -126,13 +126,13 @@ export function LoginForm({ onDone }: { onDone: (me: Me) => void }) {
             </a>
           </span>
         </label>
-        <label className="mt-2.5 flex items-start gap-3 text-sm leading-snug">
+        <label className="mt-1 flex min-h-11 items-center gap-3 text-sm leading-snug">
           <input
             type="checkbox"
             name="pd_consent"
             checked={pdConsent}
             onChange={(e) => setPdConsent(e.target.checked)}
-            className="mt-0.5 size-5 shrink-0 accent-accent"
+            className="size-6 shrink-0 accent-accent"
           />
           <span>
             Даю{" "}
