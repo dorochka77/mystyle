@@ -35,7 +35,6 @@ export function Landing() {
           </h1>
           <p className="mt-5 text-lead font-semibold md:max-w-intro">
             Загрузите одно фото и получите разбор с картинками: стрижки показаны на вашем лице.
-            Для женщин и мужчин.
           </p>
           <div className="flex justify-center md:justify-start">
             <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>

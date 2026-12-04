@@ -1,6 +1,7 @@
 "use client";
 import { razborImageUrl, razborPdfUrl, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
+import { Makeup, Outfits } from "@/features/order/StyleBlocks";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
@@ -154,6 +155,9 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
           ))}
         </Section>
       )}
+
+      <Outfits outfits={r.outfits} />
+      <Makeup makeup={r.makeup} faceShape={r.face_shape} />
 
       {(necklines.length > 0 || earrings.length > 0 || glasses.length > 0) && (
         <Section title="Одежда и аксессуары">

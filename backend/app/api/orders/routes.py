@@ -12,11 +12,13 @@ from app.api.deps import (
     ModelsDep,
     RazborPdfRenderer,
     SettingsDep,
+    StyleGuide,
     get_orders_reopener,
     get_payment_provider,
     get_razbor_pdf,
     get_receipts,
     get_storage,
+    get_style_guide,
 )
 from app.api.deps import OrdersDB as DB
 from app.api.limits import ORDER_CREATE, LimiterDep
@@ -338,6 +340,7 @@ def get_order_razbor(
     order_id: uuid.UUID,
     session: DB,
     user_id: UserId,
+    style: Annotated[StyleGuide, Depends(get_style_guide)],
     draft: DraftCookie = None,
 ) -> RazborOut:
     """Ход разбора для экрана ожидания. Текст разбора приходит только когда он готов."""
@@ -347,7 +350,7 @@ def get_order_razbor(
         step=view.step,  # type: ignore[arg-type]
         images_done=view.images_done,
         images_total=view.images_total,
-        report=view.report,
+        report=style(view.report) if view.report else None,
         image_variants=view.image_variants,
         retake_reason=view.retake_reason,
         expires_at=view.expires_at,
@@ -387,17 +390,19 @@ def get_order_razbor_pdf(
     session: DB,
     storage: Storage,
     render_pdf: Annotated[RazborPdfRenderer, Depends(get_razbor_pdf)],
+    style: Annotated[StyleGuide, Depends(get_style_guide)],
     user_id: UserId,
     draft: DraftCookie = None,
 ) -> Response:
     """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
     src = razbor_pdf_source(session, order_id, Viewer(user_id, draft))
-    cache_key = f"orders/{order_id}/razbor/razbor.pdf"
+    # v2: в PDF появились образы и макияж, старые копии не подходят.
+    cache_key = f"orders/{order_id}/razbor/razbor-v2.pdf"
     try:
         pdf = storage.get(cache_key)
     except ObjectNotFoundError:
         images = {name: storage.get(key) for name, key in src.image_keys.items()}
-        pdf = render_pdf(src.report, _first_object(storage, src.photo_keys), images)
+        pdf = render_pdf(style(src.report), _first_object(storage, src.photo_keys), images)
         storage.put(cache_key, pdf, "application/pdf")
     return Response(
         pdf,

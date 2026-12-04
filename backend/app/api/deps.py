@@ -101,6 +101,14 @@ def get_razbor_pdf() -> RazborPdfRenderer:
     _unwired("get_razbor_pdf")
 
 
+StyleGuide = Callable[[dict[str, Any]], dict[str, Any]]
+
+
+def get_style_guide() -> StyleGuide:
+    """Дополняет отчёт образами и макияжем. Без подключения отчёт отдаётся как есть."""
+    return lambda report: report
+
+
 def get_storage() -> ObjectStorage:
     _unwired("get_storage")
 

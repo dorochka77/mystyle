@@ -9,6 +9,9 @@ from typing import Any
 
 from PIL import Image
 
+from app.infrastructure.razbor.pdf_style import CSS as STYLE_CSS
+from app.infrastructure.razbor.pdf_style import makeup_page, outfits_page
+
 _FONTS = Path(__file__).parent / "pdf_fonts"
 
 
@@ -206,18 +209,21 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
         if beards
         else ""
     )
-    total = 4 if looks else 3
+    last = 4 if looks else 3
+    extra = [f for f in (outfits_page, makeup_page) if f(report, 0, 0)]
+    total = last + len(extra)
+    extra_pages = "".join(f(report, last + i + 1, total) for i, f in enumerate(extra))
     looks_page = (
         f"""<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Стрижки в твоих оттенках</h1>
 <p class="sub" style="margin-bottom:3mm">Каждая стрижка в каждом из трёх оттенков, которые тебе идут.</p>
-<table class="grid"><colgroup><col class="c">{cols}</colgroup><tr><th></th>{head}</tr>{rows}</table><p class="note">Страница 3 из 4.</p></section>"""
+<table class="grid"><colgroup><col class="c">{cols}</colgroup><tr><th></th>{head}</tr>{rows}</table><p class="note">Страница 3 из {total}.</p></section>"""
         if looks
         else ""
     )
     foot = "Рекомендации по фото, не гарантия и не услуга салона. Картинки созданы нейросетью."
 
     return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyFace Style: разбор</title>
-<style>{_font_css()}{_CSS}</style></head><body>
+<style>{_font_css()}{_CSS}{STYLE_CSS}</style></head><body>
 <section class="page"><div class="logo">MyFace<i>/</i>Style</div><span class="tag">Твой разбор</span><h1>{title}</h1>
 <div class="top"><img src="{face_uri}"><div class="txt"><p class="big">{_e(report.get("summary"))}</p>
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{shape_note} {_e(face.get("hair_rule"))}</div>
@@ -229,7 +235,7 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
 <section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из {total}.</p></section>
 {looks_page}<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Оттенки и одежда</h1><h2>Три оттенка волос</h2>{shades_html}
 <h2 style="margin-top:8mm">Одежда и аксессуары</h2>{wear_html}
-<p class="note">{foot} Страница {total} из {total}.</p></section></body></html>"""
+<p class="note">{foot} Страница {last} из {total}.</p></section>{extra_pages}</body></html>"""
 
 
 def render_pdf(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -> bytes:

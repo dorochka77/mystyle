@@ -50,6 +50,7 @@ from app.infrastructure.photos.repo import SqlPhotoRepo
 from app.infrastructure.photos.s3 import get_storage
 from app.infrastructure.ratelimit import get_limiter
 from app.infrastructure.razbor.pdf import render_pdf as render_razbor_pdf
+from app.infrastructure.razbor.style_guide import with_style_guide
 from app.infrastructure.receipts.nalog import NalogClient
 from app.infrastructure.receipts.repository import SqlRepository as SqlReceiptsRepository
 from app.infrastructure.reporting.sqlalchemy import SqlReportingRepository
@@ -131,6 +132,7 @@ def wire(app: FastAPI) -> None:
     o[deps.get_storage] = _through(get_storage)
     o[deps.get_example_media] = _example_media
     o[deps.get_razbor_pdf] = lambda: render_razbor_pdf
+    o[deps.get_style_guide] = lambda: with_style_guide
     o[deps.get_photo_repo] = _through(_photo_repo)
     o[deps.get_catalog_repo] = _per_session(lambda session: SqlProductRepo(session))
     o[deps.auth_repository] = _per_session(lambda session: SqlAuthRepository(session))
