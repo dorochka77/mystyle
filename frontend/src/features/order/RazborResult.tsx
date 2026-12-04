@@ -1,6 +1,6 @@
 "use client";
 import { razborImageUrl, razborPdfUrl, type Razbor } from "@/features/order/razbor";
-import { cx, outlineButton } from "@/shared/ui/styles";
+import { PdfButton } from "@/features/order/PdfButton";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
@@ -55,13 +55,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
     <article className="mt-5 razbor-print">
       <h2 className="font-display text-title uppercase leading-heading">Ваш разбор <span className="rounded-media bg-pop px-2 box-decoration-clone">готов</span></h2>
       {text(r.summary) && <p className="mt-2 text-base text-muted">{text(r.summary)}</p>}
-      <a
-        href={razborPdfUrl(orderId)}
-        download="mystyle-razbor.pdf"
-        className={cx("mt-4 inline-block print:hidden", outlineButton)}
-      >
-        Скачать PDF
-      </a>
+      <PdfButton href={razborPdfUrl(orderId)} />
 
       <Section title={`Форма лица: ${text(face.name)}`}>
         {text(face.signs) && <p className="mt-2 text-sm">{text(face.signs)}</p>}
