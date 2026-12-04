@@ -159,6 +159,7 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         "haircuts_avoid": avoid,
         "beards": beard_list,
         "hair_colors": shades,
+        "hair_level": res.get("hair_level"),
         "clothing": a["clothing"],
     }
     jobs = [DrawJob(f"cut_{h['id']}", cut_prompt(cuts[h["id"]], male)) for h in a["haircuts"]]

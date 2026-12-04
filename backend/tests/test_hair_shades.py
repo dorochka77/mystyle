@@ -57,3 +57,35 @@ def test_pools_cover_mid_levels() -> None:
     for t in ("deep_winter", "cool_winter", "bright_winter"):
         near = [c for c in p.shade_list(t, 6) if abs(c["level"] - 6) <= 3]
         assert len(near) >= 3, t
+
+
+def test_one_shade_lighter_than_native() -> None:
+    """Случай мамы Jaja: мягкое лето, родной 6, модель взяла 6, 5 и 4. Один станет светлее."""
+    from app.infrastructure.razbor.engine import pipeline as p
+
+    a = {
+        "hair_colors": [
+            {"id": i, "reason": ""} for i in ("light_brown_ash", "mushroom_brown", "milk_chocolate")
+        ]
+    }
+    out = p.ensure_lighter(a, "soft_summer", 6)
+    by = {c["id"]: c for c in p.HCOL}
+    levels = [by[c["id"]]["level"] for c in out["hair_colors"]]
+    assert max(levels) > 6
+    assert max(levels) <= 9
+    assert "milk_chocolate" not in {c["id"] for c in out["hair_colors"]}
+
+
+@pytest.mark.parametrize("ctype", list(p.CT))
+@pytest.mark.parametrize("level", range(1, 10))
+def test_lighter_whenever_possible(ctype: str, level: int) -> None:
+    from app.infrastructure.razbor.engine import pipeline as p
+
+    pool = p.shade_list(ctype, level)
+    darkest = sorted(pool, key=lambda c: c["level"])[:3]
+    a = {"hair_colors": [{"id": c["id"], "reason": ""} for c in darkest]}
+    out = p.ensure_lighter(a, ctype, level)
+    by = {c["id"]: c for c in p.HCOL}
+    has_lighter = any(level < c["level"] <= level + 3 for c in pool)
+    if has_lighter and len(darkest) == 3:
+        assert any(by[c["id"]]["level"] > level for c in out["hair_colors"])
