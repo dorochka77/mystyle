@@ -86,6 +86,20 @@ def test_lighter_whenever_possible(ctype: str, level: int) -> None:
     a = {"hair_colors": [{"id": c["id"], "reason": ""} for c in darkest]}
     out = p.ensure_lighter(a, ctype, level)
     by = {c["id"]: c for c in p.HCOL}
-    has_lighter = any(level < c["level"] <= level + 3 for c in pool)
-    if has_lighter and len(darkest) == 3:
-        assert any(by[c["id"]]["level"] > level for c in out["hair_colors"])
+    got = [by[c["id"]]["level"] for c in out["hair_colors"]]
+    if len(darkest) == 3 and any(level + 2 <= c["level"] <= level + 3 for c in pool):
+        assert max(got) >= level + 2
+    elif len(darkest) == 3 and any(level < c["level"] <= level + 3 for c in pool):
+        assert max(got) > level
+
+
+def test_mom_case_level4() -> None:
+    """Реальный случай: замер 4, модель дала 6, 5, 4. Один станет на 2+ тона светлее."""
+    a = {
+        "hair_colors": [
+            {"id": i, "reason": ""} for i in ("light_brown_ash", "mushroom_brown", "milk_chocolate")
+        ]
+    }
+    out = p.ensure_lighter(a, "soft_summer", 4)
+    by = {c["id"]: c for c in p.HCOL}
+    assert max(by[c["id"]]["level"] for c in out["hair_colors"]) >= 6

@@ -168,6 +168,8 @@ def measure(path):
         Hh = lab(corr[hm])
         keep = (Hh[:, 0] > np.percentile(Hh[:, 0], 8)) & (Hh[:, 0] < np.percentile(Hh[:, 0], 92))
         hair = med(Hh[keep])
+        # медиана тянет в тени между прядями, глаз видит цвет по светлой части волос
+        hair[0] = float(np.percentile(Hh[keep][:, 0], 70))
         hair[0] = max(hair[0], 8.0)
     # радужка
     ir = iris & ~poly(LEYE + REYE) if False else iris

@@ -243,7 +243,7 @@ def diversify(a, ctype, level):
 
 
 def ensure_lighter(a, ctype, level):
-    """Хотя бы один из трёх оттенков светлее родного на 1-3 тона, если такой есть в наборе.
+    """Хотя бы один из трёх оттенков светлее родного на 2-3 тона (если нет, то на 1), если такой есть в наборе.
     Иначе модель уходит в безопасные тёмные тона, а светлее на пару тонов обычно освежает лицо.
     Меняем самый тёмный оттенок на светлый, ближайший к +2, заметно отличный от двух других."""
     hc = a.get("hair_colors") or []
@@ -254,14 +254,15 @@ def ensure_lighter(a, ctype, level):
         or any(c.get("id") not in by for c in hc)
     ):
         return a
-    if any(by[c["id"]]["level"] > level for c in hc):
+    if any(by[c["id"]]["level"] >= level + 2 for c in hc):
         return a
     ids = [c["id"] for c in hc]
-    lighter = [
-        c["id"]
-        for c in shade_list(ctype, level)
-        if level < c["level"] <= level + MAX_LEVEL_STEP and c["id"] not in ids
-    ]
+    pool = [c for c in shade_list(ctype, level) if c["id"] not in ids]
+    lighter = [c["id"] for c in pool if level + 2 <= c["level"] <= level + MAX_LEVEL_STEP]
+    if not lighter:
+        if any(by[c["id"]]["level"] > level for c in hc):
+            return a
+        lighter = [c["id"] for c in pool if level < c["level"] <= level + MAX_LEVEL_STEP]
     if not lighter:
         return a
     j = min(range(3), key=lambda k: by[ids[k]]["level"])
@@ -447,7 +448,7 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 {wear},
 "summary":"образ в трёх словах, до 60 знаков"}}
-Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. Один из трёх обязательно на 1-2 тона светлее родного, если такой есть в списке: светлый оттенок освежает лицо. Не бери все три темнее родного. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. Один из трёх обязательно на 2 тона светлее родного, если такой есть в списке: светлый оттенок освежает лицо. Не бери все три темнее родного. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
 def validate(a, gender="female", shape_id=None, types=None):
