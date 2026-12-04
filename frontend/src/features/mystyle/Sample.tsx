@@ -82,8 +82,8 @@ export function SampleReport() {
             </li>
           ))}
         </ul>
-        <p className="mt-8 text-caption font-extrabold uppercase">Оттенки волос</p>
-        <ul className="mt-3 grid grid-cols-3 gap-3 md:w-3/4 md:gap-4">
+        <p className="mt-8 text-caption font-extrabold uppercase md:text-center">Оттенки волос</p>
+        <ul className="mx-auto mt-3 grid grid-cols-3 gap-3 md:w-3/4 md:gap-4">
           {COLORS.map(([name, title]) => (
             <li key={name}>
               <Pic name={name} alt={title} />
