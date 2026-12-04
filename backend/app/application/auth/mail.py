@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import Protocol
 
-BRAND = "myfacevideo"
+BRAND = "MyFace Style"
 SITE = "https://myfacevideo.ru"
 
 
@@ -67,7 +67,7 @@ def login_code_html(code: str, site: str = SITE) -> str:
         f'border-top:1px solid {_LINE};padding-top:16px">Если вы не запрашивали код, просто '
         "проигнорируйте письмо — без кода войти в ваш кабинет нельзя.</div></td></tr>"
         f'<tr><td style="padding:18px 8px;font:400 12px/1.5 {_BODY};color:{_MUTED}">'
-        f"{BRAND} — видео с вашим лицом по готовому сценарию<br>"
+        f"{BRAND} — разбор лица и стиля по одной фотографии<br>"
         f'<a href="{site}" style="color:{_ACCENT};text-decoration:none">{site.split("//")[-1]}</a>'
         "</td></tr></table></td></tr></table></body></html>"
     )

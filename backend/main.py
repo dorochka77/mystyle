@@ -149,7 +149,7 @@ def create_app() -> FastAPI:
     configure_logging(settings.log_level)
     is_prod = settings.environment is Environment.PRODUCTION
     app = FastAPI(
-        title="myfacevideo API",
+        title="MyFace Style API",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,

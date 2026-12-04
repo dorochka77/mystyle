@@ -8,7 +8,7 @@ export async function shareLink(
 ): Promise<ShareResult> {
   try {
     if (navigator.share) {
-      await navigator.share({ title: "MyStyle", text, url });
+      await navigator.share({ title: "MyFace Style", text, url });
       return "shared";
     }
     if (navigator.clipboard) {

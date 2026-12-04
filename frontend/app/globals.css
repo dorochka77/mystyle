@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/montserrat";
 
-/* Тема «Поп v2» MyStyle (выбрана Jaja 03.12.2026): светлый кремовый фон, розово-оранжевый акцент, чёрные рамки и плоские тени. Токены: docs/design.md */
+/* Тема «Поп v2» MyFace Style (выбрана Jaja 03.12.2026): светлый кремовый фон, розово-оранжевый акцент, чёрные рамки и плоские тени. Токены: docs/design.md */
 @theme {
   --color-paper: #fff6ee;
   --color-ink: #1a0a14;

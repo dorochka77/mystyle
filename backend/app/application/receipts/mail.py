@@ -13,9 +13,9 @@ def _amount(kopecks: int) -> str:
 def receipt_mail(*, to: str, service_name: str, amount_kopecks: int, receipt_url: str) -> Mail:
     return Mail(
         to=to,
-        subject="Чек по оплате myfacevideo",
+        subject="Чек по оплате MyFace Style",
         text=(
-            "Ваш чек по оплате в myfacevideo сформирован в сервисе «Мой налог».\n\n"
+            "Ваш чек по оплате в MyFace Style сформирован в сервисе «Мой налог».\n\n"
             f"Услуга: {service_name}\n"
             f"Сумма: {_amount(amount_kopecks)}\n\n"
             f"Открыть чек: {receipt_url}\n"

@@ -83,7 +83,7 @@ def _apply(
 
 def _description(order: Order) -> str:
     # Не зависит от последующих правок названия шаблона: повтор POST идентичен.
-    return f"myfacevideo: создание видео, заказ {order.id}"
+    return f"MyFace Style: разбор лица и стиля, заказ {order.id}"
 
 
 def _create_payment(

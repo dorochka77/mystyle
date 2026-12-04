@@ -1,7 +1,7 @@
 [project]
 name = "videograph-backend"
 version = "0.1.0"
-description = "myfacevideo backend: API и worker"
+description = "MyFace Style backend: API и worker"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi==0.165.0",

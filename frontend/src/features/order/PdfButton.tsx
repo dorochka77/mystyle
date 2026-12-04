@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { cx, outlineButton } from "@/shared/ui/styles";
 
-const NAME = "mystyle-razbor.pdf";
+const NAME = "myfacestyle-razbor.pdf";
 
 /** iPhone и iPad открывают PDF в просмотре даже при attachment, поэтому там отдаём файл в меню «Поделиться». */
 function isIOS(): boolean {
@@ -33,7 +33,7 @@ export function PdfButton({ href }: { href: string }) {
   const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!file) return;
     e.preventDefault();
-    navigator.share({ files: [file], title: "Разбор MyStyle" }).catch(() => undefined);
+    navigator.share({ files: [file], title: "Разбор MyFace Style" }).catch(() => undefined);
   };
 
   return (

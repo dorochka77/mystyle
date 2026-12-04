@@ -51,7 +51,7 @@ SESSION_KEY = "default"
 
 
 def service_name(order_id: uuid.UUID) -> str:
-    return f"myfacevideo: создание видео, заказ {order_id}"
+    return f"MyFace Style: разбор лица и стиля, заказ {order_id}"
 
 
 def print_url(inn: str, receipt_uuid: str) -> str:

@@ -433,7 +433,7 @@ def test_client_login_refresh_and_income_payload() -> None:
             assert request.headers["authorization"] == "Bearer access-2"
             assert body["paymentType"] == "CASH"
             assert body["client"]["incomeType"] == "FROM_INDIVIDUAL"
-            assert body["services"][0]["name"].startswith("myfacevideo")
+            assert body["services"][0]["name"].startswith("MyFace Style")
             assert body["services"][0]["quantity"] == 1
             assert body["services"][0]["amount"] == "199.00"
             assert body["totalAmount"] == "199.00"
@@ -458,7 +458,7 @@ def test_client_login_refresh_and_income_payload() -> None:
         )
         # expire stored access immediately after login by using a past expiry from first response
         registered = client.create_income(
-            service_name="myfacevideo: создание видео, заказ 1",
+            service_name="MyFace Style: разбор лица и стиля, заказ 1",
             amount_kopecks=19900,
             operation_time=NOW,
         )

@@ -1,4 +1,4 @@
-# Пробный стенд MyStyle: один сервер, без домена и HTTPS, порт 8080, локальное хранилище S3.
+# Пробный стенд MyFace Style: один сервер, без домена и HTTPS, порт 8080, локальное хранилище S3.
 # Не для боевых платежей: окружение local, генерация на заглушке, пока в .env не включён RouterAI.
 # Запуск: docker compose -p stylist -f infra/compose.stylist.yaml --env-file /opt/stylist/.env up -d --build
 name: stylist

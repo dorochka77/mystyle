@@ -55,7 +55,7 @@ class AppConfig(BaseModel):
     smtp_security: Literal["none", "starttls", "ssl"] = "none"
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
-    mail_from: str = "myfacevideo <noreply@myfacevideo.ru>"
+    mail_from: str = "MyFace Style <noreply@myfacevideo.ru>"
 
     # «Мой налог»: ИНН и пароль ЛК ФЛ (не пароль Госуслуг). Токены сессии хранятся в БД.
     npd_inn: str | None = None

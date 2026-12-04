@@ -1,1 +1,1 @@
-"""myfacevideo backend."""
+"""MyFace Style backend."""

@@ -389,7 +389,7 @@ def test_login_code_mail_has_branded_html() -> None:
     from app.application.auth.mail import login_code_mail
 
     mail = login_code_mail("a@b.ru", "369124")
-    assert mail.subject == "Код входа в myfacevideo: 369124"
+    assert mail.subject == "Код входа в MyFace Style: 369124"
     assert "369124" in mail.text
     assert mail.html is not None
     for d in "369124":

@@ -16,7 +16,7 @@ from app.api.auth.deps import ADMIN_COOKIE, CSRF_COOKIE, CSRF_HEADER, SESSION_CO
 from app.domain.photos.drafts import DRAFT_COOKIE
 
 DESCRIPTION = f"""
-Публичный API myfacevideo. Все пути под `/api`, версии в пути нет: совместимость держит
+Публичный API MyFace Style. Все пути под `/api`, версии в пути нет: совместимость держит
 этот контракт (`backend/openapi.json`), клиент фронта генерируется из него.
 
 **Деньги.** Поля `*_rub` — целые рубли, `*_kopecks` — целые копейки, валюта только RUB.
@@ -135,7 +135,7 @@ def api_routes(app: FastAPI) -> list[APIRoute]:
 
 def build_openapi(app: FastAPI) -> dict[str, Any]:
     schema = get_openapi(
-        title="myfacevideo API",
+        title="MyFace Style API",
         version="1.0.0",
         description=DESCRIPTION,
         routes=app.routes,

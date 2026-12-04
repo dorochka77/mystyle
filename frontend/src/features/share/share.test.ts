@@ -11,7 +11,7 @@ test("меню отправляет секретную ссылку получа
   vi.stubGlobal("navigator", { share });
   expect(await shareLink("https://v.ru/g/secret", "Ваш ролик:")).toBe("shared");
   expect(share).toHaveBeenCalledWith({
-    title: "MyStyle",
+    title: "MyFace Style",
     text: "Ваш ролик:",
     url: "https://v.ru/g/secret",
   });

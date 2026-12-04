@@ -21,7 +21,7 @@ def docs_router(app: FastAPI, *, admin_only: bool) -> APIRouter:
     def docs(request: Request) -> HTMLResponse:
         return get_swagger_ui_html(
             openapi_url=str(request.url_for("openapi").path),
-            title="myfacevideo API",
+            title="MyFace Style API",
         )
 
     return router
