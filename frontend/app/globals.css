@@ -72,6 +72,7 @@
   --leading-heading: 1.12;
   --tracking-display: -0.03em;
   --leading-display: 1.02;
+  --leading-hero: 1.22;
   --tracking-eyebrow: 0.06em;
   --tracking-label: 0.06em;
   --aspect-portrait: 9 / 16;
@@ -200,4 +201,5 @@ button:focus-visible, a:focus-visible, input[type="checkbox"]:focus-visible,
 @utility border-heavy { border-width: var(--stroke-heavy); }
 @utility bg-pop { background: linear-gradient(95deg, var(--color-accent) 0%, var(--color-accent-2) 100%); }
 @utility shadow-pop { box-shadow: 0.35rem 0.35rem 0 var(--color-ink); }
+@utility shadow-pop-sm { box-shadow: 0.2rem 0.2rem 0 var(--color-ink); }
 @utility shadow-pop-accent { box-shadow: 0.5rem 0.5rem 0 var(--color-accent); }

@@ -16,6 +16,20 @@ SEND_SIDE = 1600
 TIMEOUT_S = 200.0
 
 
+# Сторона сохраняемой картинки: модель отдаёт ~2К, а сайту и PDF (62 мм) хватает 1280 px.
+SAVE_SIDE = 1280
+
+
+def _shrink(raw: bytes) -> bytes:
+    im = Image.open(io.BytesIO(raw)).convert("RGB")
+    k = SAVE_SIDE / max(im.size)
+    if k < 1:
+        im = im.resize((round(im.width * k), round(im.height * k)), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=85, optimize=True, progressive=True)
+    return out.getvalue()
+
+
 class DrawError(RuntimeError):
     pass
 
@@ -66,6 +80,4 @@ class SeedreamDrawer:
         cost = usage.get("cost")
         kopecks = round(float(cost) * 100) if isinstance(cost, int | float) else 0
         raw = base64.b64decode(items[0]["b64_json"])
-        out = io.BytesIO()
-        Image.open(io.BytesIO(raw)).convert("RGB").save(out, "JPEG", quality=88)
-        return Drawn(out.getvalue(), kopecks)
+        return Drawn(_shrink(raw), kopecks)

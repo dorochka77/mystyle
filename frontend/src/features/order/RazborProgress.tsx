@@ -1,5 +1,6 @@
 "use client";
-import { razborImageUrl, retakeText, STEPS, type Razbor } from "@/features/order/razbor";
+import { useEffect, useState } from "react";
+import { retakeText, STEPS, type Razbor } from "@/features/order/razbor";
 import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
 
 type State = "done" | "now" | "next";
@@ -10,27 +11,49 @@ function stateOf(i: number, razbor: Razbor): State {
   return i === current ? "now" : "next";
 }
 
-/** Готовность в процентах: шаги дают опорные точки, рисование растёт по числу готовых картинок. */
-function progressOf(razbor: Razbor): number {
-  if (razbor.status === "succeeded" || razbor.step === "done") return 100;
-  if (razbor.step === "check") return 8;
-  if (razbor.step === "analysis") return 25;
-  const share = razbor.images_total > 0 ? razbor.images_done / razbor.images_total : 0;
-  return Math.min(95, Math.round(35 + share * 60));
+/** Опорные точки готовности: что уже точно сделано (floor) и до какой отметки можно ползти, пока ждём следующий шаг (ceil). */
+function milestonesOf(razbor: Razbor): { floor: number; ceil: number } {
+  if (razbor.status === "succeeded" || razbor.step === "done") return { floor: 100, ceil: 100 };
+  if (razbor.step === "check") return { floor: 3, ceil: 20 };
+  if (razbor.step === "analysis") return { floor: 20, ceil: 34 };
+  const total = Math.max(razbor.images_total, 1);
+  const per = 60 / total;
+  const floor = 35 + razbor.images_done * per;
+  return { floor: Math.round(floor), ceil: Math.min(97, Math.round(floor + per - 1)) };
 }
 
-/** Экран ожидания: четыре шага, счётчик картинок и готовые картинки по мере появления. */
+/** Плавная готовность: каждую секунду прибавляем немного, не обгоняя следующий шаг и никогда не откатываясь назад. */
+export function useSmoothProgress(razbor: Razbor): number {
+  const { floor, ceil } = milestonesOf(razbor);
+  const [shown, setShown] = useState(floor);
+  useEffect(() => {
+    setShown((v) => Math.max(v, floor));
+    if (floor >= 100) return;
+    const timer = setInterval(() => {
+      setShown((v) => {
+        const base = Math.max(v, floor);
+        if (base >= ceil) return base;
+        return Math.min(ceil, base + Math.max(0.25, (ceil - base) * 0.05));
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [floor, ceil]);
+  return Math.round(shown);
+}
+
+/** Экран ожидания: плавная полоса готовности, четыре шага и счётчик картинок. Сами картинки показываем только в готовом разборе. */
 export function RazborProgress({
-  orderId,
   razbor,
   stalled,
   recheck,
 }: {
+  /** Заказ: сейчас не нужен экрану, оставлен для вызывающего кода. */
   orderId: string;
   razbor: Razbor;
   stalled: boolean;
   recheck: () => void;
 }) {
+  const percent = useSmoothProgress(razbor);
   if (razbor.status === "failed") {
     return (
       <div className="flex flex-col items-center" role="alert">
@@ -49,7 +72,6 @@ export function RazborProgress({
     );
   }
 
-  const percent = progressOf(razbor);
   const DOTS = ["bg-yellow", "bg-lilac", "bg-mint", "bg-pink-soft"];
   return (
     <div className="flex w-full flex-col items-center">
@@ -75,7 +97,7 @@ export function RazborProgress({
           aria-valuenow={percent}
           className="h-5 flex-1 overflow-hidden rounded-pill border-heavy border-ink bg-card"
         >
-          <div className="h-full rounded-pill bg-pop transition-all duration-700" style={{ width: `${percent}%` }} />
+          <div className="h-full rounded-pill bg-pop transition-all duration-1000 ease-linear" style={{ width: `${percent}%` }} />
         </div>
         <span className="w-12 text-right text-control font-extrabold">{percent}%</span>
       </div>
@@ -114,21 +136,6 @@ export function RazborProgress({
           );
         })}
       </ol>
-      {razbor.image_variants.length > 0 && (
-        <ul className="mt-6 grid w-full grid-cols-4 gap-2" aria-label="Готовые картинки">
-          {razbor.image_variants.map((v, n) => (
-            <li key={v}>
-              {/* Картинка отдаётся владельцу заказа через подписанную ссылку. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={razborImageUrl(orderId, v)}
-                alt={`Готовая картинка ${n + 1}`}
-                className="aspect-photo w-full rounded-media border-control border-ink bg-media object-cover"
-              />
-            </li>
-          ))}
-        </ul>
-      )}
       {stalled && (
         <div className="mt-5 flex flex-col items-center">
           <p className="text-sm text-muted">

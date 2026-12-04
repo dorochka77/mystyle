@@ -1,11 +1,13 @@
 "use client";
 import { ErrorText } from "@/shared/ui/ErrorText";
 /* eslint-disable @next/next/no-img-element -- private normalized source, cookie authorized */
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { uploadPhoto, precheck, ACCEPTED_TYPES } from "@/features/order/photos";
 import type { PhotoVariable } from "@/features/order/product-fields";
 import { FileUpload } from "@/shared/ui/FileUpload";
-import { checkFace, FACE_MESSAGES } from "@/features/order/face";
+import { checkFace, FACE_MESSAGES, warmFaceDetector } from "@/features/order/face";
+import { PhotoSilhouette } from "@/features/order/PhotoSilhouette";
+import { cx } from "@/shared/ui/styles";
 
 export function PhotoFieldInput({
   field,
@@ -26,16 +28,17 @@ export function PhotoFieldInput({
   const errorId = `${id}-error`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function add(files: File[]) {
+  useEffect(() => warmFaceDetector(), []);
+  async function add(files: File[], replace = false) {
     if (!files.length || busy || disabled) return;
-    if (files.length + value.length > field.count)
+    if (!replace && files.length + value.length > field.count)
       return setError(`Можно добавить ещё ${field.count - value.length} фото. Всего нужно ${field.count}.`);
     const problem = files.map(precheck).find(Boolean);
     if (problem) return setError(problem);
     setBusy(true);
     onBusy?.(true);
     setError(null);
-    const next = [...value];
+    const next = replace ? [] : [...value];
     for (const file of files) {
       const result = await uploadPhoto(file);
       if (!result.ok) {
@@ -53,7 +56,7 @@ export function PhotoFieldInput({
       }
       next.push(result.photo.id);
     }
-    onChange(next);
+    if (!replace || next.length) onChange(next);
     setBusy(false);
     onBusy?.(false);
   }
@@ -61,6 +64,73 @@ export function PhotoFieldInput({
     const next = [...value];
     [next[index], next[index + step]] = [next[index + step]!, next[index]!];
     onChange(next);
+  }
+  const pickerLabel = field.label.toLowerCase() === "фото" ? "Выбрать фото" : `Выбрать фото: ${field.label}`;
+  if (field.count === 1) {
+    const photoId = value[0];
+    const locked = busy || disabled;
+    return (
+      <div className="flex flex-col items-center gap-3">
+        <p id={statusId} role="status" className="sr-only">
+          {value.length} / 1 фото.{busy && " Загружаем и проверяем лицо…"}
+        </p>
+        <label
+          className={cx(
+            "relative grid aspect-photo w-full max-w-64 place-items-center overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop transition-transform",
+            !photoId && "border-dashed",
+            locked ? "cursor-wait" : "cursor-pointer hover:-translate-y-0.5",
+          )}
+        >
+          <input
+            type="file"
+            className="sr-only"
+            accept={ACCEPTED_TYPES.join(",")}
+            disabled={locked}
+            aria-label={pickerLabel}
+            aria-describedby={[statusId, error && errorId].filter(Boolean).join(" ")}
+            aria-invalid={Boolean(error) || undefined}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              if (files.length) void add(files.slice(0, 1), true);
+            }}
+          />
+          {photoId ? (
+            <img
+              src={`/api/photos/${photoId}/image`}
+              alt={`${field.label}, фото 1`}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : (
+            <span className="flex flex-col items-center gap-3 px-4 text-center">
+              <PhotoSilhouette className="w-28 text-ink opacity-20" />
+              <span className="font-extrabold">Нажмите, чтобы загрузить фото</span>
+              <span className="text-caption text-muted">JPG, PNG, WEBP или HEIC, лицо анфас</span>
+            </span>
+          )}
+          {busy && (
+            <span className="absolute inset-0 grid place-items-center bg-paper/80 text-sm font-extrabold">
+              Проверяем лицо…
+            </span>
+          )}
+        </label>
+        {photoId && (
+          <div className="flex gap-4 text-sm font-extrabold">
+            <span className="text-muted">Нажмите на фото, чтобы заменить</span>
+            <button
+              type="button"
+              disabled={locked}
+              aria-label={`Удалить фото 1 ${field.label}`}
+              className="underline underline-offset-2"
+              onClick={() => onChange([])}
+            >
+              Удалить
+            </button>
+          </div>
+        )}
+        {error && <ErrorText id={errorId}>{error}</ErrorText>}
+      </div>
+    );
   }
   return (
     <div className="space-y-2">

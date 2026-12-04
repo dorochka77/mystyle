@@ -29,7 +29,7 @@ function stubApi(razbor: unknown, status = 200) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("идёт рисование: четыре шага, счётчик картинок и готовые картинки", async () => {
+test("идёт рисование: четыре шага, счётчик картинок, сами картинки до готовности не показываем", async () => {
   stubApi({
     status: "running",
     step: "draw",
@@ -44,7 +44,10 @@ test("идёт рисование: четыре шага, счётчик кар�
   expect(screen.getByText("Проверяем фото").closest("li")).toHaveAttribute("data-state", "done");
   expect(screen.getByText(/Рисуем стрижки/).closest("li")).toHaveAttribute("data-state", "now");
   expect(screen.getByText(/Собираем разбор/).closest("li")).toHaveAttribute("data-state", "next");
-  expect(screen.getAllByRole("img")).toHaveLength(3);
+  expect(screen.queryAllByRole("img")).toHaveLength(0);
+  const bar = screen.getByRole("progressbar");
+  expect(Number(bar.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(61);
+  expect(Number(bar.getAttribute("aria-valuenow"))).toBeLessThan(70);
   expect(screen.queryByText("Делаем разбор")).not.toBeInTheDocument();
 });
 

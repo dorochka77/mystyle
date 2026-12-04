@@ -54,7 +54,7 @@ def build_deps(session: Session) -> Deps:
             analyze=engine.analyze,
             draw=drawer,
             save_image=save_image,
-            max_parallel=6,
+            max_parallel=12,
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
             cleanup_sources=cleanup_sources,
             make_portrait=make_portrait,

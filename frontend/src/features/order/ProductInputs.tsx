@@ -34,7 +34,7 @@ export function ProductInputs({
         if (field.type === "photo")
           return setPhotoInputs ? (
             <fieldset key={field.key} className={formLabel}>
-              <legend>
+              <legend className={field.count === 1 ? "sr-only" : undefined}>
                 {field.label}
                 {field.required === false ? " (необязательно)" : ""}
               </legend>

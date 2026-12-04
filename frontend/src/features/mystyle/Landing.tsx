@@ -34,19 +34,19 @@ export function Landing() {
         <section className="grid items-center gap-10 pt-6 pb-12 md:grid-cols-2 md:pt-12 md:pb-16">
           <div>
           <p className="eyebrow">Персональный разбор по одной фотографии</p>
-          <h1 className="mt-3 max-w-3xl font-display text-feature leading-display uppercase md:text-hero">
-            Какие <span className="rounded-media bg-pop px-2 box-decoration-clone">стрижки и цвета</span> идут именно вам
+          <h1 className="mt-3 max-w-3xl font-display text-feature leading-hero uppercase md:text-hero">
+            Какие <span className="rounded-media bg-pop px-2 py-0.5 box-decoration-clone">стрижки и цвета</span> идут именно вам
           </h1>
           <p className="mt-5 text-lead font-semibold md:max-w-intro">
             Загрузите одно фото и получите разбор с картинками: стрижки показаны на вашем лице.
             Для женщин и мужчин.
           </p>
-          <div>
+          <div className="flex justify-center md:justify-start">
             <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>
               Сделать разбор
             </a>
           </div>
-          <p className="mt-3 text-caption font-medium text-muted">
+          <p className="mt-3 text-center text-caption font-medium text-muted md:text-left">
             Результат откроется после оплаты. Исходное фото удаляем после обработки.
           </p>
           </div>
@@ -82,9 +82,11 @@ export function Landing() {
               </li>
             ))}
           </ol>
-          <a href={RAZBOR_PATH} className={cx("mt-8 inline-flex", primaryButton)}>
-            Загрузить фото
-          </a>
+          <div className="mt-8 flex justify-center">
+            <a href={RAZBOR_PATH} className={cx("inline-flex", primaryButton)}>
+              Загрузить фото
+            </a>
+          </div>
         </section>
       </main>
 

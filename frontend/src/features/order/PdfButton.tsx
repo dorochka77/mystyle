@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { cx, outlineButton } from "@/shared/ui/styles";
+import { cx, primaryButton } from "@/shared/ui/styles";
 
 const NAME = "myfacestyle-razbor.pdf";
 
@@ -37,7 +37,7 @@ export function PdfButton({ href }: { href: string }) {
   };
 
   return (
-    <a href={href} download={NAME} onClick={onClick} className={cx("mt-4 inline-block print:hidden", outlineButton)}>
+    <a href={href} download={NAME} onClick={onClick} className={cx("mx-auto mt-6 flex w-fit print:hidden", primaryButton)}>
       Скачать PDF
     </a>
   );

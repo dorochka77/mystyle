@@ -69,11 +69,11 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
       <Section title={`Цветотип: ${text(color.name)}`}>
         {text(color.signs) && <p className="mt-2 text-sm">{text(color.signs)}</p>}
         {palette.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-3" aria-label="Ваша палитра">
+          <ul className="mx-auto mt-4 grid max-w-md grid-cols-3 justify-items-center gap-x-2 gap-y-4 sm:grid-cols-4" aria-label="Ваша палитра">
             {palette.map((c, i) => (
-              <li key={i} className="flex w-20 flex-col items-center gap-1 text-center text-xs">
+              <li key={i} className="flex w-24 flex-col items-center gap-1 text-center text-xs leading-tight">
                 <span
-                  className="size-12 rounded-pill border-heavy border-ink"
+                  className="size-14 rounded-pill border-heavy border-ink"
                   style={{ backgroundColor: text(c.hex) }}
                 />
                 {text(c.name_ru)}

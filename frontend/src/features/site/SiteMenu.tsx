@@ -29,7 +29,7 @@ export function SiteMenu() {
   const [href, label] = inside ? ["/account", "Мои разборы"] : ["/login", "Войти"];
   return (
     <nav aria-label="Разделы" className="text-sm font-semibold">
-      <a href={href} className="underline-offset-4 hover:underline">{label}</a>
+      <a href={href} className="inline-flex rounded-pill border-control border-ink bg-card px-4 py-1.5 font-extrabold shadow-pop-sm hover:bg-highlight">{label}</a>
     </nav>
   );
 }

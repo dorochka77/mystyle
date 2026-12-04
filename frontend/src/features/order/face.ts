@@ -36,6 +36,14 @@ function loadDetector(): Promise<FaceDetector | null> {
   return detector;
 }
 
+/** Заранее подгружаем детектор, пока человек выбирает фото: проверка после загрузки не ждёт сеть. */
+export function warmFaceDetector(): void {
+  if (typeof window === "undefined") return;
+  const start = () => void loadDetector();
+  if ("requestIdleCallback" in window) window.requestIdleCallback(start, { timeout: 3000 });
+  else setTimeout(start, 1500);
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();

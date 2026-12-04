@@ -44,8 +44,10 @@ h2{font-family:Unbounded,sans-serif;font-weight:700;font-size:14pt;margin:0 0 3m
 .top .txt{flex:1}
 .sub{font-size:10pt;color:#4a3d52}
 .big{font-family:Unbounded,sans-serif;font-weight:600;font-size:14pt;line-height:1.25;margin:2mm 0 4mm}
-.sw{display:inline-block;margin:0 4mm 2.5mm 0;font-size:9.5pt;white-space:nowrap}
-.sw i{width:9mm;height:9mm;border-radius:2mm;border:1.5px solid #1b1320;display:inline-block;vertical-align:middle;margin-right:2mm}
+.sws{width:100%}
+.sw{display:inline-block;box-sizing:border-box;width:25%;padding-right:3mm;margin:0 0 3mm;vertical-align:top;font-size:9pt;line-height:1.2}
+.sw i{float:left;width:9mm;height:9mm;border-radius:2mm;border:1.5px solid #1b1320;display:block;margin-right:2mm}
+.sw span{display:block;min-height:9mm;padding-top:0.5mm;overflow:hidden}
 .row{display:flex;gap:6mm;flex-wrap:wrap}
 .row figure{width:calc(50% - 3mm)}
 .row3 figure{width:calc(33.333% - 4mm)}
@@ -56,8 +58,11 @@ figcaption{margin-top:2mm;font-size:9.5pt}
 figcaption b{display:block;font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt;margin-bottom:1mm}
 .box{border:2px solid #1b1320;border-radius:4mm;padding:4mm 5mm;background:#fff;margin-bottom:4mm;font-size:10pt}
 .box b{font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt}
-.grid{width:100%;border-collapse:separate;border-spacing:3mm 2.5mm;margin:0 -3mm}
-.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:9pt;text-align:left;vertical-align:bottom}
+.grid{border-collapse:separate;border-spacing:3mm 2.5mm;margin:0 -3mm;table-layout:fixed}
+.grid col.c{width:30mm}
+.grid col.s{width:38mm}
+.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;line-height:1.2;text-align:left;vertical-align:top;height:11mm;overflow:hidden}
+.grid td{vertical-align:middle;padding:0}
 .grid th i{width:5mm;height:5mm;border-radius:99px;border:1.5px solid #1b1320;display:inline-block;vertical-align:middle;margin-right:1.5mm}
 .grid td.cut{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;width:30mm;vertical-align:middle}
 .grid img{width:38mm;height:50.6mm;object-fit:cover;border:2px solid #1b1320;border-radius:3mm;display:block}
@@ -100,7 +105,7 @@ def _fig(img: str | None, title: str, text: str) -> str:
 def _swatches(items: list[dict[str, Any]]) -> str:
     return "".join(
         f'<span class="sw"><i style="background:{_color(p.get("hex"))}"></i>'
-        f"{_e(str(p.get('name_ru', '')).lower())}</span>"
+        f"<span>{_e(str(p.get('name_ru', '')).lower())}</span></span>"
         for p in items
     )
 
@@ -154,6 +159,7 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
         f'<th><i style="background:{_color(c.get("hex"))}"></i>{_e(c.get("name", ""))}</th>'
         for c in shades
     )
+    cols = '<col class="s">' * len(shades)
     rows = "".join(
         f"<tr><td class='cut'>{_e(h.get('name', ''))}</td>"
         + "".join(
@@ -204,7 +210,7 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
     looks_page = (
         f"""<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Стрижки в твоих оттенках</h1>
 <p class="sub" style="margin-bottom:3mm">Каждая стрижка в каждом из трёх оттенков, которые тебе идут.</p>
-<table class="grid"><tr><th></th>{head}</tr>{rows}</table><p class="note">Страница 3 из 4.</p></section>"""
+<table class="grid"><colgroup><col class="c">{cols}</colgroup><tr><th></th>{head}</tr>{rows}</table><p class="note">Страница 3 из 4.</p></section>"""
         if looks
         else ""
     )
@@ -216,8 +222,8 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
 <div class="top"><img src="{face_uri}"><div class="txt"><p class="big">{_e(report.get("summary"))}</p>
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{shape_note} {_e(face.get("hair_rule"))}</div>
 <div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(str(color.get("signs", "")).rstrip("."))}.</div></div></div>
-<h2 style="margin-top:8mm">Твоя палитра</h2><div>{_swatches(_items(color.get("palette")))}</div>
-<h2 style="margin-top:4mm">С этими цветами будь осторожнее</h2><div>{_swatches(_items(color.get("avoid")))}</div>
+<h2 style="margin-top:8mm">Твоя палитра</h2><div class="sws">{_swatches(_items(color.get("palette")))}</div>
+<h2 style="margin-top:4mm">С этими цветами будь осторожнее</h2><div class="sws">{_swatches(_items(color.get("avoid")))}</div>
 <p class="sub" style="margin-top:2mm;font-size:9pt">Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.</p>
 <p class="note">{foot} Страница 1 из {total}.</p></section>
 <section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из {total}.</p></section>
