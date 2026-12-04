@@ -61,14 +61,13 @@ figcaption{margin-top:2mm;font-size:9.5pt}
 figcaption b{display:block;font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt;margin-bottom:1mm}
 .box{border:2px solid #1b1320;border-radius:4mm;padding:4mm 5mm;background:#fff;margin-bottom:4mm;font-size:10pt}
 .box b{font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt}
-.grid{border-collapse:separate;border-spacing:3mm 2.5mm;margin:0 -3mm;table-layout:fixed}
+.grid{border-collapse:separate;border-spacing:3mm 2.5mm;margin:0 -3mm;table-layout:fixed;width:calc(100% + 6mm)}
 .grid col.c{width:30mm}
-.grid col.s{width:38mm}
-.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;line-height:1.2;text-align:left;vertical-align:top;height:11mm;overflow:hidden}
-.grid td{vertical-align:middle;padding:0}
+.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;line-height:1.2;text-align:center;vertical-align:top;height:11mm;overflow:hidden}
+.grid td{vertical-align:middle;padding:0;text-align:center}
 .grid th i{width:5mm;height:5mm;border-radius:99px;border:1.5px solid #1b1320;display:inline-block;vertical-align:middle;margin-right:1.5mm}
-.grid td.cut{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;width:30mm;vertical-align:middle}
-.grid img{width:38mm;height:50.6mm;object-fit:cover;border:2px solid #1b1320;border-radius:3mm;display:block}
+.grid td.cut{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;width:30mm;vertical-align:middle;text-align:left}
+.grid img{width:38mm;height:50.6mm;object-fit:cover;border:2px solid #1b1320;border-radius:3mm;display:block;margin:0 auto}
 .shade{display:flex;gap:4mm;align-items:flex-start;margin-bottom:3mm}
 .shade i{flex:none;width:10mm;height:10mm;border-radius:99px;border:1.5px solid #1b1320;display:block}
 .note{position:absolute;left:14mm;right:14mm;bottom:9mm;font-size:8pt;color:#6b5d72}

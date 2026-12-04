@@ -397,7 +397,7 @@ def get_order_razbor_pdf(
     """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
     src = razbor_pdf_source(session, order_id, Viewer(user_id, draft))
     # v2: в PDF появились образы и макияж, старые копии не подходят.
-    cache_key = f"orders/{order_id}/razbor/razbor-v2.pdf"
+    cache_key = f"orders/{order_id}/razbor/razbor-v3.pdf"
     try:
         pdf = storage.get(cache_key)
     except ObjectNotFoundError:
