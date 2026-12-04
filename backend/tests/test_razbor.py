@@ -166,3 +166,61 @@ def test_second_claim_does_nothing() -> None:
     called: list[str] = []
     process_report(repo, _deps(check_photo=lambda d: called.append("x") or None), repo.report.id)
     assert called == []
+
+
+def _looks() -> Analysis:
+    return Analysis(
+        report={"face": "oval"},
+        jobs=[
+            DrawJob("cut_lob", "lob"),
+            DrawJob("look_lob__honey", "honey", base="cut_lob", fallback="lob honey"),
+        ],
+    )
+
+
+def test_recolor_paints_over_the_drawn_cut_with_cheap_model() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+    seen: list[tuple[bytes, str]] = []
+
+    def recolor(data: bytes, prompt: str) -> Drawn:
+        seen.append((data, prompt))
+        return Drawn(b"recolored", 97)
+
+    process_report(repo, _deps(analyze=lambda d: _looks(), recolor=recolor), repo.report.id)
+    assert repo.report.status == "succeeded"
+    assert seen == [(b"img-lob", "honey")]
+    assert repo.report.cost_kopecks == 194 + 97
+
+
+def test_failed_recolor_falls_back_to_main_model_from_photo() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+    drawn: list[tuple[bytes, str]] = []
+
+    def draw(data: bytes, prompt: str) -> Drawn:
+        drawn.append((data, prompt))
+        return Drawn(b"img", 194)
+
+    def recolor(data: bytes, prompt: str) -> Drawn:
+        raise RuntimeError("cheap model down")
+
+    deps = _deps(analyze=lambda d: _looks(), draw=draw, recolor=recolor)
+    process_report(repo, deps, repo.report.id)
+    assert repo.report.status == "succeeded"
+    assert (b"photo", "lob honey") in drawn
+
+
+def test_failed_cut_fails_its_recolors_too() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+
+    def draw(data: bytes, prompt: str) -> Drawn:
+        raise RuntimeError("down")
+
+    process_report(repo, _deps(analyze=lambda d: _looks(), draw=draw), repo.report.id)
+    assert repo.report.status == "failed"
+    assert (repo.report.error or "") == "draw_failed:cut_lob,look_lob__honey"

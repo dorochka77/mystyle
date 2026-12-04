@@ -156,7 +156,12 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
     jobs = [DrawJob(f"cut_{h['id']}", cut_prompt(cuts[h["id"]], male)) for h in a["haircuts"]]
     jobs += [DrawJob(f"beard_{b['id']}", beard_prompt(beards[b["id"]])) for b in beard_list]
     jobs += [
-        DrawJob(look_key(h["id"], c["id"]), look_prompt(cuts[h["id"]], colors[c["id"]], male))
+        DrawJob(
+            look_key(h["id"], c["id"]),
+            recolor_prompt(colors[c["id"]], male),
+            base=f"cut_{h['id']}",
+            fallback=look_prompt(cuts[h["id"]], colors[c["id"]], male),
+        )
         for c in a["hair_colors"]
         for h in a["haircuts"]
     ]
@@ -205,6 +210,19 @@ def look_prompt(cut: dict[str, Any], color: dict[str, Any], male: bool) -> str:
         f"{cut['description']} Hair colour: {_words(color['id'])} ({color['hex']}), "
         "clearly visible but natural looking, not saturated, with slightly darker roots "
         "blended in."
+    )
+
+
+def recolor_prompt(color: dict[str, Any], male: bool) -> str:
+    """Для дешёвой модели: та же картинка, меняется только цвет волос."""
+    hexv = color["hex"]
+    return (
+        f"Edit this photo. Keep the same {_who(male)}: identical face, facial features, skin, "
+        "expression, pose, clothing, lighting, background and the exact same hairstyle, "
+        f"haircut shape and length. Change only the hair colour to {_words(color['id'])} "
+        f"({hexv}). Match this shade: keep it exactly as light or as dark as {hexv}, "
+        "dark brown shades stay brown, not black. Clearly visible but natural looking, "
+        "not saturated, with slightly darker roots blended in. Photorealistic, same framing."
     )
 
 

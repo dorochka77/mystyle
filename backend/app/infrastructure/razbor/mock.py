@@ -53,8 +53,8 @@ def analyze(data: bytes) -> Analysis:
     jobs = [
         DrawJob("cut_mock_a", "a"),
         DrawJob("cut_mock_b", "b"),
-        DrawJob("look_mock_a__mock_c", "ac"),
-        DrawJob("look_mock_b__mock_c", "bc"),
+        DrawJob("look_mock_a__mock_c", "ac", base="cut_mock_a"),
+        DrawJob("look_mock_b__mock_c", "bc", base="cut_mock_b"),
     ]
     return Analysis(report=dict(CANNED), jobs=jobs, cost_kopecks=0)
 

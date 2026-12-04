@@ -3,7 +3,7 @@
 import logging
 import uuid
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -26,6 +26,10 @@ class DrawJob:
 
     key: str
     prompt: str
+    # Перекраска: рисуем не с исходного фото, а поверх готовой картинки base дешёвой моделью.
+    # Если она не справилась, fallback рисуется основной моделью с исходного фото.
+    base: str | None = None
+    fallback: str | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,8 @@ class Deps:
     draw: Callable[[bytes, str], Drawn]
     save_image: Callable[[str, bytes], None]
     max_parallel: int = 4
+    # Дешёвая модель для перекрасок; без неё перекраски рисуются основной моделью.
+    recolor: Callable[[bytes, str], Drawn] | None = None
     notify: Callable[[Order], None] | None = None
     cleanup_sources: Callable[[Order], None] | None = None
 
@@ -61,6 +67,17 @@ def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
     except Exception:
         log.warning("razbor draw retry variant=%s", job.key, exc_info=True)
         return deps.draw(photo, job.prompt)
+
+
+def _recolor(deps: Deps, photo: bytes, base: bytes, job: DrawJob) -> Drawn:
+    """Перекраска готовой стрижки дешёвой моделью, при сбое основная модель с исходного фото."""
+    if deps.recolor is not None:
+        try:
+            return deps.recolor(base, job.prompt)
+        except Exception:
+            log.warning("razbor recolor failed variant=%s", job.key, exc_info=True)
+    full = DrawJob(job.key, job.fallback or job.prompt)
+    return _draw_once_more(deps, photo, full)
 
 
 def image_key(order_id: uuid.UUID, variant: str) -> str:
@@ -135,23 +152,37 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     keys: dict[str, str] = {}
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
+    waiting: dict[str, list[DrawJob]] = {}
+    for j in analysis.jobs:
+        if j.base is not None:
+            waiting.setdefault(j.base, []).append(j)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(_draw_once_more, deps, data, j): j for j in analysis.jobs}
-        for f in as_completed(futures):
-            job = futures[f]
-            try:
-                drawn = f.result()
-                key = image_key(order.id, job.key)
-                deps.save_image(key, drawn.data)
-            except Exception:
-                log.exception("razbor draw failed order=%s variant=%s", order.id, job.key)
-                failed.append(job.key)
-                continue
-            keys[job.key] = key
-            r.images_done = len(keys)
-            r.image_keys = dict(keys)
-            r.cost_kopecks += drawn.cost_kopecks
-            session.commit()
+        futures: dict[Future[Drawn], DrawJob] = {
+            pool.submit(_draw_once_more, deps, data, j): j for j in analysis.jobs if j.base is None
+        }
+        while futures:
+            done, _ = wait(futures, return_when=FIRST_COMPLETED)
+            for f in done:
+                job = futures.pop(f)
+                try:
+                    drawn = f.result()
+                    key = image_key(order.id, job.key)
+                    deps.save_image(key, drawn.data)
+                except Exception:
+                    log.exception("razbor draw failed order=%s variant=%s", order.id, job.key)
+                    failed.append(job.key)
+                    failed.extend(k.key for k in waiting.pop(job.key, []))
+                    continue
+                for child in waiting.pop(job.key, []):
+                    futures[pool.submit(_recolor, deps, data, drawn.data, child)] = child
+                keys[job.key] = key
+                r.images_done = len(keys)
+                r.image_keys = dict(keys)
+                r.cost_kopecks += drawn.cost_kopecks
+                session.commit()
+    # Перекраска без своей стрижки в ответе модели: такого быть не должно, но разбор не теряем.
+    for orphans in waiting.values():
+        failed.extend(k.key for k in orphans)
     if failed:
         # Неполный разбор не отдаём: решает человек (возврат или повтор вручную).
         _fail(session, r, order, "draw_failed:" + ",".join(sorted(failed)))

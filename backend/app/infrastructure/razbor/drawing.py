@@ -9,6 +9,8 @@ from PIL import Image
 from app.application.razbor.service import Drawn
 
 MODEL = "bytedance-seed/seedream-5-0-flash"
+# Перекраска готовой стрижки: около 0,97 ₽, проба 2026-12-04 на трёх оттенках.
+RECOLOR_MODEL = "black-forest-labs/flux-3-image-klein"
 URL = "https://routerai.ru/api/v1/images"
 SEND_SIDE = 1600
 TIMEOUT_S = 200.0
@@ -29,7 +31,10 @@ def _prepare(photo: bytes) -> str:
 
 
 class SeedreamDrawer:
-    def __init__(self, api_key: str, client: httpx.Client | None = None) -> None:
+    def __init__(
+        self, api_key: str, client: httpx.Client | None = None, model: str = MODEL
+    ) -> None:
+        self._model = model
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._client = client or httpx.Client(timeout=TIMEOUT_S)
         self._cache: tuple[bytes, str] | None = None
@@ -42,7 +47,7 @@ class SeedreamDrawer:
             image = _prepare(photo)
             self._cache = (photo, image)
         body = {
-            "model": MODEL,
+            "model": self._model,
             "prompt": prompt,
             "n": 1,
             "aspect_ratio": "3:4",

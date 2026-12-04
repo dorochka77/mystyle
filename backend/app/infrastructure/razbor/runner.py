@@ -18,7 +18,7 @@ def build_deps() -> Deps:
 
     if s.generation_provider == "routerai":
         assert s.routerai_api_key is not None
-        from app.infrastructure.razbor.drawing import SeedreamDrawer
+        from app.infrastructure.razbor.drawing import RECOLOR_MODEL, SeedreamDrawer
         from app.infrastructure.razbor.engine_adapter import RazborEngine
 
         key = s.routerai_api_key.get_secret_value()
@@ -31,6 +31,7 @@ def build_deps() -> Deps:
             draw=drawer,
             save_image=save_image,
             max_parallel=6,
+            recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
         )
     return Deps(
         load_photo=load_photo,

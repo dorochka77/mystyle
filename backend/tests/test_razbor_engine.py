@@ -18,6 +18,9 @@ def test_ответ_модели_собирается_в_отчёт_и_зада�
     assert all(len(k) <= 64 for k in keys)
     assert a.cost_kopecks == 12
     assert all("identical face" in j.prompt for j in a.jobs)
+    looks = [j for j in a.jobs if j.key.startswith("look_")]
+    assert all(j.base in keys and j.base.startswith("cut_") for j in looks)
+    assert all(j.fallback and "Hairstyle" in j.fallback for j in looks)
     shades = a.report["hair_colors"]
     assert isinstance(shades, list)
     assert all(s["hex"].startswith("#") and s["name"] for s in shades)
