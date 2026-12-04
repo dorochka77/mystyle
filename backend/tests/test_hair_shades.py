@@ -87,6 +87,8 @@ def test_lighter_whenever_possible(ctype: str, level: int) -> None:
     out = p.ensure_lighter(a, ctype, level)
     by = {c["id"]: c for c in p.HCOL}
     got = [by[c["id"]]["level"] for c in out["hair_colors"]]
+    if level >= p.BLONDE_LEVEL:
+        return
     if len(darkest) == 3 and any(level + 2 <= c["level"] <= level + 3 for c in pool):
         assert max(got) >= level + 2
     elif len(darkest) == 3 and any(level < c["level"] <= level + 3 for c in pool):
@@ -103,3 +105,11 @@ def test_mom_case_level4() -> None:
     out = p.ensure_lighter(a, "soft_summer", 4)
     by = {c["id"]: c for c in p.HCOL}
     assert max(by[c["id"]]["level"] for c in out["hair_colors"]) >= 6
+
+
+@pytest.mark.parametrize("ctype", list(p.CT))
+@pytest.mark.parametrize("level", [9, 10])
+def test_blonde_gets_nothing_lighter(ctype: str, level: int) -> None:
+    pool = p.shade_list(ctype, level)
+    assert len(pool) >= 3
+    assert all(c["level"] <= level for c in pool)

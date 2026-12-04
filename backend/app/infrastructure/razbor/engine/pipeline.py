@@ -144,6 +144,8 @@ def level_from_L(L):
 
 
 MAX_LEVEL_STEP = 3
+# с уровня 9 это уже блондинка: светлее родного не предлагаем
+BLONDE_LEVEL = 9
 
 
 def shade_list(ctype, level=None):
@@ -153,6 +155,8 @@ def shade_list(ctype, level=None):
     base = [c for c in HCOL if (ctype in c["seasons"] or c["id"] in t["hair_shade_ids"])]
     if not isinstance(level, (int, float)):
         return base
+    if level >= BLONDE_LEVEL:
+        base = [c for c in base if c["level"] <= level]
     near = [c for c in base if abs(c["level"] - level) <= MAX_LEVEL_STEP]
     if len(near) >= 3:
         return near
@@ -254,7 +258,7 @@ def ensure_lighter(a, ctype, level):
         or any(c.get("id") not in by for c in hc)
     ):
         return a
-    if any(by[c["id"]]["level"] >= level + 2 for c in hc):
+    if level >= BLONDE_LEVEL or any(by[c["id"]]["level"] >= level + 2 for c in hc):
         return a
     ids = [c["id"] for c in hc]
     pool = [c for c in shade_list(ctype, level) if c["id"] not in ids]
@@ -448,7 +452,7 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 {wear},
 "summary":"образ в трёх словах, до 60 знаков"}}
-Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. Один из трёх обязательно на 2 тона светлее родного, если такой есть в списке: светлый оттенок освежает лицо. Не бери все три темнее родного. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. Один из трёх обязательно на 2 тона светлее родного, если такой есть в списке: светлый оттенок освежает лицо. Не бери все три темнее родного. Исключение: если родной уровень 9 или 10, это блондинка, светлее родного не предлагай. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
 def validate(a, gender="female", shape_id=None, types=None):
