@@ -24,5 +24,12 @@ def test_no_neon_in_techniques() -> None:
 
 def test_banal_styles_removed_cascade_kept() -> None:
     ids = {c["id"] for c in p.HC}
-    assert {"cascade", "long_waves", "layered_medium", "italian_bob", "bixie"} <= ids
-    assert not ids & {"high_pony", "sleek_back", "messy_bun_top", "low_ponytail_side"}
+    assert {"cascade", "long_waves", "layered_medium", "italian_bob"} <= ids
+    assert not ids & {
+        "high_pony",
+        "sleek_back",
+        "messy_bun_top",
+        "low_ponytail_side",
+        "wolf_cut",
+        "bixie",
+    }

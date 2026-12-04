@@ -278,31 +278,6 @@
     "why": "Слои у лица смягчают скулы и челюсть."
   },
   {
-    "id": "wolf_cut",
-    "name_ru": "Вулф-кат",
-    "category": "cut",
-    "length": "medium",
-    "textures": [
-      "straight",
-      "wavy",
-      "curly"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "square",
-      "heart",
-      "diamond",
-      "oblong"
-    ],
-    "avoid_face_shapes": [
-      "round"
-    ],
-    "effort": 2,
-    "ok_for_thin_hair": false,
-    "description": "Короткие верхние слои, длинные концы.",
-    "why": "Объём наверху и рваные края отвлекают от острых линий."
-  },
-  {
     "id": "butterfly_cut",
     "name_ru": "Баттерфляй",
     "category": "cut",
@@ -737,30 +712,6 @@
     "ok_for_thin_hair": true,
     "description": "Объёмный боб чуть ниже подбородка, мягкие округлые концы и лёгкий изгиб внутрь.",
     "why": "Объём на уровне скул и мягкая линия делают черты нежнее."
-  },
-  {
-    "id": "bixie",
-    "name_ru": "Бикси",
-    "category": "cut",
-    "length": "short",
-    "textures": [
-      "straight",
-      "wavy"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "heart",
-      "diamond",
-      "square"
-    ],
-    "avoid_face_shapes": [
-      "oblong",
-      "round"
-    ],
-    "effort": 2,
-    "ok_for_thin_hair": true,
-    "description": "Нечто среднее между пикси и бобом: лёгкие длинные слои, открытая шея.",
-    "why": "Воздушные слои у лица смягчают скулы и подчёркивают глаза."
   },
   {
     "id": "birkin_bangs_long",
