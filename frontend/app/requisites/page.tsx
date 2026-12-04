@@ -3,7 +3,7 @@ import { LegalPage, Req } from "@/features/legal/LegalPage";
 import { OPERATOR } from "@/features/legal/legal";
 
 export const metadata: Metadata = {
-  title: "Реквизиты — myfacevideo",
+  title: "Реквизиты — MyFace Style",
 };
 
 const ROWS = [

@@ -5,7 +5,7 @@ import { YM_ID } from "@/features/analytics/metrika";
 import { strongLink } from "@/shared/ui/styles";
 
 export const metadata: Metadata = {
-  title: "Политика cookie — myfacevideo",
+  title: "Политика cookie — MyFace Style",
 };
 
 const COOKIES = [
@@ -21,7 +21,7 @@ export default function CookiesPage() {
     <LegalPage title="Политика cookie">
       <p>
         Cookie — небольшие файлы, которые сайт сохраняет в браузере. Здесь
-        написано, какие cookie ставит сайт myfacevideo (далее — Сайт) и зачем.
+        написано, какие cookie ставит сайт MyFace Style (далее — Сайт) и зачем.
       </p>
 
       <h2>1. Какие cookie мы используем</h2>

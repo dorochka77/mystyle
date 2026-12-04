@@ -394,5 +394,5 @@ def test_login_code_mail_has_branded_html() -> None:
     assert mail.html is not None
     for d in "369124":
         assert f">{d}</div>" in mail.html
-    assert "https://myfacevideo.ru/mail/logo.png" in mail.html
+    assert "https://myfacestyle.ru/mail/logo.png" in mail.html
     assert "Videograph" not in mail.html + mail.text + mail.subject

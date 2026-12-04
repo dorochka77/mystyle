@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 // Ссылка личная: поисковикам её не показываем.
 export const metadata: Metadata = {
-  title: "Видеоролик — myfacevideo",
+  title: "Разбор — MyFace Style",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

@@ -8,6 +8,7 @@ const razbor: Razbor = {
   step: "done",
   images_done: 2,
   images_total: 2,
+  expired: false,
   image_variants: ["cut_bob", "color_honey"],
   report: {
     summary: "Мягкий светлый образ",

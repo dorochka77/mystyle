@@ -5,7 +5,7 @@ from html import escape
 from typing import Protocol
 
 BRAND = "MyFace Style"
-SITE = "https://myfacevideo.ru"
+SITE = "https://myfacestyle.ru"
 
 
 @dataclass(frozen=True)
