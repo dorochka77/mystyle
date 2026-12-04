@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.application.razbor.service import Analysis, DrawJob
+from app.infrastructure.razbor import techniques
 
 # Длинная сторона снимка для всех расчётов. Полноразмерное фото съедает до 2,3 ГБ памяти,
 # при 1280 пикселях пик около 500 МБ, а цвет кожи и форма лица те же.
@@ -111,14 +112,21 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         for b in (a.get("beards") or [])
         if b.get("id") in beards
     ]
+    picked = [colors[c["id"]] for c in a["hair_colors"]]
+    techs: list[dict[str, Any] | None] = (
+        [None] * len(picked) if male else list(techniques.pick(picked))
+    )
     shades = [
         {
             "id": c["id"],
             "name": colors[c["id"]]["name_ru"],
             "hex": colors[c["id"]]["hex"],
             "reason": c["reason"],
+            **(
+                {"technique": {"id": t["id"], "name": t["name_ru"], "note": t["note"]}} if t else {}
+            ),
         }
-        for c in a["hair_colors"]
+        for c, t in zip(a["hair_colors"], techs, strict=True)
     ]
     avoid = [
         {"id": h["id"], "name": cuts[h["id"]]["name_ru"], "reason": h.get("reason", "")}
@@ -158,11 +166,11 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
     jobs += [
         DrawJob(
             look_key(h["id"], c["id"]),
-            recolor_prompt(colors[c["id"]], male),
+            recolor_prompt(colors[c["id"]], male, t),
             base=f"cut_{h['id']}",
-            fallback=look_prompt(cuts[h["id"]], colors[c["id"]], male),
+            fallback=look_prompt(cuts[h["id"]], colors[c["id"]], male, t),
         )
-        for c in a["hair_colors"]
+        for c, t in zip(a["hair_colors"], techs, strict=True)
         for h in a["haircuts"]
     ]
     return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
@@ -204,16 +212,28 @@ def look_key(cut_id: str, color_id: str) -> str:
     return f"look_{cut_id}__{color_id}"
 
 
-def look_prompt(cut: dict[str, Any], color: dict[str, Any], male: bool) -> str:
+def _tech(tech: dict[str, Any] | None) -> str:
+    """Модная техника поверх оттенка: светлота и подтон задаёт оттенок, техника только игру."""
+    if not tech:
+        return ""
+    return (
+        f" Colouring technique: {tech['prompt']}. The base shade stays {{base}}, salon quality, "
+        "expensive looking, realistic."
+    )
+
+
+def look_prompt(
+    cut: dict[str, Any], color: dict[str, Any], male: bool, tech: dict[str, Any] | None = None
+) -> str:
     return (
         f"{_keep(male)} Hairstyle: {_words(cut['id'])}, {cut['length']} length. "
         f"{cut['description']} Hair colour: {_words(color['id'])} ({color['hex']}), "
         "clearly visible but natural looking, not saturated, with slightly darker roots "
-        "blended in."
+        "blended in." + _tech(tech).replace("{base}", color["hex"])
     )
 
 
-def recolor_prompt(color: dict[str, Any], male: bool) -> str:
+def recolor_prompt(color: dict[str, Any], male: bool, tech: dict[str, Any] | None = None) -> str:
     """Для дешёвой модели: та же картинка, меняется только цвет волос."""
     hexv = color["hex"]
     return (
@@ -222,7 +242,9 @@ def recolor_prompt(color: dict[str, Any], male: bool) -> str:
         f"haircut shape and length. Change only the hair colour to {_words(color['id'])} "
         f"({hexv}). Match this shade: keep it exactly as light or as dark as {hexv}, "
         "dark brown shades stay brown, not black. Clearly visible but natural looking, "
-        "not saturated, with slightly darker roots blended in. Photorealistic, same framing."
+        "not saturated, with slightly darker roots blended in."
+        + _tech(tech).replace("{base}", hexv)
+        + " Photorealistic, same framing."
     )
 
 

@@ -716,6 +716,124 @@
     "why": "Диагональ закрывает часть лба и скулу."
   },
   {
+    "id": "italian_bob",
+    "name_ru": "Итальянский боб",
+    "category": "cut",
+    "length": "short",
+    "textures": [
+      "straight",
+      "wavy"
+    ],
+    "fits_face_shapes": [
+      "oval",
+      "heart",
+      "oblong",
+      "diamond"
+    ],
+    "avoid_face_shapes": [
+      "round"
+    ],
+    "effort": 2,
+    "ok_for_thin_hair": true,
+    "description": "Объёмный боб чуть ниже подбородка, мягкие округлые концы и лёгкий изгиб внутрь.",
+    "why": "Объём на уровне скул и мягкая линия делают черты нежнее."
+  },
+  {
+    "id": "bixie",
+    "name_ru": "Бикси",
+    "category": "cut",
+    "length": "short",
+    "textures": [
+      "straight",
+      "wavy"
+    ],
+    "fits_face_shapes": [
+      "oval",
+      "heart",
+      "diamond",
+      "square"
+    ],
+    "avoid_face_shapes": [
+      "oblong",
+      "round"
+    ],
+    "effort": 2,
+    "ok_for_thin_hair": true,
+    "description": "Нечто среднее между пикси и бобом: лёгкие длинные слои, открытая шея.",
+    "why": "Воздушные слои у лица смягчают скулы и подчёркивают глаза."
+  },
+  {
+    "id": "birkin_bangs_long",
+    "name_ru": "Длинные с чёлкой Биркин",
+    "category": "cut",
+    "length": "long",
+    "textures": [
+      "straight",
+      "wavy"
+    ],
+    "fits_face_shapes": [
+      "oval",
+      "oblong",
+      "heart",
+      "diamond"
+    ],
+    "avoid_face_shapes": [
+      "round"
+    ],
+    "effort": 2,
+    "ok_for_thin_hair": true,
+    "description": "Длинные волосы с лёгкой рваной чёлкой до бровей.",
+    "why": "Чёлка укорачивает лоб и делает акцент на глазах."
+  },
+  {
+    "id": "blowout_layers_90s",
+    "name_ru": "Объёмные слои в стиле 90-х",
+    "category": "cut",
+    "length": "long",
+    "textures": [
+      "straight",
+      "wavy"
+    ],
+    "fits_face_shapes": [
+      "oval",
+      "square",
+      "heart",
+      "diamond",
+      "oblong"
+    ],
+    "avoid_face_shapes": [
+      "round"
+    ],
+    "effort": 2,
+    "ok_for_thin_hair": false,
+    "description": "Длинные слои у лица, объёмная укладка брашингом с концами наружу.",
+    "why": "Объём и слои у лица смягчают углы и добавляют движения."
+  },
+  {
+    "id": "bottleneck_bangs_medium",
+    "name_ru": "Чёлка-бутылочка со средней длиной",
+    "category": "cut",
+    "length": "medium",
+    "textures": [
+      "straight",
+      "wavy"
+    ],
+    "fits_face_shapes": [
+      "oval",
+      "square",
+      "heart",
+      "diamond",
+      "oblong"
+    ],
+    "avoid_face_shapes": [
+      "round"
+    ],
+    "effort": 2,
+    "ok_for_thin_hair": true,
+    "description": "Короткая в центре и удлинённая к вискам чёлка, слои до плеч.",
+    "why": "Чёлка мягко обрамляет глаза и сужает широкий лоб."
+  },
+  {
     "id": "half_up",
     "name_ru": "Полу-хвост",
     "category": "style",
@@ -740,31 +858,6 @@
     "why": "Открывает лицо, оставляя мягкость вокруг."
   },
   {
-    "id": "high_pony",
-    "name_ru": "Высокий хвост",
-    "category": "style",
-    "length": "any",
-    "textures": [
-      "straight",
-      "wavy",
-      "curly"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "round",
-      "square",
-      "diamond"
-    ],
-    "avoid_face_shapes": [
-      "oblong",
-      "heart"
-    ],
-    "effort": 1,
-    "ok_for_thin_hair": true,
-    "description": "Хвост на макушке.",
-    "why": "Подтягивает скулы и добавляет высоту."
-  },
-  {
     "id": "low_bun_face_frame",
     "name_ru": "Низкий пучок с прядями у лица",
     "category": "style",
@@ -787,100 +880,6 @@
     "ok_for_thin_hair": true,
     "description": "Гладкий пучок, две пряди у лица.",
     "why": "Пряди смягчают форму, пучок открывает шею."
-  },
-  {
-    "id": "low_ponytail_side",
-    "name_ru": "Низкий хвост с боковым пробором",
-    "category": "style",
-    "length": "any",
-    "textures": [
-      "straight",
-      "wavy"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "round",
-      "square",
-      "heart",
-      "diamond",
-      "oblong"
-    ],
-    "avoid_face_shapes": [],
-    "effort": 1,
-    "ok_for_thin_hair": true,
-    "description": "Хвост на затылке, пробор сбоку.",
-    "why": "Асимметрия пробора смягчает любую форму."
-  },
-  {
-    "id": "braids_crown",
-    "name_ru": "Косы-корона",
-    "category": "style",
-    "length": "any",
-    "textures": [
-      "straight",
-      "wavy"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "oblong",
-      "heart",
-      "square"
-    ],
-    "avoid_face_shapes": [
-      "round"
-    ],
-    "effort": 3,
-    "ok_for_thin_hair": true,
-    "description": "Коса вокруг головы.",
-    "why": "Ширина над ушами уравновешивает вытянутое лицо."
-  },
-  {
-    "id": "messy_bun_top",
-    "name_ru": "Небрежный пучок на макушке",
-    "category": "style",
-    "length": "any",
-    "textures": [
-      "straight",
-      "wavy",
-      "curly"
-    ],
-    "fits_face_shapes": [
-      "round",
-      "square",
-      "diamond"
-    ],
-    "avoid_face_shapes": [
-      "oblong",
-      "heart"
-    ],
-    "effort": 1,
-    "ok_for_thin_hair": true,
-    "description": "Пучок высоко, пряди у лица.",
-    "why": "Высота добавляет вертикаль круглому лицу."
-  },
-  {
-    "id": "sleek_back",
-    "name_ru": "Гладко зачёсанные назад",
-    "category": "style",
-    "length": "any",
-    "textures": [
-      "straight",
-      "wavy"
-    ],
-    "fits_face_shapes": [
-      "oval",
-      "square"
-    ],
-    "avoid_face_shapes": [
-      "round",
-      "diamond",
-      "oblong",
-      "heart"
-    ],
-    "effort": 2,
-    "ok_for_thin_hair": false,
-    "description": "Гладкий зачёс назад, хвост или пучок.",
-    "why": "Открытое лицо подходит только чётким чертам."
   },
   {
     "id": "curly_volume",

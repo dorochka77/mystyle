@@ -1,0 +1,74 @@
+[
+  {
+    "id": "soft_balayage",
+    "name_ru": "Мягкий балаяж",
+    "min_level": 4,
+    "max_level": 10,
+    "warm_only": false,
+    "note": "Растяжка от естественного корня к светлым концам, как выгоревшие на солнце пряди. Корни можно не подкрашивать 3-4 месяца.",
+    "prompt": "soft hand-painted balayage: sun-kissed pieces one to two shades lighter through mid-lengths and ends, seamless blend from a slightly deeper natural root, no stripes, no harsh lines"
+  },
+  {
+    "id": "airtouch",
+    "name_ru": "Эиртач",
+    "min_level": 5,
+    "max_level": 10,
+    "warm_only": false,
+    "note": "Тончайшие светлые пряди с плавным переходом без полос. Даёт объём и сияние, отрастает незаметно.",
+    "prompt": "airtouch colouring: very fine diffused lighter strands blended into the base shade, smooth seamless gradient, soft blurred root, luminous multidimensional hair, no visible stripes"
+  },
+  {
+    "id": "babylights",
+    "name_ru": "Бэбилайтс",
+    "min_level": 6,
+    "max_level": 10,
+    "warm_only": false,
+    "note": "Микропряди на тон-два светлее, эффект волос, подсвеченных солнцем. Самый естественный способ освежить цвет.",
+    "prompt": "babylights: ultra-fine delicate highlights one or two shades lighter than the base, evenly scattered, natural sunlit glow, subtle and soft"
+  },
+  {
+    "id": "money_piece",
+    "name_ru": "Светлые пряди у лица (money piece)",
+    "min_level": 2,
+    "max_level": 10,
+    "warm_only": false,
+    "note": "Две светлые пряди у лица, остальная длина в основном оттенке. Освежает лицо и делает взгляд ярче.",
+    "prompt": "money piece: two softly brightened face-framing front strands two shades lighter than the base shade, the rest of the hair stays in the base shade, smoothly blended, not stripy"
+  },
+  {
+    "id": "tone_on_tone",
+    "name_ru": "Тональное мелирование",
+    "min_level": 1,
+    "max_level": 10,
+    "warm_only": false,
+    "note": "Пряди в пределах одного оттенка, чуть светлее и чуть темнее. Даёт глубину и объём без контраста.",
+    "prompt": "tone-on-tone dimensional colour: subtle highlights and lowlights within the same shade family, gentle depth and movement, glossy, no contrast"
+  },
+  {
+    "id": "color_drenching",
+    "name_ru": "Глубокий однотон с блеском",
+    "min_level": 1,
+    "max_level": 6,
+    "warm_only": false,
+    "note": "Один насыщенный цвет от корней до кончиков и зеркальный блеск. Тренд 2027, выглядит дорого и цельно.",
+    "prompt": "colour drenching: rich even glossy colour from root to tip, mirror-like shine, healthy reflective hair, uniform tone"
+  },
+  {
+    "id": "shatush",
+    "name_ru": "Шатуш",
+    "min_level": 4,
+    "max_level": 9,
+    "warm_only": false,
+    "note": "Естественный тёмный корень плавно переходит в светлую длину, как дымка. Почти не требует коррекции.",
+    "prompt": "shatush: natural deeper root melting softly into lighter lengths and ends, smoky diffused transition, sun-faded natural effect"
+  },
+  {
+    "id": "tortoiseshell",
+    "name_ru": "Черепаховое окрашивание",
+    "min_level": 3,
+    "max_level": 7,
+    "warm_only": true,
+    "note": "Переплетение карамели, мёда и шоколада. Тёплый многотональный цвет, который играет на свету.",
+    "prompt": "tortoiseshell (ecaille) colour: blended warm caramel, honey and chocolate tones woven together, soft multi-tonal warmth, seamless"
+  }
+]

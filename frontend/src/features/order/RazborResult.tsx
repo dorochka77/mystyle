@@ -7,6 +7,8 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const techName = (c: Obj): string => text(obj(c.technique).name);
+const techNote = (c: Obj): string => text(obj(c.technique).note);
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
@@ -134,6 +136,12 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
                 />
                 {text(c.name)}
               </p>
+              {techName(c) && (
+                <p className="mt-1 text-sm">
+                  <span className="rounded-media bg-pop px-1.5 font-semibold">{techName(c)}</span>
+                  {techNote(c) && <span className="text-muted"> {techNote(c)}</span>}
+                </p>
+              )}
               {text(c.reason) && <p className="text-sm text-muted">{text(c.reason)}</p>}
               <Picture orderId={orderId} variant={`color_${text(c.id)}`} variants={v} alt={text(c.name)} />
               <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">

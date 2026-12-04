@@ -15,6 +15,23 @@ from app.infrastructure.razbor.pdf_style import makeup_page, outfits_page
 _FONTS = Path(__file__).parent / "pdf_fonts"
 
 
+def _tech_name(c: dict[str, Any]) -> str:
+    t = c.get("technique")
+    return str(t.get("name", "")) if isinstance(t, dict) else ""
+
+
+def _tech_line(c: dict[str, Any]) -> str:
+    t = c.get("technique")
+    if not isinstance(t, dict) or not t.get("name"):
+        return ""
+    return f" · {_e(str(t['name']))}<br><span class='sub'>{_e(str(t.get('note', '')))}</span>"
+
+
+def _tech_th(c: dict[str, Any]) -> str:
+    name = _tech_name(c)
+    return f"<br><span class='tech'>{_e(name)}</span>" if name else ""
+
+
 def _font_css() -> str:
     """Все шрифты статичные и целые: у переменных с unicode-range на сервере пропадали знаки и цифры."""
     out = []
@@ -63,7 +80,8 @@ figcaption b{display:block;font-family:Unbounded,sans-serif;font-weight:700;font
 .box b{font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt}
 .grid{border-collapse:separate;border-spacing:3mm 2.5mm;margin:0 -3mm;table-layout:fixed;width:calc(100% + 6mm)}
 .grid col.c{width:30mm}
-.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;line-height:1.2;text-align:center;vertical-align:top;height:11mm;overflow:hidden}
+.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;line-height:1.2;text-align:center;vertical-align:top;height:16mm;overflow:hidden}
+.grid th .tech{font-family:Inter,sans-serif;font-weight:600;font-size:7.5pt;color:#4a3d52}
 .grid td{vertical-align:middle;padding:0;text-align:center}
 .grid th i{width:5mm;height:5mm;border-radius:99px;border:1.5px solid #1b1320;display:inline-block;vertical-align:middle;margin-right:1.5mm}
 .grid td.cut{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;width:30mm;vertical-align:middle;text-align:left}
@@ -153,12 +171,13 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
     )
     shade_list = "".join(
         f'<div class="shade"><i style="background:{_color(c.get("hex"))}"></i>'
-        f"<div><b>{_e(c.get('name', ''))}</b><br>{_e(c.get('reason', ''))}</div></div>"
+        f"<div><b>{_e(c.get('name', ''))}</b>{_tech_line(c)}<br>{_e(c.get('reason', ''))}</div></div>"
         for c in shades
     )
     shades_html = f'<div class="row row3">{shade_figs}</div>' if legacy else shade_list
     head = "".join(
-        f'<th><i style="background:{_color(c.get("hex"))}"></i>{_e(c.get("name", ""))}</th>'
+        f'<th><i style="background:{_color(c.get("hex"))}"></i>{_e(c.get("name", ""))}'
+        f"{_tech_th(c)}</th>"
         for c in shades
     )
     cols = '<col class="s">' * len(shades)

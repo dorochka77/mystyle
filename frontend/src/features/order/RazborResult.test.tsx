@@ -15,7 +15,7 @@ const razbor: Razbor = {
     face_shape: { name: "Овал", signs: "Лоб и челюсть почти равны" },
     color_type: { name: "Светлая весна", palette: [{ name_ru: "Персиковый", hex: "#FFCBA4" }] },
     haircuts: [{ id: "bob", name: "Боб", reason: "Подчёркивает скулы" }],
-    hair_colors: [{ id: "honey", name: "Мёд", hex: "#C99A4E", reason: "Тёплый" }],
+    hair_colors: [{ id: "honey", name: "Мёд", hex: "#C99A4E", reason: "Тёплый", technique: { id: "airtouch", name: "Эиртач", note: "Тонкие пряди." } }],
     clothing: { necklines: ["V-образный"], earrings: ["гвоздики"], glasses: [] },
   },
 };
@@ -27,6 +27,7 @@ describe("RazborResult", () => {
     expect(screen.getByText("Цветотип: Светлая весна")).toBeTruthy();
     expect(screen.getByAltText("Боб").getAttribute("src")).toBe("/api/orders/o1/razbor/images/cut_bob");
     expect(screen.getByAltText("Мёд")).toBeTruthy();
+    expect(screen.getByText("Эиртач")).toBeTruthy();
     expect(screen.getByText(/V-образный/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toBe("/api/orders/o1/razbor/pdf");
   });
