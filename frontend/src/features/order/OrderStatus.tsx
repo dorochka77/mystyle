@@ -63,7 +63,7 @@ export function OrderStatus({ id }: { id: string }) {
           {order?.test_mode && (
             <span className="rounded-pill bg-accent px-3 py-1 text-xs text-on-accent">Тест</span>
           )}
-          <a href="/account">Мои разборы</a>
+          <a href="/account" className="inline-flex rounded-pill border-control border-ink bg-card px-4 py-1.5 font-extrabold shadow-pop-sm hover:bg-highlight">Мои разборы</a>
         </span>
       </header>
 
