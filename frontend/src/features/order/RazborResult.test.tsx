@@ -30,6 +30,16 @@ describe("RazborResult", () => {
     expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toBe("/api/orders/o1/razbor/pdf");
   });
 
+  it("показывает каждую стрижку в каждом оттенке", () => {
+    const looks = { ...razbor, image_variants: ["cut_bob", "look_bob__honey"] };
+    render(<RazborResult orderId="o1" razbor={looks} />);
+    expect(screen.getByText("Стрижки в ваших оттенках")).toBeTruthy();
+    expect(screen.getByAltText("Боб, Мёд").getAttribute("src")).toBe(
+      "/api/orders/o1/razbor/images/look_bob__honey",
+    );
+    expect(screen.queryByAltText("Мёд")).toBeNull();
+  });
+
   it("не рисует секцию стрижек, если их нет", () => {
     render(<RazborResult orderId="o1" razbor={{ ...razbor, report: { face_shape: {}, color_type: {} } }} />);
     expect(screen.queryByText("Стрижки, которые вам подойдут")).toBeNull();

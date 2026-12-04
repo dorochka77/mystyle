@@ -26,6 +26,9 @@ function Picture({ orderId, variant, variants, alt }: {
   );
 }
 
+/** Картинка «стрижка в оттенке»: ключ как у бэкенда, look_{стрижка}__{оттенок}. */
+const lookVariant = (cut: Obj, shade: Obj) => `look_${text(cut.id)}__${text(shade.id)}`;
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-6 break-inside-avoid rounded-card border-heavy border-ink bg-card p-5 shadow-pop">
@@ -119,23 +122,36 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
       )}
 
       {shades.length > 0 && (
-        <Section title="Оттенки волос">
-          <ul className="mt-4 grid grid-cols-3 gap-3">
-            {shades.map((c) => (
-              <li key={text(c.id)} className="break-inside-avoid">
-                <Picture orderId={orderId} variant={`color_${text(c.id)}`} variants={v} alt={text(c.name)} />
-                <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
-                  <span
-                    aria-hidden
-                    className="size-4 rounded-pill border-2 border-ink"
-                    style={{ backgroundColor: text(c.hex) }}
-                  />
-                  {text(c.name)}
-                </p>
-                <p className="text-xs text-muted">{text(c.reason)}</p>
-              </li>
-            ))}
-          </ul>
+        <Section title="Стрижки в ваших оттенках">
+          {shades.map((c) => (
+            <div key={text(c.id)} className="mt-5 break-inside-avoid">
+              <p className="flex items-center gap-2 font-semibold">
+                <span
+                  aria-hidden
+                  className="size-5 rounded-pill border-2 border-ink"
+                  style={{ backgroundColor: text(c.hex) }}
+                />
+                {text(c.name)}
+              </p>
+              {text(c.reason) && <p className="text-sm text-muted">{text(c.reason)}</p>}
+              <Picture orderId={orderId} variant={`color_${text(c.id)}`} variants={v} alt={text(c.name)} />
+              <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {cuts
+                  .filter((h) => v.includes(lookVariant(h, c)))
+                  .map((h) => (
+                    <li key={text(h.id)}>
+                      <Picture
+                        orderId={orderId}
+                        variant={lookVariant(h, c)}
+                        variants={v}
+                        alt={`${text(h.name)}, ${text(c.name)}`}
+                      />
+                      <p className="mt-1 text-xs">{text(h.name)}</p>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
         </Section>
       )}
 

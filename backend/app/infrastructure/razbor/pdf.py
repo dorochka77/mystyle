@@ -56,6 +56,13 @@ figcaption{margin-top:2mm;font-size:9.5pt}
 figcaption b{display:block;font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt;margin-bottom:1mm}
 .box{border:2px solid #1b1320;border-radius:4mm;padding:4mm 5mm;background:#fff;margin-bottom:4mm;font-size:10pt}
 .box b{font-family:Unbounded,sans-serif;font-weight:700;font-size:10pt}
+.grid{width:100%;border-collapse:separate;border-spacing:3mm 2.5mm;margin:0 -3mm}
+.grid th{font-family:Unbounded,sans-serif;font-weight:700;font-size:9pt;text-align:left;vertical-align:bottom}
+.grid th i{width:5mm;height:5mm;border-radius:99px;border:1.5px solid #1b1320;display:inline-block;vertical-align:middle;margin-right:1.5mm}
+.grid td.cut{font-family:Unbounded,sans-serif;font-weight:700;font-size:8.5pt;width:30mm;vertical-align:middle}
+.grid img{width:38mm;height:50.6mm;object-fit:cover;border:2px solid #1b1320;border-radius:3mm;display:block}
+.shade{display:flex;gap:4mm;align-items:flex-start;margin-bottom:3mm}
+.shade i{flex:none;width:10mm;height:10mm;border-radius:99px;border:1.5px solid #1b1320;display:block}
 .note{position:absolute;left:14mm;right:14mm;bottom:9mm;font-size:8pt;color:#6b5d72}
 """
 
@@ -111,6 +118,10 @@ def _sentence(parts: list[str]) -> str:
     return (text[:1].upper() + text[1:] + ".") if text else ""
 
 
+def look_key(cut: dict[str, Any], shade: dict[str, Any]) -> str:
+    return f"look_{cut.get('id')}__{shade.get('id')}"
+
+
 def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -> str:
     """HTML трёх страниц. Весь текст экранируется: он пришёл от модели."""
     face = _d(report.get("face_shape"))
@@ -127,9 +138,30 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
     cut_figs = "".join(
         _fig(uri.get(f"cut_{c.get('id')}"), c.get("name", ""), c.get("reason", "")) for c in cuts
     )
+    looks = any(k.startswith("look_") for k in uri)
+    legacy = any(k.startswith("color_") for k in uri)
     shade_figs = "".join(
         _fig(uri.get(f"color_{c.get('id')}"), c.get("name", ""), c.get("reason", ""))
         for c in shades
+    )
+    shade_list = "".join(
+        f'<div class="shade"><i style="background:{_color(c.get("hex"))}"></i>'
+        f"<div><b>{_e(c.get('name', ''))}</b><br>{_e(c.get('reason', ''))}</div></div>"
+        for c in shades
+    )
+    shades_html = f'<div class="row row3">{shade_figs}</div>' if legacy else shade_list
+    head = "".join(
+        f'<th><i style="background:{_color(c.get("hex"))}"></i>{_e(c.get("name", ""))}</th>'
+        for c in shades
+    )
+    rows = "".join(
+        f"<tr><td class='cut'>{_e(h.get('name', ''))}</td>"
+        + "".join(
+            f'<td><img src="{uri[k]}"></td>' if (k := look_key(h, c)) in uri else "<td></td>"
+            for c in shades
+        )
+        + "</tr>"
+        for h in cuts
     )
     beard_figs = "".join(
         _fig(uri.get(f"beard_{b.get('id')}"), b.get("name", ""), b.get("reason", ""))
@@ -168,6 +200,14 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
         if beards
         else ""
     )
+    total = 4 if looks else 3
+    looks_page = (
+        f"""<section class="page"><div class="logo">My<i>/</i>Style</div><h1>Стрижки в твоих оттенках</h1>
+<p class="sub" style="margin-bottom:3mm">Каждая стрижка в каждом из трёх оттенков, которые тебе идут.</p>
+<table class="grid"><tr><th></th>{head}</tr>{rows}</table><p class="note">Страница 3 из 4.</p></section>"""
+        if looks
+        else ""
+    )
     foot = "Рекомендации по фото, не гарантия и не услуга салона. Картинки созданы нейросетью."
 
     return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyStyle: разбор</title>
@@ -179,11 +219,11 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
 <h2 style="margin-top:8mm">Твоя палитра</h2><div>{_swatches(_items(color.get("palette")))}</div>
 <h2 style="margin-top:4mm">С этими цветами будь осторожнее</h2><div>{_swatches(_items(color.get("avoid")))}</div>
 <p class="sub" style="margin-top:2mm;font-size:9pt">Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.</p>
-<p class="note">{foot} Страница 1 из 3.</p></section>
-<section class="page"><div class="logo">My<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из 3.</p></section>
-<section class="page"><div class="logo">My<i>/</i>Style</div><h1>Оттенки и одежда</h1><h2>Три оттенка волос</h2><div class="row row3">{shade_figs}</div>
+<p class="note">{foot} Страница 1 из {total}.</p></section>
+<section class="page"><div class="logo">My<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из {total}.</p></section>
+{looks_page}<section class="page"><div class="logo">My<i>/</i>Style</div><h1>Оттенки и одежда</h1><h2>Три оттенка волос</h2>{shades_html}
 <h2 style="margin-top:8mm">Одежда и аксессуары</h2>{wear_html}
-<p class="note">{foot} Страница 3 из 3.</p></section></body></html>"""
+<p class="note">{foot} Страница {total} из {total}.</p></section></body></html>"""
 
 
 def render_pdf(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -> bytes:

@@ -55,3 +55,13 @@ def test_pdf_has_three_a4_pages() -> None:
 
 def test_fixture_is_valid_json() -> None:
     assert json.loads(Path(__file__).parent.joinpath("fixtures/razbor_result.json").read_text())
+
+
+def test_pdf_with_looks_has_four_pages_and_full_grid() -> None:
+    images = {f"cut_c{i}": _jpeg() for i in range(4)}
+    images |= {f"look_c{i}__h{j}": _jpeg() for i in range(4) for j in range(3)}
+    html = build_html(_report(), _jpeg(), images)
+    assert "Стрижки в твоих оттенках" in html
+    assert html.count("<td><img") == 12
+    doc = HTML(string=html).render()
+    assert len(doc.pages) == 4

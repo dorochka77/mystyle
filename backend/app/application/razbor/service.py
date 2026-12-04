@@ -54,6 +54,15 @@ class Deps:
     cleanup_sources: Callable[[Order], None] | None = None
 
 
+def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
+    """Одна картинка из шестнадцати не должна ронять весь разбор: при сбое рисуем ещё раз."""
+    try:
+        return deps.draw(photo, job.prompt)
+    except Exception:
+        log.warning("razbor draw retry variant=%s", job.key, exc_info=True)
+        return deps.draw(photo, job.prompt)
+
+
 def image_key(order_id: uuid.UUID, variant: str) -> str:
     return f"orders/{order_id}/razbor/{variant}.jpg"
 
@@ -127,7 +136,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(deps.draw, data, j.prompt): j for j in analysis.jobs}
+        futures = {pool.submit(_draw_once_more, deps, data, j): j for j in analysis.jobs}
         for f in as_completed(futures):
             job = futures[f]
             try:

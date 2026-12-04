@@ -30,7 +30,7 @@ def build_deps() -> Deps:
             analyze=engine.analyze,
             draw=drawer,
             save_image=save_image,
-            max_parallel=4,
+            max_parallel=6,
         )
     return Deps(
         load_photo=load_photo,

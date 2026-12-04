@@ -11,10 +11,11 @@ def test_ответ_модели_собирается_в_отчёт_и_зада�
     res = json.loads(FIXTURE.read_text(encoding="utf-8"))
     a = build_analysis(res, 12)
     keys = [j.key for j in a.jobs]
-    assert len(keys) == 7
+    assert len(keys) == 16
     assert sum(k.startswith("cut_") for k in keys) == 4
-    assert sum(k.startswith("color_") for k in keys) == 3
-    assert len(set(keys)) == 7
+    assert sum(k.startswith("look_") for k in keys) == 12
+    assert len(set(keys)) == 16
+    assert all(len(k) <= 64 for k in keys)
     assert a.cost_kopecks == 12
     assert all("identical face" in j.prompt for j in a.jobs)
     shades = a.report["hair_colors"]

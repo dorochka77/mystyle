@@ -50,7 +50,12 @@ def check(data: bytes) -> str | None:
 
 
 def analyze(data: bytes) -> Analysis:
-    jobs = [DrawJob("cut_mock_a", "a"), DrawJob("cut_mock_b", "b"), DrawJob("color_mock_c", "c")]
+    jobs = [
+        DrawJob("cut_mock_a", "a"),
+        DrawJob("cut_mock_b", "b"),
+        DrawJob("look_mock_a__mock_c", "ac"),
+        DrawJob("look_mock_b__mock_c", "bc"),
+    ]
     return Analysis(report=dict(CANNED), jobs=jobs, cost_kopecks=0)
 
 

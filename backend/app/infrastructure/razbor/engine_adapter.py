@@ -156,7 +156,9 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
     jobs = [DrawJob(f"cut_{h['id']}", cut_prompt(cuts[h["id"]], male)) for h in a["haircuts"]]
     jobs += [DrawJob(f"beard_{b['id']}", beard_prompt(beards[b["id"]])) for b in beard_list]
     jobs += [
-        DrawJob(f"color_{c['id']}", color_prompt(colors[c["id"]], male)) for c in a["hair_colors"]
+        DrawJob(look_key(h["id"], c["id"]), look_prompt(cuts[h["id"]], colors[c["id"]], male))
+        for c in a["hair_colors"]
+        for h in a["haircuts"]
     ]
     return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
 
@@ -189,6 +191,20 @@ def beard_prompt(beard: dict[str, Any]) -> str:
     return (
         f"{_keep(True)} Facial hair: {_words(beard['id'].removeprefix('b_'))}. "
         f"{beard['description']} Keep the hairstyle and hair colour unchanged."
+    )
+
+
+def look_key(cut_id: str, color_id: str) -> str:
+    """Картинка «стрижка в оттенке»: каждая стрижка в каждом рекомендованном оттенке."""
+    return f"look_{cut_id}__{color_id}"
+
+
+def look_prompt(cut: dict[str, Any], color: dict[str, Any], male: bool) -> str:
+    return (
+        f"{_keep(male)} Hairstyle: {_words(cut['id'])}, {cut['length']} length. "
+        f"{cut['description']} Hair colour: {_words(color['id'])} ({color['hex']}), "
+        "clearly visible but natural looking, not saturated, with slightly darker roots "
+        "blended in."
     )
 
 

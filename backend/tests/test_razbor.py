@@ -141,6 +141,23 @@ def test_one_failed_image_fails_the_whole_report() -> None:
     assert order.status == "failed"
 
 
+def test_image_that_fails_once_is_drawn_again() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+    calls: list[str] = []
+
+    def draw(data: bytes, prompt: str) -> Drawn:
+        calls.append(prompt)
+        if prompt == "b" and calls.count("b") == 1:
+            raise RuntimeError("blip")
+        return Drawn(b"x", 194)
+
+    process_report(repo, _deps(draw=draw), repo.report.id)
+    assert repo.report.status == "succeeded"
+    assert calls.count("b") == 2
+
+
 def test_second_claim_does_nothing() -> None:
     photo = _photo()
     order = _order(photo.id)
