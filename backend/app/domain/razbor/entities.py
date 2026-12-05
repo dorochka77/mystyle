@@ -18,6 +18,10 @@ RAZBOR_SLUG = "razbor"
 # Уменьшенная копия лица клиента для PDF. Исходник удаляется сразу после разбора,
 # копия живёт вместе с готовыми картинками и уходит с ними через RAZBOR_KEEP.
 PORTRAIT = "portrait"
+# Кэш PDF на A4. Номер в имени меняем при смене формата, чтобы не отдавать старую вёрстку.
+PDF_CACHE = "razbor-v5.pdf"
+# Прежнее имя кэша: уборка удаляет и его, если файл ещё лежит в хранилище.
+PDF_CACHE_LEGACY = "razbor.pdf"
 
 
 def razbor_marker(example_snapshot: dict[str, object] | None) -> dict[str, object] | None:

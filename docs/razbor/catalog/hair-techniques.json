@@ -10,7 +10,7 @@
   },
   {
     "id": "airtouch",
-    "name_ru": "Эиртач",
+    "name_ru": "Эйртач",
     "min_level": 5,
     "max_level": 10,
     "warm_only": false,

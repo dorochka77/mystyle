@@ -9,7 +9,7 @@ from app.domain.generation.entities import TemplateRun
 from app.domain.orders.entities import Order
 from app.domain.photos.entities import Photo
 from app.domain.photos.keys import frame_key
-from app.domain.razbor.entities import PORTRAIT
+from app.domain.razbor.entities import PDF_CACHE, PDF_CACHE_LEGACY, PORTRAIT
 from app.domain.retention.policy import (
     CHALLENGE_KEEP,
     DONE,
@@ -186,7 +186,12 @@ def purge_template_runs_sources(
 def razbor_files(order_id: uuid.UUID, image_keys: dict[str, str] | None) -> list[str]:
     """Всё, что разбор оставляет в хранилище: картинки, копия лица и собранный PDF."""
     base = f"orders/{order_id}/razbor"
-    return [*(image_keys or {}).values(), f"{base}/{PORTRAIT}.jpg", f"{base}/razbor.pdf"]
+    return [
+        *(image_keys or {}).values(),
+        f"{base}/{PORTRAIT}.jpg",
+        f"{base}/{PDF_CACHE}",
+        f"{base}/{PDF_CACHE_LEGACY}",
+    ]
 
 
 def purge_razbor_results(

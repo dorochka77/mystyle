@@ -69,6 +69,7 @@ class FakeRepo:
 
 def _deps(**kw: object) -> Deps:
     saved: dict[str, bytes] = {}
+    cleaned: list[uuid.UUID] = []
     base: dict[str, object] = {
         "load_photo": lambda p: b"photo",
         "check_photo": lambda d: None,
@@ -80,10 +81,12 @@ def _deps(**kw: object) -> Deps:
         "draw": lambda d, prompt: Drawn(b"img-" + prompt.encode(), 194),
         "save_image": saved.__setitem__,
         "max_parallel": 2,
+        "cleanup_sources": lambda order: cleaned.append(order.id),
     }
     base.update(kw)
     deps = Deps(**base)  # type: ignore[arg-type]
     deps.saved = saved  # type: ignore[attr-defined]
+    deps.cleaned = cleaned  # type: ignore[attr-defined]
     return deps
 
 
@@ -106,6 +109,7 @@ def test_success_goes_through_steps_and_fulfils_order() -> None:
     # Три картинки и копия лица для PDF: исходник после разбора удаляется.
     assert len(saved) == 4
     assert saved[f"orders/{order.id}/razbor/portrait.jpg"] == b"photo"
+    assert deps.cleaned == [order.id]  # type: ignore[attr-defined]
     assert ("running", "check", 0) in repo.steps
     assert ("running", "analysis", 0) in repo.steps
     assert ("running", "draw", 3) in repo.steps
@@ -126,6 +130,23 @@ def test_photo_refusal_fails_before_any_paid_call() -> None:
     assert repo.report.error == "retake:too_dark"
     assert order.status == "failed"
     assert called == []
+    assert deps.cleaned == [order.id]  # type: ignore[attr-defined]
+
+
+def test_analysis_failure_cleans_source_photo() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+
+    def analyze(data: bytes) -> Analysis:
+        raise RuntimeError("model down")
+
+    deps = _deps(analyze=analyze)
+    process_report(repo, deps, repo.report.id)
+    assert repo.report.status == "failed"
+    assert repo.report.error == "analysis_failed"
+    assert order.status == "failed"
+    assert deps.cleaned == [order.id]  # type: ignore[attr-defined]
 
 
 def test_one_failed_image_fails_the_whole_report() -> None:
@@ -138,10 +159,12 @@ def test_one_failed_image_fails_the_whole_report() -> None:
             raise RuntimeError("model down")
         return Drawn(b"x", 194)
 
-    process_report(repo, _deps(draw=draw), repo.report.id)
+    deps = _deps(draw=draw)
+    process_report(repo, deps, repo.report.id)
     assert repo.report.status == "failed"
     assert (repo.report.error or "").startswith("draw_failed:bob")
     assert order.status == "failed"
+    assert deps.cleaned == [order.id]  # type: ignore[attr-defined]
 
 
 def test_image_that_fails_once_is_drawn_again() -> None:

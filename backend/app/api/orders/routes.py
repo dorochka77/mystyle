@@ -50,7 +50,7 @@ from app.domain.errors import LimitError, NotFoundError
 from app.domain.orders.entities import Order
 from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
-from app.domain.razbor.entities import RAZBOR_SLUG
+from app.domain.razbor.entities import PDF_CACHE, RAZBOR_SLUG
 from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
 
@@ -155,11 +155,9 @@ def create_order(
     draft: DraftCookie = None,
 ) -> OrderOut:
     # Пробный стенд платит за каждый запуск сам: суточный потолок на весь сайт.
-    if (
-        settings.free_razbor
-        and body.product_slug == RAZBOR_SLUG
-        and limiter.hit("free_razbor:86400", 86400) > settings.free_razbor_per_day
-    ):
+    # Считаем только созданные заказы: неудачная попытка квоту не тратит.
+    free = settings.free_razbor and body.product_slug == RAZBOR_SLUG
+    if free and limiter.count("free_razbor:86400", 86400) >= settings.free_razbor_per_day:
         raise LimitError("free_razbor_daily_limit")
     gift = GiftText(body.gift.sender, body.gift.message) if body.gift else None
     view = place_order(
@@ -175,6 +173,8 @@ def create_order(
         receipts=receipts,
         reopen=reopen,
     )
+    if free:
+        limiter.hit("free_razbor:86400", 86400)
     return _out(view, settings)
 
 
@@ -397,7 +397,7 @@ def get_order_razbor_pdf(
     """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
     src = razbor_pdf_source(session, order_id, Viewer(user_id, draft))
     # v5: новый отчёт из восьми образов, старые копии не подходят.
-    cache_key = f"orders/{order_id}/razbor/razbor-v5.pdf"
+    cache_key = f"orders/{order_id}/razbor/{PDF_CACHE}"
     try:
         pdf = storage.get(cache_key)
     except ObjectNotFoundError:

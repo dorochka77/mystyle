@@ -258,7 +258,12 @@ def test_purges_razbor_after_30_days(db: Session) -> None:
     deleted: list[str] = []
     assert purge_razbor_results(RetentionRepository(db), deleted.append, NOW) == 1
     base = f"orders/{old.order_id}/razbor"
-    assert deleted == ["k/lob.jpg", f"{base}/portrait.jpg", f"{base}/razbor.pdf"]
+    assert deleted == [
+        "k/lob.jpg",
+        f"{base}/portrait.jpg",
+        f"{base}/razbor-v5.pdf",
+        f"{base}/razbor.pdf",
+    ]
     db.refresh(old)
     assert (old.report, old.image_keys, old.purged_at is not None) == (None, None, True)
     assert fresh.report is not None

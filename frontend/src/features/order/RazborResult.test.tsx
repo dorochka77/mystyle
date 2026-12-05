@@ -15,7 +15,7 @@ const razbor: Razbor = {
     face_shape: { name: "Овал", signs: "Лоб и челюсть почти равны" },
     color_type: { name: "Светлая весна", palette: [{ name_ru: "Персиковый", hex: "#FFCBA4" }] },
     haircuts: [{ id: "bob", name: "Боб", reason: "Подчёркивает скулы" }],
-    hair_colors: [{ id: "honey", name: "Мёд", hex: "#C99A4E", reason: "Тёплый", technique: { id: "airtouch", name: "Эиртач", note: "Тонкие пряди." } }],
+    hair_colors: [{ id: "honey", name: "Мёд", hex: "#C99A4E", reason: "Тёплый", technique: { id: "airtouch", name: "Эйртач", note: "Тонкие пряди." } }],
     clothing: { necklines: ["V-образный"], earrings: ["гвоздики"], glasses: [] },
   },
 };
@@ -27,7 +27,7 @@ describe("RazborResult", () => {
     expect(screen.getByText("Цветотип: Светлая весна")).toBeTruthy();
     expect(screen.getByAltText("Боб").getAttribute("src")).toBe("/api/orders/o1/razbor/images/cut_bob");
     expect(screen.getByAltText("Мёд")).toBeTruthy();
-    expect(screen.getByText("Эиртач")).toBeTruthy();
+    expect(screen.getByText("Эйртач")).toBeTruthy();
     expect(screen.getByText(/V-образный/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toBe("/api/orders/o1/razbor/pdf");
   });
@@ -59,7 +59,7 @@ describe("RazborResult", () => {
           key: `studio_${i}`,
           cut: { id: "bob", name: "Боб", description: "Ровный срез" },
           shade: { id: "honey", name: "Мёд", hex: "#C99A4E", level: 3 + i * 2 },
-          technique: { id: "airtouch", name: "Эиртач", note: "Тонкие пряди" },
+          technique: { id: "airtouch", name: "Эйртач", note: "Тонкие пряди" },
         })),
       },
     };
@@ -68,7 +68,7 @@ describe("RazborResult", () => {
     expect(screen.getAllByText(/Скажи мастеру/)).toHaveLength(2);
     expect(screen.getByAltText("Образ 1").getAttribute("src")).toBe("/api/orders/o1/razbor/images/studio_1");
     expect(screen.getByAltText("Сейчас").getAttribute("src")).toBe("/api/orders/o1/razbor/images/portrait");
-    expect(screen.getAllByText(/Эиртач на базе оттенка «Мёд» \(уровень 5\), стрижка боб\./)).toHaveLength(1);
+    expect(screen.getAllByText(/Эйртач на базе оттенка «Мёд» \(уровень 5\), стрижка боб\./)).toHaveLength(1);
     expect(screen.getAllByText(/2-3 визита/)).toHaveLength(2);
     expect(screen.getAllByText(/Ровный срез\. Подчёркивает скулы\./, { selector: "p" })).toHaveLength(2);
     expect(screen.queryByText("Стрижки в ваших оттенках")).toBeNull();

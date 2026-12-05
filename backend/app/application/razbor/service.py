@@ -91,7 +91,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _fail(session: Repository, r: OrderReport, order: Order, error: str) -> None:
+def _fail(session: Repository, deps: Deps, r: OrderReport, order: Order, error: str) -> None:
     """Окончательный сбой. Решение о возврате принимает человек."""
     log.warning("razbor failed order=%s error=%s", order.id, error)
     r.status = "failed"
@@ -99,6 +99,8 @@ def _fail(session: Repository, r: OrderReport, order: Order, error: str) -> None
     r.finished_at = _now()
     order.status = "failed"
     session.commit()
+    # Исходное фото убираем и при неудаче: иначе оно ждёт фоновую уборку.
+    _cleanup(deps, order)
 
 
 def _step(session: Repository, r: OrderReport, step: str) -> None:
@@ -118,39 +120,39 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     _step(session, r, STEP_CHECK)
     photo = session.get_photo(order.photo_id) if order.photo_id else None
     if photo is None:
-        _fail(session, r, order, "photo_missing")
+        _fail(session, deps, r, order, "photo_missing")
         return
     if photo.s3_key is None:
-        _fail(session, r, order, "photo_unavailable")
+        _fail(session, deps, r, order, "photo_unavailable")
         return
     try:
         data = deps.load_photo(photo.s3_key)
     except Exception:
         log.exception("razbor photo load failed order=%s", order.id)
-        _fail(session, r, order, "photo_unavailable")
+        _fail(session, deps, r, order, "photo_unavailable")
         return
     try:
         refusal = deps.check_photo(data)
     except Exception:
         log.exception("razbor photo check failed order=%s", order.id)
-        _fail(session, r, order, "check_failed")
+        _fail(session, deps, r, order, "check_failed")
         return
     if refusal is not None:
-        _fail(session, r, order, f"retake:{refusal}")
+        _fail(session, deps, r, order, f"retake:{refusal}")
         return
     try:
         portrait = deps.make_portrait(data) if deps.make_portrait is not None else data
         deps.save_image(image_key(order.id, PORTRAIT), portrait)
     except Exception:
         log.exception("razbor portrait failed order=%s", order.id)
-        _fail(session, r, order, "portrait_failed")
+        _fail(session, deps, r, order, "portrait_failed")
         return
     _step(session, r, STEP_ANALYSIS)
     try:
         analysis = deps.analyze(data)
     except Exception:
         log.exception("razbor analysis failed order=%s", order.id)
-        _fail(session, r, order, "analysis_failed")
+        _fail(session, deps, r, order, "analysis_failed")
         return
     r.report = analysis.report
     r.cost_kopecks += analysis.cost_kopecks
@@ -195,8 +197,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         failed.extend(k.key for k in orphans)
     if failed:
         # Неполный разбор не отдаём: решает человек (возврат или повтор вручную).
-        _fail(session, r, order, "draw_failed:" + ",".join(sorted(failed)))
-        _cleanup(deps, order)
+        _fail(session, deps, r, order, "draw_failed:" + ",".join(sorted(failed)))
         return
     r.step = STEP_DONE
     r.status = "succeeded"

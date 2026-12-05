@@ -55,7 +55,7 @@ CANNED: dict[str, object] = {
                 "level": 7,
                 "note": "Проверочный.",
             },
-            "technique": {"id": "airtouch", "name": "Эиртач", "note": "Проверочный."},
+            "technique": {"id": "airtouch", "name": "Эйртач", "note": "Проверочный."},
             "outfit": {"style": "top", "hex": "#F1EADF"},
         }
         for i in (1, 2)

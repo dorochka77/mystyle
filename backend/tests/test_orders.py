@@ -1048,6 +1048,11 @@ class _CountingLimiter:
     def __init__(self) -> None:
         self.hits = 0
 
+    def count(self, key: str, window_s: int) -> int:
+        if not key.startswith("free_razbor"):
+            return 0
+        return self.hits
+
     def hit(self, key: str, window_s: int) -> int:
         if not key.startswith("free_razbor"):
             return 0
@@ -1099,11 +1104,26 @@ def test_free_razbor_order_is_paid_without_login_and_payment(
 
 def test_free_razbor_has_daily_limit(env: tuple[TestClient, FlakyProvider, Session]) -> None:
     client, _, s = env
-    _free_env(env, per_day=1)
+    limiter = _free_env(env, per_day=1)
     who["id"] = None
     for expected in (201, 429):
         body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
         assert client.post("/api/orders", json=body).status_code == expected
+    assert limiter.hits == 1
+
+
+def test_free_razbor_limit_ignores_failed_attempts(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _, s = env
+    limiter = _free_env(env, per_day=1)
+    who["id"] = None
+    missing = {"photo_inputs": {"photo": [str(uuid.uuid4())]}, "product_slug": "razbor"}
+    assert client.post("/api/orders", json=missing).status_code == 404
+    assert limiter.hits == 0
+    body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
+    assert client.post("/api/orders", json=body).status_code == 201
+    assert limiter.hits == 1
 
 
 def test_free_razbor_is_off_by_default(env: tuple[TestClient, FlakyProvider, Session]) -> None:

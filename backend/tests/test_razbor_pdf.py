@@ -75,7 +75,7 @@ def _studio_report() -> dict:
             "key": f"studio_{i}",
             "cut": {"id": "c0", "name": "Лонг-боб", "description": "Ровный <i>срез</i>"},
             "shade": {"id": "h0", "name": "Мокко", "hex": "#6E5E54", "level": 3 + i},
-            "technique": {"id": "airtouch", "name": "Эиртач", "note": "Мягко"},
+            "technique": {"id": "airtouch", "name": "Эйртач", "note": "Мягко"},
         }
         for i in range(1, 9)
     ]

@@ -50,3 +50,11 @@ def test_login_request_is_limited() -> None:
         codes.append(client.post("/api/auth/request", json={"email": "a@b.ru"}).status_code)
     assert codes[:5] == [422] * 5
     assert codes[5] == 429
+
+
+def test_count_does_not_increment() -> None:
+    limiter = MemoryLimiter()
+    assert limiter.count("free_razbor:86400", 86400) == 0
+    assert limiter.hit("free_razbor:86400", 86400) == 1
+    assert limiter.count("free_razbor:86400", 86400) == 1
+    assert limiter.count("free_razbor:86400", 86400) == 1
