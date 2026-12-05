@@ -61,6 +61,8 @@ class Deps:
     cleanup_sources: Callable[[Order], None] | None = None
     # Уменьшенная копия лица для PDF; без неё кладём исходные байты.
     make_portrait: Callable[[bytes], bytes] | None = None
+    # Текстовый JSON-разбор пожелания; без него только словарь с опечатками.
+    wish_complete: Callable[[str], tuple[dict[str, object] | None, int]] | None = None
 
 
 def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
@@ -108,11 +110,14 @@ def _step(session: Repository, r: OrderReport, step: str) -> None:
     session.commit()
 
 
-
-def _with_wishes(analysis: Analysis, order: Order) -> Analysis:
+def _with_wishes(
+    analysis: Analysis,
+    order: Order,
+    complete: Callable[[str], tuple[dict[str, object] | None, int]] | None = None,
+) -> Analysis:
     """Подменяет 1–2 образа по тексту поля wish, если клиент его заполнил."""
     from app.infrastructure.razbor import studio
-    from app.infrastructure.razbor.wishes import apply_wishes, wish_text
+    from app.infrastructure.razbor.wishes import apply_wishes, resolve_wishes, wish_text
 
     raw = analysis.report.get("looks")
     text = wish_text(order.inputs, order.recipe_snapshot)
@@ -122,18 +127,28 @@ def _with_wishes(analysis: Analysis, order: Order) -> Analysis:
     color = analysis.report.get("color_type")
     ctype_id = color.get("id") if isinstance(color, dict) else None
     level = analysis.report.get("hair_level")
+    wishes, extra = resolve_wishes(
+        text,
+        color_type_id=str(ctype_id) if ctype_id else None,
+        hair_level=level if isinstance(level, int) else None,
+        complete=complete,
+    )
     updated = apply_wishes(
         looks,
         text,
         color_type_id=str(ctype_id) if ctype_id else None,
         hair_level=level if isinstance(level, int) else None,
+        wishes=wishes,
     )
+    cost = analysis.cost_kopecks + extra
     if updated == looks:
-        return analysis
+        if extra == 0:
+            return analysis
+        return Analysis(report=analysis.report, jobs=analysis.jobs, cost_kopecks=cost)
     report = dict(analysis.report)
     report["looks"] = updated
     jobs = [DrawJob(str(lk["key"]), studio.prompt(lk)) for lk in updated if lk.get("key")]
-    return Analysis(report=report, jobs=jobs, cost_kopecks=analysis.cost_kopecks)
+    return Analysis(report=report, jobs=jobs, cost_kopecks=cost)
 
 
 def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> None:
@@ -178,7 +193,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     _step(session, r, STEP_ANALYSIS)
     try:
         analysis = deps.analyze(data)
-        analysis = _with_wishes(analysis, order)
+        analysis = _with_wishes(analysis, order, complete=deps.wish_complete)
     except Exception:
         log.exception("razbor analysis failed order=%s", order.id)
         _fail(session, deps, r, order, "analysis_failed")

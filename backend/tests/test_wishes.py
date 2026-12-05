@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from app.application.razbor.service import Analysis, DrawJob, _with_wishes
 from app.infrastructure.razbor.mock import CANNED
-from app.infrastructure.razbor.wishes import apply_wishes, parse_wishes, wish_text
+from app.infrastructure.razbor.wishes import apply_wishes, parse_wishes, resolve_wishes, wish_text
 
 
 def _looks() -> list[dict]:
@@ -47,10 +47,19 @@ def test_каскад_и_блонд_через_запятую_это_два_сл
     requested = [lk for lk in looks if lk.get("requested")]
     assert len(requested) == 2
     assert {lk["cut"]["id"] for lk in requested if lk["cut"]["id"] == "cascade"} == {"cascade"}
-    assert any(lk["shade"]["id"] in {
-        "beige_blonde", "golden_blonde", "honey_blonde", "strawberry_blonde", "pearl_blonde",
-        "ash_blonde", "platinum",
-    } for lk in requested)
+    assert any(
+        lk["shade"]["id"]
+        in {
+            "beige_blonde",
+            "golden_blonde",
+            "honey_blonde",
+            "strawberry_blonde",
+            "pearl_blonde",
+            "ash_blonde",
+            "platinum",
+        }
+        for lk in requested
+    )
     assert looks[0]["cut"]["id"] != "cascade" or looks[0].get("requested")
     # Первый слот бережём, если можно отдать дубли в конце.
     ids = [i for i, lk in enumerate(looks) if lk.get("requested")]
@@ -154,3 +163,102 @@ def test_пустой_запрос_не_трогает_анализ() -> None:
     analysis = Analysis(report=dict(CANNED), jobs=[DrawJob("studio_1", "a")], cost_kopecks=0)
     assert _with_wishes(analysis, _order("")) is analysis
     assert _with_wishes(analysis, SimpleNamespace(inputs=None, recipe_snapshot=None)) is analysis
+
+
+def test_опечатка_каскада_находит_стрижку() -> None:
+    wishes = parse_wishes("коскад")
+    assert wishes[0].cut_id == "cascade"
+    looks = apply_wishes(_looks(), "каскатт")
+    assert next(lk for lk in looks if lk.get("requested"))["cut"]["id"] == "cascade"
+
+
+def test_опечатка_блонда_находит_семейство() -> None:
+    looks = apply_wishes(_looks(), "блонт")
+    requested = next(lk for lk in looks if lk.get("requested"))
+    assert "blonde" in requested["shade"]["id"] or requested["shade"]["id"] == "platinum"
+
+
+def test_короткое_каре_не_ловит_похожие_слова() -> None:
+    assert parse_wishes("карие") == []
+    assert parse_wishes("каре")[0].cut_id == "bob_chin_blunt"
+
+
+def test_нейронка_разбирает_запрос() -> None:
+    def complete(prompt: str) -> tuple[dict, int]:
+        assert "коскад" in prompt
+        assert "cascade" in prompt
+        return {
+            "wishes": [
+                {
+                    "cut_id": "cascade",
+                    "shade_id": None,
+                    "shade_family": None,
+                    "technique_id": None,
+                }
+            ]
+        }, 3
+
+    wishes, cost = resolve_wishes("коскад", complete=complete)
+    assert wishes[0].cut_id == "cascade"
+    assert cost == 3
+
+
+def test_пустой_ответ_нейронки_берёт_словарь() -> None:
+    def complete(prompt: str) -> tuple[dict, int]:
+        return {"wishes": []}, 2
+
+    wishes, cost = resolve_wishes("коскад", complete=complete)
+    assert wishes[0].cut_id == "cascade"
+    assert cost == 2
+
+
+def test_сбой_нейронки_берёт_словарь() -> None:
+    def complete(prompt: str) -> tuple[dict | None, int]:
+        return None, 0
+
+    wishes, cost = resolve_wishes("коскад", complete=complete)
+    assert wishes[0].cut_id == "cascade"
+    assert cost == 0
+
+
+def test_выдуманный_id_нейронки_отбрасывается() -> None:
+    def complete(prompt: str) -> tuple[dict, int]:
+        return {
+            "wishes": [
+                {
+                    "cut_id": "mullet_9000",
+                    "shade_id": None,
+                    "shade_family": None,
+                    "technique_id": None,
+                }
+            ]
+        }, 1
+
+    wishes, cost = resolve_wishes("коскад", complete=complete)
+    assert wishes[0].cut_id == "cascade"
+    assert cost == 1
+
+
+def test_стоимость_нейронки_добавляется_к_анализу() -> None:
+    def complete(prompt: str) -> tuple[dict, int]:
+        return {
+            "wishes": [
+                {
+                    "cut_id": "cascade",
+                    "shade_id": None,
+                    "shade_family": None,
+                    "technique_id": None,
+                }
+            ]
+        }, 4
+
+    report = deepcopy(CANNED)
+    report["looks"] = _looks()
+    analysis = Analysis(
+        report=report,
+        jobs=[DrawJob(f"studio_{i}", "old") for i in range(1, 9)],
+        cost_kopecks=12,
+    )
+    out = _with_wishes(analysis, _order("коскад"), complete=complete)
+    assert out.cost_kopecks == 16
+    assert next(lk for lk in out.report["looks"] if lk.get("requested"))["cut"]["id"] == "cascade"

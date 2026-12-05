@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from app.infrastructure.razbor import techniques
+
+log = logging.getLogger(__name__)
 
 ASSETS = Path(__file__).parent / "assets" / "catalog"
 WISH_KEY = "wish"
@@ -104,8 +108,73 @@ def _load(name: str) -> list[dict[str, Any]]:
     return data
 
 
+_SUFFIXES = ("ами", "ах", "ою", "ом", "ой", "ов", "ка", "ке", "а", "у", "е", "ы", "и")
+
+
 def _suffix_ok(rest: str) -> bool:
-    return rest in {"", "а", "у", "е", "ом", "ой", "ою", "ами", "ах", "ов", "ы", "и", "ка", "ке"}
+    return rest in {"", *_SUFFIXES}
+
+
+def _levenshtein(left: str, right: str) -> int:
+    if left == right:
+        return 0
+    if not left:
+        return len(right)
+    if not right:
+        return len(left)
+    prev = list(range(len(right) + 1))
+    for i, ca in enumerate(left, start=1):
+        cur = [i]
+        for j, cb in enumerate(right, start=1):
+            ins, delete, sub = cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + (ca != cb)
+            cur.append(min(ins, delete, sub))
+        prev = cur
+    return prev[-1]
+
+
+def _typo_ok(left: str, right: str) -> bool:
+    """Опечатка: 1 символ при длине от 5, 2 при длине от 6. Первую букву не путаем."""
+    if left == right or not left or not right or left[0] != right[0]:
+        return False
+    if abs(len(left) - len(right)) > 2:
+        return False
+    n = min(len(left), len(right))
+    if n < 5:
+        return False
+    limit = 1 if n < 6 else 2
+    dist = _levenshtein(left, right)
+    return 0 < dist <= limit
+
+
+def _stem_variants(word: str) -> list[str]:
+    out = [word]
+    for suf in _SUFFIXES:
+        if word.endswith(suf) and len(word) - len(suf) >= 4:
+            stem = word[: -len(suf)]
+            if stem not in out:
+                out.append(stem)
+    return out
+
+
+def _close_in(hay: str, needle: str) -> bool:
+    """Имя каталога почти как в фразе: опечатка или окончание плюс опечатка."""
+    if not needle or len(needle) < 5:
+        return False
+    if _typo_ok(hay, needle):
+        return True
+    needles = needle.split()
+    words = hay.split()
+    if len(needles) == 1:
+        return any(_typo_ok(stem, needle) for w in words for stem in _stem_variants(w))
+    width = len(needles)
+    for i in range(len(words) - width + 1):
+        window = words[i : i + width]
+        if all(
+            any(stem == need or _typo_ok(stem, need) for stem in _stem_variants(window[j]))
+            for j, need in enumerate(needles)
+        ):
+            return True
+    return False
 
 
 def _find_in(hay: str, needle: str) -> bool:
@@ -132,8 +201,7 @@ def _family_of(shade_id: str) -> str | None:
     if any(part in shade_id for part in ("black", "espresso")):
         return "black"
     if any(
-        part in shade_id
-        for part in ("brown", "brunette", "chocolate", "chestnut", "teak", "maple")
+        part in shade_id for part in ("brown", "brunette", "chocolate", "chestnut", "teak", "maple")
     ):
         return "brown"
     return None
@@ -155,6 +223,8 @@ def _item_score(hay: str, name: str) -> int:
     words = [w for w in hay.split() if len(w) >= 3]
     if len(words) >= 2 and all(_find_in(n, w) for w in words):
         return sum(len(w) for w in words)
+    if _close_in(hay, n):
+        return max(len(n) - 2, 3)
     return 0
 
 
@@ -196,7 +266,7 @@ def parse_wishes(text: str) -> list[Wish]:
         fam_len = 0
         for word, fam in FAMILIES.items():
             n = _norm(word)
-            if _find_in(hay, n) and len(n) > fam_len:
+            if (_find_in(hay, n) or _close_in(hay, n)) and len(n) > fam_len:
                 family, fam_len = fam, len(n)
         # Точное имя оттенка важнее семейства («пепельный блонд» > «блонд»).
         if shade_id and shade_len >= fam_len and shade_len >= 5:
@@ -332,15 +402,45 @@ def _replace_index(looks: list[dict[str, Any]], wish: Wish, taken: set[int]) -> 
     return scores[0][1] if scores else 0
 
 
+def resolve_wishes(
+    text: str,
+    *,
+    color_type_id: str | None = None,
+    hair_level: int | None = None,
+    complete: Callable[[str], tuple[dict[str, Any] | None, int]] | None = None,
+) -> tuple[list[Wish], int]:
+    """Сначала нейронка, если её дали; иначе или при пустом ответе — словарь с опечатками."""
+    fallback = parse_wishes(text)
+    if complete is None:
+        return fallback, 0
+    from app.infrastructure.razbor.wish_llm import ask_wishes
+
+    try:
+        wishes, cost = ask_wishes(
+            text,
+            color_type_id=color_type_id,
+            hair_level=hair_level,
+            complete=complete,
+        )
+    except Exception:
+        log.warning("wish llm failed, fallback to dictionary", exc_info=True)
+        return fallback, 0
+    if wishes:
+        return wishes, cost
+    return fallback, cost
+
+
 def apply_wishes(
     looks: list[dict[str, Any]],
     text: str,
     *,
     color_type_id: str | None = None,
     hair_level: int | None = None,
+    wishes: list[Wish] | None = None,
 ) -> list[dict[str, Any]]:
     """Подменяет 1–2 слота или только помечает, если запрос уже есть в восьмёрке."""
-    wishes = parse_wishes(text)
+    if wishes is None:
+        wishes = parse_wishes(text)
     if not looks or not wishes:
         return looks
     cuts, colors, _techs = _catalogs()

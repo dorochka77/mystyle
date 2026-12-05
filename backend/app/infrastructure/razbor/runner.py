@@ -48,6 +48,8 @@ def build_deps(session: Session) -> Deps:
         key = s.routerai_api_key.get_secret_value()
         engine = RazborEngine(key)
         drawer = SeedreamDrawer(key)
+        from app.infrastructure.razbor.wish_llm import make_complete
+
         return Deps(
             load_photo=load_photo,
             check_photo=engine.check,
@@ -58,6 +60,7 @@ def build_deps(session: Session) -> Deps:
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
             cleanup_sources=cleanup_sources,
             make_portrait=make_portrait,
+            wish_complete=make_complete(key),
         )
     return Deps(
         load_photo=load_photo,
