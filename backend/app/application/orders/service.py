@@ -296,6 +296,9 @@ def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, vie
     order = _owned_order(session, order_id, viewer)
     report = session.report_for_order(order.id) if order.paid_at is not None else None
     key = (report.image_keys or {}).get(variant) if report is not None else None
+    if variant == PORTRAIT and report is not None:
+        # Фото «сейчас»: копия лица, которую разбор сохранил рядом с образами.
+        key = f"orders/{order.id}/razbor/{PORTRAIT}.jpg"
     if key is None or report is None or _razbor_expired(report):
         raise NotFoundError("not_found")
     return key

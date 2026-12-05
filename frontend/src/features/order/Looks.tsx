@@ -1,3 +1,4 @@
+import type { SyntheticEvent } from "react";
 import { razborImageUrl } from "@/features/order/razbor";
 
 type Obj = Record<string, unknown>;
@@ -57,6 +58,14 @@ const sentence = (...parts: unknown[]) =>
     .map((t) => (/[.!?]$/.test(t) ? t : `${t}.`))
     .join(" ");
 
+/** На слабой мобильной сети картинка иногда не догружается: пробуем ещё раз, один раз. */
+function retryOnce(e: SyntheticEvent<HTMLImageElement>) {
+  const img = e.currentTarget;
+  if (img.dataset.retried) return;
+  img.dataset.retried = "1";
+  img.src = `${img.src}${img.src.includes("?") ? "&" : "?"}r=1`;
+}
+
 /** Восемь образов: сетка превью и карточка на каждый со стрижкой, цветом и фразой для мастера. */
 export function Looks({ orderId, looks, variants, native, reasons }: {
   orderId: string;
@@ -71,6 +80,18 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
     <section className="mt-6" aria-label="Твои образы">
       <h2 className="font-display text-section uppercase leading-heading">{ready.length} образов под тебя</h2>
       <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <li className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
+          <img
+            src={razborImageUrl(orderId, "portrait")}
+            alt="Сейчас"
+            onError={retryOnce}
+            className="aspect-portrait w-full rounded-media bg-media object-cover"
+          />
+          <span className="absolute left-1.5 top-1.5 rounded-pill border-2 border-ink bg-card px-2 text-xs font-bold">
+            сейчас
+          </span>
+        </li>
         {ready.map((l, i) => (
           <li key={text(l.key)} className="relative">
             <a href={`#look-${i + 1}`}>
@@ -78,6 +99,7 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
               <img
                 src={razborImageUrl(orderId, text(l.key))}
                 alt={`Образ ${i + 1}`}
+                onError={retryOnce}
                 className="aspect-portrait w-full rounded-media bg-media object-cover"
               />
               <span className="absolute left-1.5 top-1.5 rounded-pill border-2 border-ink bg-pop px-2 text-xs font-bold">
@@ -101,6 +123,7 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
             <img
               src={razborImageUrl(orderId, text(l.key))}
               alt={`Образ ${i + 1}: ${text(shade.name)}, ${text(tech.name)}`}
+              onError={retryOnce}
               className="aspect-portrait w-full rounded-media bg-media object-cover sm:col-span-2"
             />
             <div className="text-sm sm:col-span-3">

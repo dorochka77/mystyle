@@ -514,10 +514,13 @@ def test_razbor_progress_and_images_only_for_paid_owner(
     assert r.status_code == 302
     assert r.headers["location"] == f"https://s3.test/orders/{oid}/razbor/lob.jpg"
     assert client.get(url + "/images/missing").status_code == 404
+    r = client.get(url + "/images/portrait", follow_redirects=False)
+    assert r.headers["location"] == f"https://s3.test/orders/{oid}/razbor/portrait.jpg"
     who["id"] = OTHER
     client.cookies.set(DRAFT_COOKIE, "x" * 40)
     assert client.get(url).status_code == 404
     assert client.get(url + "/images/lob").status_code == 404
+    assert client.get(url + "/images/portrait").status_code == 404
 
 
 def test_generic_order_snapshots_rendered_prompt(
