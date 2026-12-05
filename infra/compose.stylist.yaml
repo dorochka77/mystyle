@@ -1,6 +1,6 @@
 # Пробный стенд MyFace Style: один сервер, без домена и HTTPS, порт 8080, локальное хранилище S3.
 # Боевые платежи сюда не ставить: окружение local. Тестовый магазин ЮKassa задаётся в .env.
-# Генерация на заглушке, пока в .env не включён RouterAI.
+# Если в .env нет GENERATION_PROVIDER, запасной default — mock. На стенде в .env уже routerai.
 # Запуск: docker compose -p stylist -f infra/compose.stylist.yaml --env-file /opt/stylist/.env up -d --build
 name: stylist
 
