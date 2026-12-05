@@ -31,7 +31,8 @@ export function Landing() {
           <div>
           <p className="eyebrow">Персональный разбор по одной фотографии</p>
           <h1 className="mt-3 max-w-3xl font-display text-hero-mobile leading-hero uppercase md:text-hero">
-            Какие <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">стрижки</span> и <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">окрашивания</span> идут именно вам
+            Какие <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">стрижки</span> и <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">окрашивания</span>{" "}
+            <span className="whitespace-nowrap">идут именно вам</span>
           </h1>
           <p className="mt-5 text-lead font-semibold md:max-w-intro">
             Одно фото, и вы видите себя в 8 образах: стрижка, модный цвет и лёгкий макияж.

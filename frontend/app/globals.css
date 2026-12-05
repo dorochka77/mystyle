@@ -67,8 +67,8 @@
   --text-title: 1.875rem;
   --text-display: 2.125rem;
   --text-feature: 2.5rem;
-  /* Заголовок первого экрана: на узких телефонах сжимается, чтобы «окрашивания» влезало в строку. */
-  --text-hero-mobile: clamp(1.75rem, 10vw, 2.5rem);
+  /* Заголовок первого экрана: сжимается, чтобы «окрашивания» и «идут именно вам» не рвались на узком экране. */
+  --text-hero-mobile: clamp(1.75rem, 9vw, 2.35rem);
   --text-hero: 3.75rem;
   --text-legal-title: clamp(1rem, calc((100vw - 2 * var(--spacing-page-gutter)) / 17), var(--text-display));
   --leading-heading: 1.12;
