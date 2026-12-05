@@ -40,7 +40,9 @@ def light_check(path, m):
     """Свет по лицу, фон и одежда не участвуют: белок глаза должен быть почти нейтральным, его яркость показывает, хватает ли света."""
     g = m.get("gains") or [1, 1, 1]
     sc = m.get("sclera_rgb")
-    cast = 0.0 if max(g) <= 1.35 else (max(g) - 1.35) * 60
+    # Порог ниже прежнего 1.35: умеренный холодный свет тоже ослабляет доверие к подтону.
+    # Поправку пикселей по белкам (USE_SCLERA_GAINS) не включаем: без калибровки она нестабильна.
+    cast = 0.0 if max(g) <= 1.2 else (max(g) - 1.2) * 60
     bright = float(max(sc)) if sc else None
     return {
         "cast": round(cast, 1),
@@ -80,30 +82,53 @@ def neutral_copy(path):
 
 
 def axes(m, cast):
+    """Тёплый/холодный, глубина и чистота цвета по замерам кожи, волос и глаз.
+
+    Ось яркости — это чистота, а не один контраст светлой кожи и тёмных волос:
+    приглушённая олива с тёмными волосами не должна уходить в яркую зиму.
+    Хрому берём по коже и глазам: почти чёрные волосы сами по себе малохроматичны
+    и не должны ни гасить настоящую яркую зиму, ни создавать её.
+    Подтон по оттенку чуть менее крутой, чем раньше (делитель 8 вместо 6).
+    """
     s, e, h = m["skin"], m["eye"], m.get("hair") or m["eye"]
     V = 0.35 * s["L"] + 0.45 * h["L"] + 0.2 * e["L"]
     depth = float(np.clip((52 - V) / 24, 0, 1))
     contrast = s["L"] - min(h["L"], e["L"])
-    meanch = (s["chroma"] + e["chroma"] + h["chroma"]) / 3
-    bright = float(
-        np.clip((contrast - 25) / 35, 0, 1) * 0.7 + np.clip((meanch - 8) / 16, 0, 1) * 0.3
-    )
-    u = 0.6 * np.clip((s["hue"] - 55) / 6, -1, 1) + 0.4 * (
-        np.clip((h["hue"] - 60) / 6, -1, 1) if h["chroma"] > 10 else 0
+    ch_parts = [s["chroma"], e["chroma"]]
+    if h["chroma"] > 10:
+        ch_parts.append(h["chroma"])
+    meanch = sum(ch_parts) / len(ch_parts)
+    contrast_term = float(np.clip((contrast - 25) / 35, 0, 1))
+    chroma_term = float(np.clip((meanch - 8) / 16, 0, 1))
+    bright = contrast_term * 0.35 + chroma_term * 0.65
+    # Подтон: оттенок кожи плюс жёлтый против красного (b* vs a*).
+    # Олива при холодном свете теряет b*, но a* остаётся скромным — не путать с розовым холодом.
+    hue_s = float(np.clip((s["hue"] - 55) / 8, -1, 1))
+    yb_s = float(np.clip((s["b"] - 0.8 * s["a"]) / 10, -1, 1))
+    u_skin = 0.5 * hue_s + 0.5 * yb_s
+    u = 0.6 * u_skin + 0.4 * (
+        np.clip((h["hue"] - 60) / 8, -1, 1) if h["chroma"] > 10 else 0
     )
     shrink = 1 - min(1, cast / 25) * 0.8  # при цветном свете подтону верим меньше
     return (
         float(np.clip(u * shrink, -1, 1)),
         depth,
-        bright,
+        float(np.clip(bright, 0, 1)),
         {
             "V": round(V, 1),
             "contrast": round(contrast, 1),
             "mean_chroma": round(meanch, 1),
+            "contrast_term": round(contrast_term, 2),
+            "chroma_term": round(chroma_term, 2),
             "undertone_raw": round(float(u), 2),
             "shrink": round(shrink, 2),
         },
     )
+
+
+BRIGHT_TYPES = frozenset({"bright_winter", "bright_spring"})
+# Ниже этого chroma_term лицо слишком приглушённое, чтобы быть «ярким» типом.
+MUTED_CHROMA = 0.35
 
 
 def classify(m, cast):
@@ -111,6 +136,10 @@ def classify(m, cast):
     v = np.array([u, d, b])
     dist = {k: float(np.sqrt((W * (v - np.array(p)) ** 2).sum())) for k, p in PROTO.items()}
     order = sorted(dist, key=dist.get)
+    if order[0] in BRIGHT_TYPES and dbg["chroma_term"] < MUTED_CHROMA:
+        rest = [k for k in order if k not in BRIGHT_TYPES]
+        if rest:
+            order = rest
     best, second = order[0], order[1]
     margin = dist[second] - dist[best]
     conf = float(np.clip(0.45 + margin * 1.2, 0.3, 0.95)) * (1 - min(1, cast / 25) * 0.4)
