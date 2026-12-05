@@ -105,6 +105,11 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
               <span className="absolute left-1.5 top-1.5 rounded-pill border-2 border-ink bg-pop px-2 text-xs font-bold">
                 {i + 1}
               </span>
+              {l.requested === true && (
+                <span className="absolute bottom-1.5 left-1.5 rounded-pill border-2 border-ink bg-card px-2 text-xs font-bold">
+                  запрос
+                </span>
+              )}
             </a>
           </li>
         ))}
@@ -128,6 +133,9 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
             />
             <div className="text-sm sm:col-span-3">
               <p className="text-xs uppercase tracking-widest text-muted">Образ {i + 1}</p>
+              {l.requested === true && (
+                <p className="mt-1 text-xs font-bold uppercase tracking-wide">По вашему запросу</p>
+              )}
               <h3 className="mt-1 font-display text-lg leading-heading">
                 {text(shade.name)} · {text(tech.name)}
               </h3>
@@ -143,6 +151,11 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
               {tooLight(l, native) && (
                 <p className="mt-2 text-xs text-danger">
                   Чтобы посветлеть так сильно, обычно нужно 2-3 визита к мастеру: за один раз волосы испортятся.
+                </p>
+              )}
+              {l.requested_mismatch === true && (
+                <p className="mt-2 text-xs">
+                  Это ваш запрос: по цветотипу оттенок может быть не самым выгодным.
                 </p>
               )}
               <p className="mt-3 rounded-media border-2 border-ink bg-pop px-3 py-2">

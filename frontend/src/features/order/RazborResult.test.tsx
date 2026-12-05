@@ -74,4 +74,34 @@ describe("RazborResult", () => {
     expect(screen.queryByText("Стрижки в ваших оттенках")).toBeNull();
     expect(screen.queryByText("Стрижки, которые вам подойдут")).toBeNull();
   });
+
+  it("помечает образ по запросу клиента", () => {
+    const studio: Razbor = {
+      ...razbor,
+      image_variants: ["studio_1", "studio_2"],
+      report: {
+        ...razbor.report,
+        looks: [
+          {
+            key: "studio_1",
+            requested: true,
+            requested_mismatch: true,
+            cut: { id: "cascade", name: "Каскад", description: "Слои" },
+            shade: { id: "golden_blonde", name: "Золотистый блонд", hex: "#E8C56B", level: 8 },
+            technique: { id: "airtouch", name: "Эйртач", note: "Пряди" },
+          },
+          {
+            key: "studio_2",
+            cut: { id: "bob", name: "Боб", description: "Срез" },
+            shade: { id: "honey", name: "Мёд", hex: "#C99A4E", level: 5 },
+            technique: { id: "airtouch", name: "Эйртач", note: "Пряди" },
+          },
+        ],
+      },
+    };
+    render(<RazborResult orderId="o1" razbor={studio} />);
+    expect(screen.getAllByText("По вашему запросу")).toHaveLength(1);
+    expect(screen.getByText("запрос")).toBeTruthy();
+    expect(screen.getByText(/по цветотипу оттенок может быть не самым выгодным/)).toBeTruthy();
+  });
 });

@@ -108,6 +108,34 @@ def _step(session: Repository, r: OrderReport, step: str) -> None:
     session.commit()
 
 
+
+def _with_wishes(analysis: Analysis, order: Order) -> Analysis:
+    """Подменяет 1–2 образа по тексту поля wish, если клиент его заполнил."""
+    from app.infrastructure.razbor import studio
+    from app.infrastructure.razbor.wishes import apply_wishes, wish_text
+
+    raw = analysis.report.get("looks")
+    text = wish_text(order.inputs, order.recipe_snapshot)
+    if not isinstance(raw, list) or not text.strip():
+        return analysis
+    looks = [lk for lk in raw if isinstance(lk, dict)]
+    color = analysis.report.get("color_type")
+    ctype_id = color.get("id") if isinstance(color, dict) else None
+    level = analysis.report.get("hair_level")
+    updated = apply_wishes(
+        looks,
+        text,
+        color_type_id=str(ctype_id) if ctype_id else None,
+        hair_level=level if isinstance(level, int) else None,
+    )
+    if updated == looks:
+        return analysis
+    report = dict(analysis.report)
+    report["looks"] = updated
+    jobs = [DrawJob(str(lk["key"]), studio.prompt(lk)) for lk in updated if lk.get("key")]
+    return Analysis(report=report, jobs=jobs, cost_kopecks=analysis.cost_kopecks)
+
+
 def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> None:
     """Один разбор от проверки фото до готовых картинок. Платный вызов не повторяется."""
     if session.claim_report(report_id) is None:
@@ -150,6 +178,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     _step(session, r, STEP_ANALYSIS)
     try:
         analysis = deps.analyze(data)
+        analysis = _with_wishes(analysis, order)
     except Exception:
         log.exception("razbor analysis failed order=%s", order.id)
         _fail(session, deps, r, order, "analysis_failed")

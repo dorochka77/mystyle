@@ -23,7 +23,7 @@ CSS = """
 .lk{display:flex;gap:6mm;height:126mm;margin-top:4mm}
 .lk img{width:72mm;height:96mm;object-fit:cover;border:2px solid #1b1320;border-radius:4mm;flex:none}
 .lk .t{flex:1;font-size:9.5pt}
-.lk .ln{font-size:8pt;color:#6b5d72;text-transform:uppercase;letter-spacing:.1em}
+.lk .ln{font-size:8pt;color:#6b5d72;text-transform:uppercase;letter-spacing:.1em}.lk .ask{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin:1mm 0 0}
 .lk h2{font-size:12pt;margin:1mm 0 2mm}
 .lk h3{font-size:8.5pt;margin:3mm 0 1mm;text-transform:uppercase;letter-spacing:.06em;color:#6b5d72}
 .lk p{margin:0 0 1.5mm}
@@ -113,10 +113,16 @@ def _look(
         else ""
     )
     reason = why.get(str(c.get("id"))) or c.get("why", "")
-    return f"""<div class="lk">{pic}<div class="t"><div class="ln">Образ {i}</div>
+    asked = '<div class="ask">По вашему запросу</div>' if look.get("requested") else ""
+    mismatch = (
+        "<p>Это ваш запрос: по цветотипу оттенок может быть не самым выгодным.</p>"
+        if look.get("requested_mismatch")
+        else ""
+    )
+    return f"""<div class="lk">{pic}<div class="t"><div class="ln">Образ {i}</div>{asked}
 <h2>{_e(s.get("name"))} · {_e(t.get("name"))}</h2><div>{"".join(f'<span class="dt" style="background:{x}"></span>' for x in dots(look))}</div>
 <h3>Стрижка: {_e(c.get("name"))}</h3><p>{_join(c.get("description"), reason)}</p>
-<h3>Цвет и техника</h3><p>{_join(s.get("note"), t.get("note"))}</p>{warn}
+<h3>Цвет и техника</h3><p>{_join(s.get("note"), t.get("note"))}</p>{warn}{mismatch}
 <div class="say"><b>Скажи мастеру:</b> {_e(master(look))}</div></div></div>"""
 
 

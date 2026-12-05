@@ -1044,6 +1044,68 @@ def test_razbor_product_order_is_sealed_as_razbor(
     assert order.amount_kopecks == 19900
 
 
+WISH_FIELD = {
+    "type": "text",
+    "key": "wish",
+    "label": "Хотите что-то конкретное?",
+    "required": False,
+    "help_text": "Учтём в одном-двух образах. Можно не заполнять.",
+    "placeholder": "Например: каскад, блонд",
+    "multiline": False,
+    "min_len": 0,
+    "max_len": 200,
+    "default": "",
+}
+
+
+def test_razbor_order_stores_optional_wish(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _, s = env
+    s.add(
+        template(
+            id=2,
+            slug="razbor",
+            prompt="{wish}",
+            title="Разбор лица и стиля",
+            price_kopecks=19900,
+            duration_s=0,
+            category_id=1,
+            generation_config={"kind": "video", "model": "razbor/none"},
+            example_snapshot={"razbor": {"version": 1}},
+            fields=[
+                {"type": "photo", "key": "photo", "label": "Ваше фото", "count": 1},
+                WISH_FIELD,
+            ],
+        )
+    )
+    s.commit()
+    photo = str(add_photo(s).id)
+    r = client.post(
+        "/api/orders",
+        json={
+            "photo_inputs": {"photo": [photo]},
+            "product_slug": "razbor",
+            "inputs": {"wish": "каскад, блонд"},
+        },
+    )
+    assert r.status_code in (200, 201), r.text
+    order = s.get(Order, uuid.UUID(r.json()["id"]))
+    assert order is not None
+    assert order.prompt == "каскад, блонд"
+    assert order.inputs == [["Хотите что-то конкретное?", "каскад, блонд"]]
+
+    empty = client.post(
+        "/api/orders",
+        json={"photo_inputs": {"photo": [photo]}, "product_slug": "razbor"},
+    )
+    assert empty.status_code in (200, 201), empty.text
+    blank = s.get(Order, uuid.UUID(empty.json()["id"]))
+    assert blank is not None
+    assert blank.prompt == ""
+    assert blank.inputs is None
+
+
 class _CountingLimiter:
     def __init__(self) -> None:
         self.hits = 0

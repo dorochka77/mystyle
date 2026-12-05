@@ -119,6 +119,7 @@ def place_order(
         # Пробный стенд: без входа и оплаты, владелец заказа определяется по cookie черновика.
         bindings = ordered_photos(product.fields, photo_inputs)
         photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
+        rendered = render(product.prompt, product.fields, inputs or {})
         order = start_free_razbor(
             session,
             draft_hash=photos[0].draft_token_hash if photos else "authenticated",
@@ -126,6 +127,7 @@ def place_order(
             product=product,
             bindings=bindings,
             marker=marker,
+            rendered=rendered,
         )
         return _view(session, order, None)
     if user_id is None:

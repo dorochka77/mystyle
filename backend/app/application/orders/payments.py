@@ -316,6 +316,7 @@ def start_free_razbor(
     product: Product,
     bindings: list[tuple[str, uuid.UUID]],
     marker: dict[str, object],
+    rendered: Rendered | None = None,
 ) -> Order:
     """Пробный стенд: заказ разбора сразу оплачен, платёжки и чека нет. Деньги не берём."""
     locked = session.lock_photos([identifier for _, identifier in bindings])
@@ -332,6 +333,12 @@ def start_free_razbor(
         "razbor": deepcopy(marker),
         "free": True,
     }
+    prompt = rendered.prompt if rendered is not None else ""
+    inputs = (
+        [list(d) for d in rendered.details]
+        if rendered is not None and rendered.details
+        else None
+    )
     order = session.add_order(
         Order(
             id=uuid.uuid4(),
@@ -343,9 +350,9 @@ def start_free_razbor(
             product_title=product.title,
             product_slug=product.slug,
             duration_s=product.duration_s,
-            prompt="",
+            prompt=prompt,
             recipe_snapshot=snapshot,
-            inputs=None,
+            inputs=inputs,
             amount_kopecks=0,
             currency="RUB",
             status="paid",

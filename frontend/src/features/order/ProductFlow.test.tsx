@@ -408,3 +408,78 @@ test("разбор: без примера видео, шаги «Ваше фот
   expect(screen.getByText("Оплата")).toBeTruthy();
   expect(screen.getByRole("link", { name: "MyFace Style" }).getAttribute("href")).toBe("/");
 });
+
+const WISH_FIELD = {
+  type: "text" as const,
+  key: "wish",
+  label: "Хотите что-то конкретное?",
+  required: false,
+  help_text: "Учтём в одном-двух образах. Можно не заполнять.",
+  placeholder: "Например: каскад, блонд",
+  max_len: 200,
+  default: "",
+};
+
+test("разбор: поле запроса необязательно, пустое не блокирует оплату", async () => {
+  server({ ...UPLOAD_OK, "GET /api/auth/me": ME });
+  render(
+    <ProductFlow
+      product={{
+        ...PRODUCT,
+        slug: "razbor",
+        title: "Разбор лица и стиля",
+        fields: [...PRODUCT.fields, WISH_FIELD],
+      }}
+    />,
+  );
+  expect(screen.getByLabelText("Хотите что-то конкретное?")).toBeTruthy();
+  expect(screen.getByText("(необязательно)")).toBeTruthy();
+  pick(file("me.jpg", "image/jpeg"));
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: "Продолжить" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+  await screen.findByText("Шаг 2 из 2");
+});
+
+test("разбор: заполненный запрос уходит в заказ", async () => {
+  const go = vi.spyOn(nav, "go").mockImplementation(() => {});
+  document.cookie = "vg_csrf=tok123";
+  const fetchMock = server({
+    ...UPLOAD_OK,
+    "GET /api/auth/me": ME,
+    "POST /api/orders": ORDER,
+  });
+  render(
+    <ProductFlow
+      product={{
+        ...PRODUCT,
+        slug: "razbor",
+        title: "Разбор лица и стиля",
+        fields: [...PRODUCT.fields, WISH_FIELD],
+      }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  fireEvent.change(screen.getByLabelText("Хотите что-то конкретное?"), {
+    target: { value: "каскад, блонд" },
+  });
+  await vi.waitFor(() =>
+    expect(screen.getByRole("button", { name: "Продолжить" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+  await screen.findByText("Шаг 2 из 2");
+  const payBtn = screen.getByRole("button", { name: /Оплатить/ });
+  await vi.waitFor(() => expect(payBtn).toBeEnabled());
+  fireEvent.click(payBtn);
+  await vi.waitFor(() => expect(go).toHaveBeenCalled());
+  const call = fetchMock.mock.calls.find((c) => c[0] === "/api/orders");
+  const init = call?.[1] as RequestInit;
+  expect(JSON.parse(init.body as string)).toEqual({
+    photo_inputs: { photo: ["abc"] },
+    product_slug: "razbor",
+    inputs: { wish: "каскад, блонд" },
+  });
+  document.cookie = "vg_csrf=; max-age=0";
+  go.mockRestore();
+});
