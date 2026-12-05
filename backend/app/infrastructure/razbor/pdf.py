@@ -9,6 +9,7 @@ from typing import Any
 
 from PIL import Image
 
+from app.infrastructure.razbor.pdf_looks import build_looks_html
 from app.infrastructure.razbor.pdf_style import CSS as STYLE_CSS
 from app.infrastructure.razbor.pdf_style import makeup_page, outfits_page
 
@@ -149,6 +150,8 @@ def look_key(cut: dict[str, Any], shade: dict[str, Any]) -> str:
 
 def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -> str:
     """HTML трёх страниц. Весь текст экранируется: он пришёл от модели."""
+    if report.get("looks"):
+        return build_looks_html(report, photo, images, _font_css() + _CSS + STYLE_CSS)
     face = _d(report.get("face_shape"))
     color = _d(report.get("color_type"))
     male = report.get("gender") == "male"

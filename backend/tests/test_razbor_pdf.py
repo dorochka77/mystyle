@@ -65,3 +65,38 @@ def test_pdf_with_looks_has_four_pages_and_full_grid() -> None:
     assert html.count("<td><img") == 12
     doc = HTML(string=html).render()
     assert len(doc.pages) == 4
+
+
+def _studio_report() -> dict:
+    rep = _report()
+    rep["hair_level"] = 3
+    rep["looks"] = [
+        {
+            "key": f"studio_{i}",
+            "cut": {"id": "c0", "name": "Лонг-боб", "description": "Ровный <i>срез</i>"},
+            "shade": {"id": "h0", "name": "Мокко", "hex": "#6E5E54", "level": 3 + i},
+            "technique": {"id": "airtouch", "name": "Эиртач", "note": "Мягко"},
+        }
+        for i in range(1, 9)
+    ]
+    return rep
+
+
+def test_новый_отчёт_сетка_образы_и_фраза_мастеру() -> None:
+    images = {f"studio_{i}": _jpeg() for i in range(1, 9)}
+    html = build_html(_studio_report(), _jpeg(), images)
+    assert "Твой разбор" in html
+    assert html.count('<span class="n">') == 9
+    assert html.count("Скажи мастеру") == 8
+    assert "&lt;i&gt;срез" in html
+    assert "2-3 визита" in html
+    assert "Стрижки в твоих оттенках" not in html
+    doc = HTML(string=html).render()
+    assert len(doc.pages) == 6
+    assert round(doc.pages[0].height) == 1123
+
+
+def test_новый_отчёт_без_картинки_образ_пропускается() -> None:
+    images = {f"studio_{i}": _jpeg() for i in range(1, 8)}
+    html = build_html(_studio_report(), _jpeg(), images)
+    assert html.count("Скажи мастеру") == 7

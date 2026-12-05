@@ -1,6 +1,7 @@
 "use client";
 import { razborImageUrl, razborPdfUrl, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
+import { Looks } from "@/features/order/Looks";
 import { Makeup, Outfits } from "@/features/order/StyleBlocks";
 
 type Obj = Record<string, unknown>;
@@ -49,7 +50,13 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
   const palette = list(color.palette);
   const clothing = obj(r.clothing);
   const v = razbor.image_variants;
+  const looks = list(r.looks);
+  const studio = looks.length > 0;
   const cuts = list(r.haircuts);
+  const reasons = Object.fromEntries(cuts.map((c) => [text(c.id), text(c.reason)]));
+  const avoidColors = Array.isArray(color.avoid)
+    ? color.avoid.map((x) => (typeof x === "string" ? x : text(obj(x).name_ru))).filter(Boolean)
+    : [];
   const beards = list(r.beards);
   const shades = list(r.hair_colors);
   const avoidCuts = list(r.haircuts_avoid);
@@ -84,14 +91,18 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
             ))}
           </ul>
         )}
-        {strings(color.avoid).length > 0 && (
-          <p className="mt-3 text-sm text-muted">Лучше обойти: {strings(color.avoid).join(", ")}.</p>
+        {avoidColors.length > 0 && (
+          <p className="mt-3 text-sm text-muted">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
         )}
         {text(color.metals) && <p className="mt-2 text-sm">Металлы: {text(color.metals)}</p>}
         {text(color.makeup) && <p className="mt-2 text-sm">Макияж: {text(color.makeup)}</p>}
       </Section>
 
-      {cuts.length > 0 && (
+      {studio && (
+        <Looks orderId={orderId} looks={looks} variants={v} native={r.hair_level} reasons={reasons} />
+      )}
+
+      {!studio && cuts.length > 0 && (
         <Section title="Стрижки, которые вам подойдут">
           <ul className="mt-4 grid grid-cols-2 gap-4">
             {cuts.map((c) => (
@@ -124,7 +135,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
         </Section>
       )}
 
-      {shades.length > 0 && (
+      {!studio && shades.length > 0 && (
         <Section title="Стрижки в ваших оттенках">
           {shades.map((c) => (
             <div key={text(c.id)} className="mt-5 break-inside-avoid">
@@ -164,7 +175,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
         </Section>
       )}
 
-      <Outfits outfits={r.outfits} />
+      {!studio && <Outfits outfits={r.outfits} />}
       <Makeup makeup={r.makeup} faceShape={r.face_shape} />
 
       {(necklines.length > 0 || earrings.length > 0 || glasses.length > 0) && (

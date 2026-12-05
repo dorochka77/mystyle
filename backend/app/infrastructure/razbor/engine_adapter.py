@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.application.razbor.service import Analysis, DrawJob
-from app.infrastructure.razbor import techniques
+from app.infrastructure.razbor import studio, techniques
 
 # Длинная сторона снимка для всех расчётов. Полноразмерное фото съедает до 2,3 ГБ памяти,
 # при 1280 пикселях пик около 500 МБ, а цвет кожи и форма лица те же.
@@ -162,6 +162,11 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         "hair_level": res.get("hair_level"),
         "clothing": a["clothing"],
     }
+    if not male:
+        looks = _studio_looks(res, ctype, picked, [cuts[h["id"]] for h in a["haircuts"]])
+        report["looks"] = looks
+        jobs = [DrawJob(lk["key"], studio.prompt(lk)) for lk in looks]
+        return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
     jobs = [DrawJob(f"cut_{h['id']}", cut_prompt(cuts[h["id"]], male)) for h in a["haircuts"]]
     jobs += [DrawJob(f"beard_{b['id']}", beard_prompt(beards[b["id"]])) for b in beard_list]
     jobs += [
@@ -175,6 +180,23 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         for h in a["haircuts"]
     ]
     return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
+
+
+def _studio_looks(
+    res: dict[str, Any],
+    ctype: dict[str, Any],
+    picked: list[dict[str, Any]],
+    cuts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Восемь образов: три оттенка от модели, остальные из списка подходящих по уровню."""
+    level = res.get("hair_level")
+    rest: list[dict[str, Any]] = []
+    if isinstance(level, int):
+        listed = _pipeline().shade_list(ctype["id"], level)
+        have = {c["id"] for c in picked}
+        rest = [c for c in sorted(listed, key=lambda c: -c["level"]) if c["id"] not in have]
+    navy = next((c["hex"] for c in ctype["palette"] if "сини" in c["name_ru"].lower()), "#1F2E4A")
+    return studio.looks(picked + rest, cuts, navy)
 
 
 def _who(male: bool) -> str:

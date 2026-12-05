@@ -37,6 +37,29 @@ CANNED: dict[str, object] = {
     "hair_colors": [
         {"id": "mock_c", "name": "Оттенок", "hex": "#C99A4E", "reason": "Проверочный."}
     ],
+    "hair_level": 6,
+    "looks": [
+        {
+            "key": f"studio_{i}",
+            "cut": {
+                "id": "mock_a",
+                "name": "Стрижка А",
+                "length": "medium",
+                "description": "Проверочный текст.",
+                "why": "",
+            },
+            "shade": {
+                "id": "mock_c",
+                "name": "Оттенок",
+                "hex": "#C99A4E",
+                "level": 7,
+                "note": "Проверочный.",
+            },
+            "technique": {"id": "airtouch", "name": "Эиртач", "note": "Проверочный."},
+            "outfit": {"style": "top", "hex": "#F1EADF"},
+        }
+        for i in (1, 2)
+    ],
     "clothing": {
         "necklines": ["V-образный"],
         "earrings": ["гвоздики"],
@@ -50,12 +73,7 @@ def check(data: bytes) -> str | None:
 
 
 def analyze(data: bytes) -> Analysis:
-    jobs = [
-        DrawJob("cut_mock_a", "a"),
-        DrawJob("cut_mock_b", "b"),
-        DrawJob("look_mock_a__mock_c", "ac", base="cut_mock_a"),
-        DrawJob("look_mock_b__mock_c", "bc", base="cut_mock_b"),
-    ]
+    jobs = [DrawJob("studio_1", "a"), DrawJob("studio_2", "b")]
     return Analysis(report=dict(CANNED), jobs=jobs, cost_kopecks=0)
 
 
