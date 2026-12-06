@@ -79,7 +79,7 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
   return (
     <section className="mt-6" aria-label="Твои образы">
       <h2 className="font-display text-section uppercase leading-heading">{ready.length} образов под тебя</h2>
-      <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
         <li className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
           <img
@@ -158,7 +158,7 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
                   Это ваш запрос: по цветотипу оттенок может быть не самым выгодным.
                 </p>
               )}
-              <p className="mt-3 rounded-media border-2 border-ink bg-pop px-3 py-2">
+              <p className="mt-3 min-w-0 break-words hyphens-auto rounded-media border-2 border-ink bg-pop px-3 py-2">
                 <b>Скажи мастеру:</b> {masterPhrase(l)}
               </p>
             </div>

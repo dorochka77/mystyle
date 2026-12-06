@@ -54,7 +54,7 @@ export function OrderStatus({ id }: { id: string }) {
 
   const waiting = Boolean(order && razbor && razbor.status !== "succeeded");
   return (
-    <div className="mx-auto flex min-h-dvh max-w-purchase flex-col">
+    <div className="mx-auto flex min-h-dvh max-w-purchase flex-col md:max-w-report">
       <SiteHeader
         className="px-page-gutter pt-page-gutter"
         account

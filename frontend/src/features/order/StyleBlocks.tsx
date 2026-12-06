@@ -74,7 +74,7 @@ export function Outfits({ outfits }: { outfits: unknown }) {
           const things = list(o.items);
           const colors = [...new Map(things.map((t) => [text(t.color), hex(t.hex)])).entries()];
           return (
-            <li key={text(o.id)} className="break-inside-avoid rounded-media border-2 border-ink p-3">
+            <li key={text(o.id)} className="min-w-0 break-inside-avoid rounded-media border-2 border-ink p-3">
               <span className="eyebrow">{text(o.occasion)}</span>
               <p className="mt-2 font-display font-extrabold">{text(o.title)}</p>
               <ul className="mt-2 grid grid-cols-3 gap-1 rounded-media border-2 border-ink bg-raised p-2">
@@ -93,7 +93,7 @@ export function Outfits({ outfits }: { outfits: unknown }) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 rounded-media border-2 border-ink bg-lilac p-3 text-sm">{text(o.why)}</p>
+              <p className="mt-3 min-w-0 break-words hyphens-auto rounded-media border-2 border-ink bg-lilac p-3 text-sm">{text(o.why)}</p>
             </li>
           );
         })}
@@ -176,9 +176,9 @@ export function Makeup({ makeup, faceShape }: { makeup: unknown; faceShape: unkn
       </div>
       <ul className="mt-5 grid gap-4 md:grid-cols-3">
         {list(mk.looks).map((lk) => (
-          <li key={text(lk.id)} className="break-inside-avoid rounded-media border-2 border-ink p-3">
+          <li key={text(lk.id)} className="min-w-0 break-inside-avoid rounded-media border-2 border-ink p-3">
             <p className="font-display font-extrabold">{text(lk.title)}</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            <ol className="mt-2 min-w-0 list-decimal space-y-1 break-words hyphens-auto pl-5 text-sm">
               {(Array.isArray(lk.steps) ? lk.steps : []).map((s, i) => (
                 <li key={i}>{text(s)}</li>
               ))}

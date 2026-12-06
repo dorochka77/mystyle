@@ -103,5 +103,28 @@ describe("RazborResult", () => {
     expect(screen.getAllByText("По вашему запросу")).toHaveLength(1);
     expect(screen.getByText("запрос")).toBeTruthy();
     expect(screen.getByText(/по цветотипу оттенок может быть не самым выгодным/)).toBeTruthy();
+    expect(screen.getByText(/Эйртач на базе оттенка «Золотистый блонд»/).className).toMatch(/break-words/);
+  });
+
+  it("в плашках образов длинные слова переносятся", () => {
+    const withOutfits: Razbor = {
+      ...razbor,
+      report: {
+        ...razbor.report,
+        outfits: [
+          {
+            id: "work",
+            occasion: "Работа",
+            title: "Деловой образ",
+            items: [],
+            why: "подчёркивает выразительный",
+          },
+        ],
+      },
+    };
+    render(<RazborResult orderId="o1" razbor={withOutfits} />);
+    const plaque = screen.getByText("подчёркивает выразительный");
+    expect(plaque.className).toMatch(/break-words/);
+    expect(plaque.className).toMatch(/hyphens-auto/);
   });
 });
