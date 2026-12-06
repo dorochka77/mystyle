@@ -17,7 +17,7 @@ const featured = looks[sample.featured] ?? looks[0];
 export function HeroCollage() {
   const [a, b] = [looks[sample.hero[0] ?? 0], looks[sample.hero[1] ?? 1]];
   return (
-    <div className="mx-auto grid w-full max-w-purchase-inner grid-cols-3 gap-4" aria-label="Пример: фото и образы">
+    <div className="mx-auto grid w-full min-w-0 max-w-purchase-inner grid-cols-3 gap-4" aria-label="Пример: фото и образы">
       <figure className="col-span-2 row-span-2 -rotate-1">
         <Pic name="now" alt="Исходное фото, вымышленная модель" />
         <figcaption className="mt-2 text-center text-caption font-extrabold uppercase">Одно фото</figcaption>

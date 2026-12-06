@@ -68,9 +68,10 @@
   --text-title: 1.875rem;
   --text-display: 2.125rem;
   --text-feature: 2.5rem;
-  /* Заголовок первого экрана: сжимается, чтобы «окрашивания» и «идут именно вам» не рвались на узком экране. */
+  /* Заголовок первого экрана: на телефоне сжимается, чтобы «окрашивания» и «идут именно вам» не рвались;
+     на компьютере тоже масштабируется, чтобы строка рядом с фото не вылезала из колонки. */
   --text-hero-mobile: clamp(1.75rem, 9vw, 2.35rem);
-  --text-hero: 3.75rem;
+  --text-hero: clamp(2.15rem, 4vw, 3.25rem);
   --text-legal-title: clamp(1rem, calc((100vw - 2 * var(--spacing-page-gutter)) / 17), var(--text-display));
   --leading-heading: 1.12;
   --tracking-display: -0.03em;

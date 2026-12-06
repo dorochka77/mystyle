@@ -4,7 +4,13 @@ import { Landing, RAZBOR_PATH } from "@/features/mystyle/Landing";
 
 test("лендинг не называет цену, показывает пример разбора и ведёт на загрузку фото", () => {
   render(<Landing />);
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/какие стрижки/i);
+  const title = screen.getByRole("heading", { level: 1 });
+  expect(title).toHaveTextContent(/какие стрижки/i);
+  expect(title.className).toMatch(/lg:text-hero/);
+  expect([...title.querySelectorAll("span.whitespace-nowrap")].map((n) => n.textContent)).toEqual(
+    expect.arrayContaining(["стрижки", "окрашивания", "идут именно вам"]),
+  );
+  expect(title.closest("section")?.className).toMatch(/lg:grid-cols-hero/);
   const cta = screen.getByRole("link", { name: /Сделать разбор/ });
   expect(cta.getAttribute("href")).toBe(RAZBOR_PATH);
   expect(screen.queryByText(/199/)).toBeNull();
