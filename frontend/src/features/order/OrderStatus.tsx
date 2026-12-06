@@ -50,7 +50,7 @@ export function OrderStatus({ id }: { id: string }) {
   const { order, error, busy, view, done, stalled, recheck, retry } = useOrder(id);
   const w = wordsFor(order?.kind);
   const paid = Boolean(order && order.status !== "awaiting_payment" && order.status !== "canceled");
-  const { razbor, stalled: razborStalled, recheck: razborRecheck } = useRazbor(id, paid);
+  const { razbor, stalled: razborStalled, recheck: razborRecheck } = useRazbor(id, paid, order?.status);
 
   const waiting = Boolean(order && razbor && razbor.status !== "succeeded");
   return (

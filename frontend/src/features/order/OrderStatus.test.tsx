@@ -239,3 +239,36 @@ test("разбор старше 30 дней: сообщение об удале�
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /PDF/ })).not.toBeInTheDocument();
 });
+
+test("фото слишком тёмное: просим другое, а не общую ошибку с почтой", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(async (url: string) =>
+      String(url).endsWith("/razbor")
+        ? reply({
+            status: "failed",
+            step: "check",
+            images_done: 0,
+            images_total: 0,
+            report: null,
+            image_variants: [],
+            retake_reason: "too_dark",
+          })
+        : reply({
+            ...ORDER,
+            status: "failed",
+            product_slug: "razbor",
+            product_title: "Разбор лица и стиля",
+            payment: { status: "succeeded", confirmation_url: null },
+          }),
+    ),
+  );
+  render(<OrderStatus id="o1" />);
+  expect(await screen.findByText("Нужно другое фото")).toBeInTheDocument();
+  expect(screen.getByText(/На фото темно/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Загрузить другое фото" })).toHaveAttribute(
+    "href",
+    "/s/razbor",
+  );
+  expect(screen.queryByText(/почта для обращений/)).not.toBeInTheDocument();
+});

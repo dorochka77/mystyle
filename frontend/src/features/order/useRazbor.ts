@@ -5,12 +5,16 @@ import { getRazbor, isRazbor, type Razbor } from "@/features/order/razbor";
 
 const POLL_MS = 2500;
 const POLL_LIMIT = 480;
+// Отчёт создаёт планировщик раз в 15 секунд, проверка фото ещё несколько. Раньше
+// хватало ~12 секунд, и страница показывала общий сбой вместо «нужно другое фото».
+const MISS_MS = 1500;
+const MISS_LIMIT = 80;
 
 /**
- * Ход разбора. Заказ без разбора отвечает «не найден», и тогда hook молчит.
+ * Ход разбора. Заказ без разбора отвечает «не найден», и тогда hook ещё спрашивает.
  * Опрос идёт, пока разбор не закончился, но не бесконечно.
  */
-export function useRazbor(orderId: string, paid: boolean) {
+export function useRazbor(orderId: string, paid: boolean, orderStatus?: string | null) {
   const [razbor, setRazbor] = useState<Razbor | null>(null);
   const [polls, setPolls] = useState(0);
   const [misses, setMisses] = useState(0);
@@ -22,13 +26,14 @@ export function useRazbor(orderId: string, paid: boolean) {
   }, [orderId]);
 
   useEffect(() => {
-    if (paid && !razbor) void load();
-  }, [paid, razbor, load]);
+    if (!paid || razbor) return;
+    setMisses(0);
+    void load();
+  }, [paid, razbor, load, orderStatus]);
 
-  // Отчёт появляется через секунду после заказа: первые ответы «не найден» не повод сдаваться.
   useEffect(() => {
-    if (!paid || razbor || misses === 0 || misses > 8) return;
-    const t = setTimeout(() => void load(), 1500);
+    if (!paid || razbor || misses === 0 || misses > MISS_LIMIT) return;
+    const t = setTimeout(() => void load(), MISS_MS);
     return () => clearTimeout(t);
   }, [paid, razbor, misses, load]);
 
