@@ -33,11 +33,11 @@ DESCRIPTION = f"""
 - `buyer` — вошедший покупатель, cookie `{SESSION_COOKIE}`.
 - `admin` — оператор, cookie `{ADMIN_COOKIE}`.
 - `secret_link` — получатель видео по секретной ссылке `/share/{{token}}`.
-- `provider_webhook` — ЮKassa, только её адреса.
+- `provider_webhook` — Robokassa ResultURL, только её адреса.
 
 **CSRF.** Меняющий запрос (POST/PATCH/PUT/DELETE) с cookie `{SESSION_COOKIE}` или
 `{ADMIN_COOKIE}` повторяет значение cookie `{CSRF_COOKIE}` в заголовке `{CSRF_HEADER}`.
-Исключения: вход/выход и уведомления ЮKassa.
+Исключения: вход/выход и уведомления Robokassa.
 
 **Файлы.** Фото загружаются напрямую в хранилище по подписанной форме (операция
 `photos_start_upload`), сервер затем проверяет файл. Видео и картинки отдаются

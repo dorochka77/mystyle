@@ -386,7 +386,7 @@ export function Studio({
               <div className="grid gap-3 rounded-card border border-dashed border-ink/40 p-3">
                 <p className="text-sm font-semibold">Пример на витрину</p>
                 <p className="text-xs text-muted">
-                  Загрузите готовое {photoKind ? "фото" : "видео"} — товар создастся без генерации. Рецепт потом проверяете в карточке товара в разделе «Видео», без оплаты через ЮKassa.
+                  Загрузите готовое {photoKind ? "фото" : "видео"} — товар создастся без генерации. Рецепт потом проверяете в карточке товара в разделе «Видео», без оплаты через Robokassa.
                 </p>
                 <label className={formLabel}>
                   Файл примера

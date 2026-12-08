@@ -20,7 +20,7 @@ class OrderStatus(StrEnum):
     canceled = "canceled"
 
 
-# Попытка оплаты заказа (один платёж ЮKassa).
+# Попытка оплаты заказа (один платёж Robokassa).
 class PaymentAttemptStatus(StrEnum):
     created = "created"
     pending = "pending"

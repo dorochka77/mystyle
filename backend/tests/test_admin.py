@@ -739,7 +739,7 @@ def test_delete_user_removes_orders_photos_sessions(client: TestClient, session:
         PaymentAttempt(
             id=payment_id,
             order_id=order_id,
-            provider="yookassa",
+            provider="robokassa",
             idempotence_key="idem-user",
             amount_kopecks=25000,
             status="succeeded",
@@ -792,7 +792,7 @@ def test_delete_payment_removes_order_keeps_user(client: TestClient, session: Se
         PaymentAttempt(
             id=payment_id,
             order_id=order_id,
-            provider="yookassa",
+            provider="robokassa",
             idempotence_key="idem-pay",
             amount_kopecks=25000,
             status="succeeded",

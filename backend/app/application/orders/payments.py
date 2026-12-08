@@ -1,10 +1,10 @@
 """Платежи заказа.
 
-Оплата подтверждается уведомлением ЮKassa, после которого платёж перечитывается
-у самой ЮKassa. Ответ на создание платежа лишь сохраняет его ID и ссылку на оплату.
-Подстраховка: планировщик раз в полминуты перечитывает у ЮKassa свежие неоплаченные
-платежи — заказ не зависнет, если уведомление потерялось или не настроено. Статус
-и тут берётся только из ответа ЮKassa.
+Оплата подтверждается уведомлением платёжки, после которого платёж перечитывается
+у самой платёжки. Ответ на создание платежа лишь сохраняет его ID и ссылку на оплату.
+Подстраховка: планировщик раз в полминуты перечитывает у платёжки свежие неоплаченные
+платежи — заказ не зависнет, если ResultURL потерялся или не настроен. Статус
+и тут берётся только из ответа платёжки.
 """
 
 import logging
@@ -44,7 +44,7 @@ Reopener = Callable[[], AbstractContextManager["Repository"]]
 
 
 def _close_repo_connection(session: Repository) -> None:
-    """Отдать соединение в пул на время ожидания ЮKassa.
+    """Отдать соединение в пул на время ожидания платёжки.
 
     Объекты отвязываем: иначе конец HTTP-запроса мог бы записать в БД старые поля
     поверх уже применённого в новой сессии результата. Саму сессию не закрываем —
@@ -116,7 +116,7 @@ def _push(
         if attempt.created_at.tzinfo is None
         else attempt.created_at
     )
-    # ЮKassa гарантирует идемпотентность 24 часа. После 23 часов неизвестный
+    # платёжки гарантирует идемпотентность 24 часа. После 23 часов неизвестный
     # результат разбирается вручную; новый POST мог бы повторно списать деньги.
     if datetime.now(UTC) - created >= timedelta(hours=23):
         attempt.status = "needs_review"
@@ -185,7 +185,7 @@ def confirm_from_provider(
     """Применить уведомление о платеже: состояние читаем у провайдера, не из тела уведомления.
 
     False — платёж не наш (нет такой попытки), уведомление можно спокойно подтвердить.
-    ProviderError пробрасывается: ЮKassa повторит уведомление, повтор безопасен.
+    ProviderError пробрасывается: платёжки повторит уведомление, повтор безопасен.
     """
 
     def apply_observed(repo: Repository, observed: ProviderPayment) -> bool:
@@ -214,6 +214,37 @@ def confirm_from_provider(
 RECONCILE_MAX_AGE = timedelta(days=1)
 
 
+def confirm_observed(
+    session: Repository,
+    observed: ProviderPayment,
+    receipts: ReceiptsOutbox | None = None,
+    reopen: Reopener | None = None,
+) -> bool:
+    """Применить уже проверенное уведомление (подпись ResultURL), без повторного GET.
+
+    Нужен для тестового режима Robokassa, где OpStateExt недоступен.
+    """
+
+    def apply_observed(repo: Repository, payment: ProviderPayment) -> bool:
+        found = repo.attempt_by_provider_payment_id(payment.id)
+        if found is None:
+            found = _attempt_from_metadata(repo, payment)
+        if found is None:
+            return False
+        order = repo.get_order(found.order_id)
+        if order is None:
+            return False
+        _apply(repo, order, found, payment, receipts)
+        return True
+
+    if reopen is not None:
+        session.commit()
+        _close_repo_connection(session)
+        with reopen() as later:
+            return apply_observed(later, observed)
+    return apply_observed(session, observed)
+
+
 def reconcile_pending(
     session: Repository,
     provider: PaymentProvider,
@@ -221,7 +252,7 @@ def reconcile_pending(
     *,
     now: datetime | None = None,
 ) -> int:
-    """Перечитать у ЮKassa ждущие платежи за последние сутки. Повтор безопасен."""
+    """Перечитать у платёжки ждущие платежи за последние сутки. Повтор безопасен."""
     since = (now or datetime.now(UTC)) - RECONCILE_MAX_AGE
     applied = 0
     for payment_id in session.pending_payment_ids(since):
@@ -385,7 +416,7 @@ def ensure_payment(
         return order, last_attempt(session, order)
     attempt = last_attempt(session, order)
     if attempt is not None and attempt.status in ("pending", "needs_review"):
-        # Ждём уведомление ЮKassa: только оно меняет статус оплаты.
+        # Ждём уведомление платёжки: только оно меняет статус оплаты.
         session.commit()
         return order, attempt
     if attempt is None or attempt.status == "canceled":

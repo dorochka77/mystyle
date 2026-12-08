@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.domain.entities import Entity
 
-# customer — обычная покупка через ЮKassa; admin — проверка из админки без оплаты.
+# customer — обычная покупка через Robokassa; admin — проверка из админки без оплаты.
 SOURCE_CUSTOMER = "customer"
 SOURCE_ADMIN = "admin"
 

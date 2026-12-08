@@ -548,7 +548,7 @@ def create_product_check(
     _: Admin,
     draft: DraftCookie = None,
 ) -> GenerationDetail:
-    """Проверка готового товара как у покупателя, без оплаты через ЮKassa."""
+    """Проверка готового товара как у покупателя, без оплаты через Robokassa."""
     order = service.start_product_check(
         session,
         product_id=product_id,
@@ -970,10 +970,10 @@ class RefundOut(BaseModel):
 @router.post(
     "/orders/{order_id}/refund",
     operation_id="admin_refund_order",
-    summary="Вернуть деньги за заказ через ЮKassa",
+    summary="Вернуть деньги за заказ через Robokassa",
     description=(
         "Полный возврат. Повтор безопасен: тот же ключ идемпотентности, второй возврат "
-        "не создаётся. Пока идёт генерация — 409 refund_not_allowed. Сбой ЮKassa — 503 "
+        "не создаётся. Пока идёт генерация — 409 refund_not_allowed. Сбой Robokassa — 503 "
         "refund_unavailable, повторите запрос."
     ),
 )

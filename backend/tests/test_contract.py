@@ -59,7 +59,7 @@ def test_status_enums_are_published(schema: dict) -> None:  # type: ignore[type-
 
 def test_roles_of_sensitive_operations(schema: dict) -> None:  # type: ignore[type-arg]
     ops = {op["operationId"]: op for _, _, op in operations(schema)}
-    assert ops["payments_yookassa_webhook"]["x-roles"] == ["provider_webhook"]
+    assert ops["payments_robokassa_result"]["x-roles"] == ["provider_webhook"]
     assert ops["admin_refund_order"]["x-roles"] == ["admin"]
     # Оформление и оплата — только после входа, как и в самом сценарии.
     assert ops["orders_create_order"]["x-roles"] == ["buyer"]

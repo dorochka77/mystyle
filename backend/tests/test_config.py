@@ -11,11 +11,10 @@ def production_settings() -> Settings:
     return Settings(
         environment=Environment.PRODUCTION,
         secret_key=SecretStr("x" * 48),
-        yookassa_shop_id="test-shop",
-        yookassa_secret_key=SecretStr("live_test-only"),
-        yookassa_vat_code=1,
-        yookassa_payment_mode="full_payment",
-        yookassa_payment_subject="service",
+        robokassa_merchant_login="demo-shop",
+        robokassa_password1=SecretStr("pass1"),
+        robokassa_password2=SecretStr("pass2"),
+        robokassa_test_mode=False,
         generation_provider="routerai",
         routerai_api_key=SecretStr("test-only"),
         admin_password=SecretStr("test-only-password"),
@@ -44,52 +43,19 @@ def test_production_accepts_explicit_safe_settings() -> None:
     production_settings().assert_safe_for_production()
 
 
-def test_production_allows_yookassa_test_shop() -> None:
-    # Пока магазин ЮKassa в тестовом режиме, прод с ним запускается.
-    production_settings().model_copy(
-        update={"yookassa_secret_key": SecretStr("test_only")}
-    ).assert_safe_for_production()
-
-
-def test_yookassa_mode_follows_secret_prefix() -> None:
-    live = production_settings()
-    assert live.yookassa_test_mode is False
-    test_shop = live.model_copy(update={"yookassa_secret_key": SecretStr("test_only")})
-    assert test_shop.yookassa_test_mode is True
-    local = Settings(_env_file=None, yookassa_secret_key=SecretStr("unprefixed"))
-    assert local.yookassa_test_mode is True
-    prod_unprefixed = production_settings().model_copy(
-        update={"yookassa_secret_key": SecretStr("unprefixed")}
-    )
-    assert prod_unprefixed.yookassa_test_mode is False
-
-
-def test_yookassa_test_mode_env_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name, value in production_settings().model_dump().items():
-        if value is None:
-            continue
-        if isinstance(value, SecretStr):
-            value = value.get_secret_value()
-        if isinstance(value, bool):
-            value = str(value).lower()
-        if isinstance(value, tuple):
-            value = json.dumps(list(value))
-        monkeypatch.setenv("VG_" + name.upper(), str(value))
-    monkeypatch.setenv("VG_YOOKASSA_TEST_MODE", "true")
-    settings = Settings(_env_file=None)
-    assert settings.yookassa_test_mode is False
+def test_production_allows_robokassa_test_mode() -> None:
+    production_settings().model_copy(update={"robokassa_test_mode": True}).assert_safe_for_production()
 
 
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
-        ("yookassa_shop_id", None, "YooKassa shop"),
+        ("robokassa_merchant_login", None, "Robokassa shop"),
         ("generation_provider", "mock", "RouterAI"),
         ("admin_password", SecretStr("changeme"), "VG_ADMIN_PASSWORD"),
         ("public_url", "http://example.com", "HTTPS"),
-        ("yookassa_secret_key", None, "credentials"),
-        ("yookassa_vat_code", None, "receipt settings"),
-        ("yookassa_payment_mode", None, "receipt settings"),
+        ("robokassa_password1", None, "passwords"),
+        ("robokassa_password2", SecretStr(""), "passwords"),
         ("routerai_api_key", None, "VG_ROUTERAI_API_KEY"),
     ],
 )
@@ -120,46 +86,44 @@ def test_docs_and_fake_payments_hidden_in_production(monkeypatch: pytest.MonkeyP
     config.get_settings.cache_clear()
     try:
         client = TestClient(create_app())
-        # Swagger и схема в проде — только после входа в админку.
         assert client.get("/api/docs").status_code == 401
         assert client.get("/api/openapi.json").status_code == 401
         assert client.get("/api/fake-pay/nonexistent").status_code == 404
-        # Уведомление не от ЮKassa — 404, без обращения к платёжке.
-        body = {"type": "notification", "event": "payment.succeeded", "object": {"id": "x"}}
-        assert client.post("/api/payments/yookassa/webhook", json=body).status_code == 404
+        assert (
+            client.post(
+                "/api/payments/robokassa/result",
+                data={"OutSum": "1.00", "InvId": "1", "SignatureValue": "x"},
+            ).status_code
+            == 404
+        )
     finally:
         config.get_settings.cache_clear()
 
 
 def test_compose_empty_optional_fields_are_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
     for field in (
-        "YOOKASSA_VAT_CODE",
-        "YOOKASSA_TAX_SYSTEM_CODE",
-        "YOOKASSA_PAYMENT_MODE",
-        "YOOKASSA_PAYMENT_SUBJECT",
+        "ROBOKASSA_PASSWORD3",
         "SMTP_USER",
         "SMTP_PASSWORD",
     ):
         monkeypatch.setenv("VG_" + field, "")
     settings = Settings(_env_file=None)
-    assert settings.yookassa_vat_code is None
-    assert settings.yookassa_tax_system_code is None
-    assert settings.yookassa_payment_mode is None
-    assert settings.yookassa_payment_subject is None
+    assert settings.robokassa_password3 is None
     assert settings.smtp_user is None
     assert settings.smtp_password is None
 
 
-def test_production_accepts_npd_without_54fz_receipt_codes() -> None:
-    npd = production_settings().model_copy(
+def test_production_starts_without_password3_or_smtp() -> None:
+    settings = production_settings().model_copy(
         update={
-            "yookassa_vat_code": None,
-            "yookassa_tax_system_code": None,
-            "yookassa_payment_mode": None,
-            "yookassa_payment_subject": None,
+            "robokassa_password3": None,
+            "npd_inn": None,
+            "npd_password": None,
+            "smtp_user": None,
+            "smtp_password": None,
         }
     )
-    npd.assert_safe_for_production()
+    settings.assert_safe_for_production()
 
 
 def test_production_requires_explicit_s3_settings() -> None:
@@ -172,18 +136,6 @@ def test_production_requires_explicit_s3_settings() -> None:
         settings = production_settings().model_copy(update={field: value})
         with pytest.raises(RuntimeError, match=message):
             settings.assert_safe_for_production()
-
-
-def test_production_starts_without_npd_or_smtp() -> None:
-    settings = production_settings().model_copy(
-        update={
-            "npd_inn": None,
-            "npd_password": None,
-            "smtp_user": None,
-            "smtp_password": None,
-        }
-    )
-    settings.assert_safe_for_production()
 
 
 def test_empty_npd_env_values_are_ignored(monkeypatch: pytest.MonkeyPatch) -> None:

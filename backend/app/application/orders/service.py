@@ -193,7 +193,7 @@ def _owned_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Or
 
 
 def show_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> OrderView:
-    """Только чтение из БД: статус оплаты меняет уведомление ЮKassa, не этот запрос."""
+    """Только чтение из БД: статус оплаты меняет уведомление Robokassa, не этот запрос."""
     order = _owned_order(session, order_id, viewer)
     return _view(session, order, last_attempt(session, order))
 

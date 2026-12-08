@@ -1,24 +1,17 @@
-"""Проверка источника уведомлений ЮKassa по официальному списку адресов.
-
-Список из документации ЮKassa, раздел «Входящие уведомления» → «Проверка IP-адреса»:
-https://yookassa.ru/developers/using-api/webhooks
-"""
+"""Проверка источника уведомлений платёжки по официальному списку адресов."""
 
 import ipaddress
 from collections.abc import Iterable
 
-YOOKASSA_NETWORKS: tuple[str, ...] = (
-    "185.71.76.0/27",
-    "185.71.77.0/27",
-    "77.75.153.0/25",
-    "77.75.156.11/32",
-    "77.75.156.35/32",
-    "77.75.154.128/25",
-    "2a02:5180::/32",
+# Robokassa ResultURL:
+# https://docs.robokassa.ru/ru/notifications-and-redirects
+ROBOKASSA_NETWORKS: tuple[str, ...] = (
+    "185.59.216.65/32",
+    "185.59.217.65/32",
 )
 
 
-def trusted_source(address: str | None, networks: Iterable[str] = YOOKASSA_NETWORKS) -> bool:
+def trusted_source(address: str | None, networks: Iterable[str]) -> bool:
     if not address:
         return False
     try:

@@ -126,7 +126,7 @@ class OrderOut(BaseModel):
 
 
 def _out(v: OrderView, settings: AppConfig) -> OrderOut:
-    out = OrderOut.of(v.order, v.attempt, test_mode=settings.yookassa_test_mode)
+    out = OrderOut.of(v.order, v.attempt, test_mode=settings.robokassa_test_mode)
     out.video_ready = v.video_ready
     out.video_expires_at = v.video_expires_at
     return out
@@ -235,7 +235,7 @@ def get_order(
     user_id: UserId,
     draft: DraftCookie = None,
 ) -> OrderOut:
-    """Только чтение из БД. Статус оплаты обновляется уведомлением ЮKassa."""
+    """Только чтение из БД. Статус оплаты обновляется уведомлением Robokassa."""
     return _out(show_order(session, order_id, Viewer(user_id, draft)), settings)
 
 

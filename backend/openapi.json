@@ -15,6 +15,47 @@
         "title": "Body_admin_publish_example",
         "type": "object"
       },
+      "Body_payments_robokassa_refund_hook": {
+        "properties": {
+          "RefundId": {
+            "title": "Refundid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "RefundId"
+        ],
+        "title": "Body_payments_robokassa_refund_hook",
+        "type": "object"
+      },
+      "Body_payments_robokassa_result": {
+        "properties": {
+          "InvId": {
+            "title": "Invid",
+            "type": "string"
+          },
+          "OutSum": {
+            "title": "Outsum",
+            "type": "string"
+          },
+          "Shp_attempt": {
+            "default": "",
+            "title": "Shp Attempt",
+            "type": "string"
+          },
+          "SignatureValue": {
+            "default": "",
+            "title": "Signaturevalue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "OutSum",
+          "InvId"
+        ],
+        "title": "Body_payments_robokassa_result",
+        "type": "object"
+      },
       "CarouselOut": {
         "properties": {
           "slides": {
@@ -1026,77 +1067,6 @@
           "email"
         ],
         "title": "MeOut",
-        "type": "object"
-      },
-      "Notification": {
-        "additionalProperties": true,
-        "description": "Тело уведомления ЮKassa. Из него берём только событие и идентификатор объекта.",
-        "examples": [
-          {
-            "event": "payment.succeeded",
-            "object": {
-              "id": "2f3e8c9a-000f-5000-9000-1b2c3d4e5f60"
-            },
-            "type": "notification"
-          }
-        ],
-        "properties": {
-          "event": {
-            "examples": [
-              "payment.succeeded"
-            ],
-            "maxLength": 64,
-            "title": "Event",
-            "type": "string"
-          },
-          "object": {
-            "$ref": "#/components/schemas/NotificationObject"
-          },
-          "type": {
-            "const": "notification",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "event",
-          "object"
-        ],
-        "title": "Notification",
-        "type": "object"
-      },
-      "NotificationAck": {
-        "properties": {
-          "status": {
-            "enum": [
-              "applied",
-              "ignored"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "NotificationAck",
-        "type": "object"
-      },
-      "NotificationObject": {
-        "additionalProperties": true,
-        "properties": {
-          "id": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "NotificationObject",
         "type": "object"
       },
       "OrderIn": {
@@ -3483,7 +3453,7 @@
     }
   },
   "info": {
-    "description": "\nПубличный API MyFace Style. Все пути под `/api`, версии в пути нет: совместимость держит\nэтот контракт (`backend/openapi.json`), клиент фронта генерируется из него.\n\n**Деньги.** Поля `*_rub` — целые рубли, `*_kopecks` — целые копейки, валюта только RUB.\nДробных сумм и float в деньгах нет (кроме справочных `*_rub` в админских отчётах).\n\n**Время.** ISO 8601 с часовым поясом, сервер отдаёт UTC.\n\n**Ошибки.** Любой ответ 4xx/5xx — `{\"detail\": \"<код>\"}`; код машинный, текст\nпоказывает фронт. Ошибка проверки тела/параметров — 422 с `detail: \"validation_failed\"`\nи списком `errors`.\n\n**Роли** (поле `x-roles` у операции):\n- `guest` — без входа; черновик фото держит cookie `vg_draft`.\n- `buyer` — вошедший покупатель, cookie `vg_session`.\n- `admin` — оператор, cookie `vg_admin`.\n- `secret_link` — получатель видео по секретной ссылке `/share/{token}`.\n- `provider_webhook` — ЮKassa, только её адреса.\n\n**CSRF.** Меняющий запрос (POST/PATCH/PUT/DELETE) с cookie `vg_session` или\n`vg_admin` повторяет значение cookie `vg_csrf` в заголовке `X-CSRF-Token`.\nИсключения: вход/выход и уведомления ЮKassa.\n\n**Файлы.** Фото загружаются напрямую в хранилище по подписанной форме (операция\n`photos_start_upload`), сервер затем проверяет файл. Видео и картинки отдаются\nредиректом 302 на короткоживущую подписанную ссылку.\n\n**Фоновые задачи.** Генерация видео идёт в фоне; её ход виден по статусу заказа\n(`OrderStatus`) и запуска песочницы (`GenerationStatus`). Опрашивать заказ можно,\nон читается только из БД.\n\n**Списки.** Админские списки — страницы `limit`/`offset` с `total`. Кабинет\nпокупателя отдаёт последние 50 заказов.\n",
+    "description": "\nПубличный API MyFace Style. Все пути под `/api`, версии в пути нет: совместимость держит\nэтот контракт (`backend/openapi.json`), клиент фронта генерируется из него.\n\n**Деньги.** Поля `*_rub` — целые рубли, `*_kopecks` — целые копейки, валюта только RUB.\nДробных сумм и float в деньгах нет (кроме справочных `*_rub` в админских отчётах).\n\n**Время.** ISO 8601 с часовым поясом, сервер отдаёт UTC.\n\n**Ошибки.** Любой ответ 4xx/5xx — `{\"detail\": \"<код>\"}`; код машинный, текст\nпоказывает фронт. Ошибка проверки тела/параметров — 422 с `detail: \"validation_failed\"`\nи списком `errors`.\n\n**Роли** (поле `x-roles` у операции):\n- `guest` — без входа; черновик фото держит cookie `vg_draft`.\n- `buyer` — вошедший покупатель, cookie `vg_session`.\n- `admin` — оператор, cookie `vg_admin`.\n- `secret_link` — получатель видео по секретной ссылке `/share/{token}`.\n- `provider_webhook` — Robokassa ResultURL, только её адреса.\n\n**CSRF.** Меняющий запрос (POST/PATCH/PUT/DELETE) с cookie `vg_session` или\n`vg_admin` повторяет значение cookie `vg_csrf` в заголовке `X-CSRF-Token`.\nИсключения: вход/выход и уведомления Robokassa.\n\n**Файлы.** Фото загружаются напрямую в хранилище по подписанной форме (операция\n`photos_start_upload`), сервер затем проверяет файл. Видео и картинки отдаются\nредиректом 302 на короткоживущую подписанную ссылку.\n\n**Фоновые задачи.** Генерация видео идёт в фоне; её ход виден по статусу заказа\n(`OrderStatus`) и запуска песочницы (`GenerationStatus`). Опрашивать заказ можно,\nон читается только из БД.\n\n**Списки.** Админские списки — страницы `limit`/`offset` с `total`. Кабинет\nпокупателя отдаёт последние 50 заказов.\n",
     "title": "MyFace Style API",
     "version": "1.0.0"
   },
@@ -4421,7 +4391,7 @@
     },
     "/api/admin/orders/{order_id}/refund": {
       "post": {
-        "description": "Полный возврат. Повтор безопасен: тот же ключ идемпотентности, второй возврат не создаётся. Пока идёт генерация — 409 refund_not_allowed. Сбой ЮKassa — 503 refund_unavailable, повторите запрос.",
+        "description": "Полный возврат. Повтор безопасен: тот же ключ идемпотентности, второй возврат не создаётся. Пока идёт генерация — 409 refund_not_allowed. Сбой Robokassa — 503 refund_unavailable, повторите запрос.",
         "operationId": "admin_refund_order",
         "parameters": [
           {
@@ -4499,7 +4469,7 @@
             "csrf": []
           }
         ],
-        "summary": "Вернуть деньги за заказ через ЮKassa",
+        "summary": "Вернуть деньги за заказ через Robokassa",
         "tags": [
           "admin"
         ],
@@ -5338,7 +5308,7 @@
         ]
       },
       "post": {
-        "description": "Проверка готового товара как у покупателя, без оплаты через ЮKassa.",
+        "description": "Проверка готового товара как у покупателя, без оплаты через Robokassa.",
         "operationId": "admin_create_product_check",
         "parameters": [
           {
@@ -7835,7 +7805,7 @@
     },
     "/api/orders/{order_id}": {
       "get": {
-        "description": "Только чтение из БД. Статус оплаты обновляется уведомлением ЮKassa.",
+        "description": "Только чтение из БД. Статус оплаты обновляется уведомлением Robokassa.",
         "operationId": "orders_get_order",
         "parameters": [
           {
@@ -8430,15 +8400,15 @@
         ]
       }
     },
-    "/api/payments/yookassa/webhook": {
+    "/api/payments/robokassa/refund-hook": {
       "post": {
-        "description": "Доступ: только адреса ЮKassa из официального списка, иначе 404. Cookie и CSRF не нужны. 200 — уведомление принято (применено или не наше). 503 — ЮKassa не ответила при перечитывании, она повторит уведомление сама.",
-        "operationId": "payments_yookassa_webhook",
+        "description": "Robokassa не шлёт возвраты на ResultURL. Хук для сверки возврата по id (тесты и будущий poll). Только адреса Robokassa.",
+        "operationId": "payments_robokassa_refund_hook",
         "requestBody": {
           "content": {
-            "application/json": {
+            "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/Notification"
+                "$ref": "#/components/schemas/Body_payments_robokassa_refund_hook"
               }
             }
           },
@@ -8448,9 +8418,7 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationAck"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
@@ -8463,7 +8431,7 @@
                 }
               }
             },
-            "description": "Отправитель не ЮKassa"
+            "description": "Отправитель не Robokassa"
           },
           "422": {
             "content": {
@@ -8483,7 +8451,7 @@
                 }
               }
             },
-            "description": "ЮKassa недоступна, уведомление будет повторено"
+            "description": "Провайдер недоступен"
           },
           "default": {
             "content": {
@@ -8499,7 +8467,83 @@
         "security": [
           {}
         ],
-        "summary": "Уведомление ЮKassa о платеже или возврате",
+        "summary": "Служебное уведомление о возврате (опрос API / тесты)",
+        "tags": [
+          "payments"
+        ],
+        "x-roles": [
+          "provider_webhook"
+        ]
+      }
+    },
+    "/api/payments/robokassa/result": {
+      "post": {
+        "description": "Доступ: только адреса Robokassa из официального списка, иначе 404. Ответ при успехе — текст OK{InvId}.",
+        "operationId": "payments_robokassa_result",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_payments_robokassa_result"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Отправитель не Robokassa или подпись неверна"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Robokassa недоступна, уведомление будет повторено"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "ResultURL Robokassa об успешной оплате",
         "tags": [
           "payments"
         ],

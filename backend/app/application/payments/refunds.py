@@ -1,6 +1,6 @@
 """Возврат денег за заказ. Запускает только администратор, автоматических правил нет.
 
-Ключ идемпотентности сохраняется до запроса к ЮKassa, поэтому повтор того же возврата
+Ключ идемпотентности сохраняется до запроса к Robokassa, поэтому повтор того же возврата
 (двойной клик, обрыв сети) не отправляет деньги второй раз.
 """
 
@@ -30,7 +30,7 @@ class RefundResult:
     refund: Refund
 
 
-# Итог возврата у ЮKassa окончательный: ни поздний ответ, ни таймаут его не понижают.
+# Итог возврата у Robokassa окончательный: ни поздний ответ, ни таймаут его не понижают.
 TERMINAL = ("succeeded", "canceled")
 
 
@@ -46,12 +46,12 @@ def _apply(order: Order, refund: Refund, observed: ProviderRefund) -> None:
     elif observed.status == "pending":
         order.status = "refunding"
     else:
-        # ЮKassa отказала в возврате: деньги у покупателя не вернулись, нужен разбор.
+        # Robokassa отказала в возврате: деньги у покупателя не вернулись, нужен разбор.
         order.status = "needs_review"
 
 
 def _relock(repo: RefundRepository, order_id: uuid.UUID) -> tuple[Order, Refund]:
-    """После запроса к ЮKassa заново блокируем и перечитываем: уведомление могло успеть раньше."""
+    """После запроса к Robokassa заново блокируем и перечитываем: уведомление могло успеть раньше."""
     order = repo.lock_order(order_id)
     refund = repo.refund_for_order(order_id)
     if order is None or refund is None:
@@ -105,7 +105,7 @@ def refund_order(
     except ProviderError as e:
         order, refund = _relock(repo, order.id)
         if refund.status in TERMINAL:
-            # Пока ждали ответ, уведомление ЮKassa уже зафиксировало итог.
+            # Пока ждали ответ, уведомление Robokassa уже зафиксировало итог.
             repo.commit()
             return RefundResult(order, refund)
         refund.status = "unknown"
@@ -122,10 +122,10 @@ def refund_order(
 def confirm_refund_from_provider(
     repo: RefundRepository, provider: PaymentProvider, refund_id: str
 ) -> bool:
-    """Уведомление о возврате: состояние читаем у ЮKassa. False — возврат не наш.
+    """Уведомление о возврате: состояние читаем у Robokassa. False — возврат не наш.
 
     Уведомление может прийти раньше, чем сохранён ответ на запрос возврата. Тогда
-    связываем его с нашим возвратом по платежу и сумме из ответа самой ЮKassa.
+    связываем его с нашим возвратом по платежу и сумме из ответа самой Robokassa.
     """
     known = repo.refund_by_provider_id(refund_id)
     observed = provider.get_refund(refund_id)

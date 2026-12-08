@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, PostgresDsn, RedisDsn, SecretStr
 
-from app.domain.payments.notifications import YOOKASSA_NETWORKS
+from app.domain.payments.notifications import ROBOKASSA_NETWORKS
 
 
 class Environment(StrEnum):
@@ -38,16 +38,20 @@ class AppConfig(BaseModel):
     # Черновик фото живёт сутки, если заказ так и не оформлен.
     photo_draft_ttl_hours: int = 24
 
-    # Платёжка — только ЮKassa. Режим магазина берётся из префикса секрета: test_ или live_.
-    yookassa_shop_id: str | None = None
-    yookassa_secret_key: SecretStr | None = None
-    # Фискальные настройки вводит оператор по согласованию с бухгалтером.
-    yookassa_vat_code: int | None = Field(default=None, ge=1)
-    yookassa_tax_system_code: int | None = Field(default=None, ge=1, le=6)
-    yookassa_payment_mode: Literal["full_payment"] | None = None
-    yookassa_payment_subject: Literal["service", "intellectual_activity", "commodity"] | None = None
-    # Откуда принимаем уведомления ЮKassa. По умолчанию — официальный список адресов.
-    yookassa_webhook_networks: tuple[str, ...] = YOOKASSA_NETWORKS
+    # Платёжка — Robokassa. Тестовый режим: IsTest=1 и тестовые Пароль#1/#2 из кабинета.
+    robokassa_merchant_login: str | None = None
+    robokassa_password1: SecretStr | None = None
+    robokassa_password2: SecretStr | None = None
+    # Password3 нужен только для API возвратов; без него возвраты из админки недоступны.
+    robokassa_password3: SecretStr | None = None
+    robokassa_hash: Literal["md5", "sha1", "sha256", "sha512"] = "md5"
+    robokassa_test_mode: bool = True
+    # Ставка в чеке 54-ФЗ для ИП без НДС — none.
+    robokassa_receipt_tax: Literal[
+        "none", "vat0", "vat5", "vat7", "vat10", "vat20", "vat22"
+    ] = "none"
+    # Откуда принимаем ResultURL. По умолчанию — адреса из документации Robokassa.
+    robokassa_webhook_networks: tuple[str, ...] = ROBOKASSA_NETWORKS
 
     # Почта для кодов входа. Локально и до подключения настоящего SMTP письма ловит Mailpit.
     smtp_host: str = "localhost"
@@ -90,15 +94,6 @@ class AppConfig(BaseModel):
     # Сессия входа живёт 30 дней.
     session_ttl_days: int = 30
 
-    @property
-    def yookassa_test_mode(self) -> bool:
-        key = self.yookassa_secret_key.get_secret_value() if self.yookassa_secret_key else ""
-        if key.startswith("test_"):
-            return True
-        if key.startswith("live_"):
-            return False
-        return self.environment is not Environment.PRODUCTION
-
     def assert_safe_for_production(self) -> None:
         if self.environment is Environment.PRODUCTION:
             if self.free_razbor:
@@ -107,8 +102,8 @@ class AppConfig(BaseModel):
                 raise RuntimeError("VG_SECRET_KEY must be set in production")
             if len(self.secret_key.get_secret_value()) < 32:
                 raise RuntimeError("VG_SECRET_KEY must be at least 32 characters")
-            if not self.yookassa_shop_id:
-                raise RuntimeError("Production requires YooKassa shop credentials")
+            if not self.robokassa_merchant_login:
+                raise RuntimeError("Production requires Robokassa shop credentials")
             if self.generation_provider != "routerai":
                 raise RuntimeError("Production requires the RouterAI provider")
             if (
@@ -127,21 +122,11 @@ class AppConfig(BaseModel):
             placeholder = "local"
             if not access or not secret_key or access == placeholder or secret_key == placeholder:
                 raise RuntimeError("Production requires VG_S3_ACCESS_KEY and VG_S3_SECRET_KEY")
-        if self.yookassa_shop_id:
-            if not self.yookassa_secret_key or not self.yookassa_secret_key.get_secret_value():
-                raise RuntimeError("YooKassa shop credentials must be configured")
-            receipt_fields = (
-                self.yookassa_vat_code,
-                self.yookassa_payment_mode,
-                self.yookassa_payment_subject,
-                self.yookassa_tax_system_code,
-            )
-            if any(field is not None for field in receipt_fields) and (
-                not self.yookassa_vat_code
-                or not self.yookassa_payment_mode
-                or not self.yookassa_payment_subject
-            ):
-                raise RuntimeError("YooKassa receipt settings must be explicitly configured")
+        if self.robokassa_merchant_login:
+            p1 = self.robokassa_password1.get_secret_value() if self.robokassa_password1 else ""
+            p2 = self.robokassa_password2.get_secret_value() if self.robokassa_password2 else ""
+            if not p1 or not p2:
+                raise RuntimeError("Robokassa passwords #1 and #2 must be configured")
         key = self.routerai_api_key.get_secret_value() if self.routerai_api_key else ""
         if self.generation_provider == "routerai" and not key:
             raise RuntimeError("VG_ROUTERAI_API_KEY must be set for the routerai provider")

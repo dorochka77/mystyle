@@ -22,7 +22,7 @@ import { ErrorText } from "@/shared/ui/ErrorText";
 
 const POLL_MS = 3000;
 
-/** Проверка готового товара теми же полями, что у покупателя, без оплаты через ЮKassa. */
+/** Проверка готового товара теми же полями, что у покупателя, без оплаты через Robokassa. */
 export function ProductCheck({ product }: { product: AdminProduct }) {
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<Record<string, string[]>>({});
@@ -83,7 +83,7 @@ export function ProductCheck({ product }: { product: AdminProduct }) {
       <p className="text-sm font-semibold">Сгенерировать как покупатель</p>
       <p className="text-xs text-muted">
         Заполните те же поля, что на странице товара, и нажмите «Сгенерировать как покупатель».
-        ЮKassa не вызывается, чек не выставляется, в выручку проверка не попадает. Саму
+        Robokassa не вызывается, чек не выставляется, в выручку проверка не попадает. Саму
         генерацию у модели это не отменяет — без неё не будет настоящего результата, и она
         оплачивается у RouterAI.
       </p>

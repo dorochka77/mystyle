@@ -230,7 +230,7 @@ class Order(Base, entities_orders.Order):
     )
     gift_from: Mapped[str | None] = mapped_column(String(60))
     gift_message: Mapped[str | None] = mapped_column(String(200))
-    # customer — покупка через ЮKassa; admin — проверка из админки, без платежа.
+    # customer — покупка через Robokassa; admin — проверка из админки, без платежа.
     source: Mapped[str] = mapped_column(
         String(16), nullable=False, default="customer", server_default="customer"
     )

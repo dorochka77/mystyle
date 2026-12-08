@@ -45,7 +45,7 @@ legacy:
   skip_suffixes: [.lock, .json, .png, .jpg, .webp, .ico, .svg, .woff2]
 
 payments:
-  # Оплата подтверждается только данными, перечитанными у ЮKassa: webhook и фоновая сверка
+  # Оплата: ResultURL Robokassa (подпись) + в бою OpStateExt; фоновая сверка только в бою
   # ждущих платежей (celery beat, reconcile_payments). Ни один HTTP-маршрут, кроме webhook,
   # не подтверждает оплату; без синхронизации в GET, без подделок.
   forbidden_text:
@@ -54,11 +54,11 @@ payments:
     backend/worker.py: [Fake, payment]
     frontend: ["/pay/fake", "pay/fake"]
   # GET-маршрут не доходит (по графу вызовов) ни до одной из этих точек входа в провайдера.
-  provider_entry: [get_payment_provider, make_payment_provider, YooKassaProvider]
+  provider_entry: [get_payment_provider, make_payment_provider, RobokassaProvider]
   # Подтверждение оплаты и возврата достижимо только из webhook.
   confirm_only_from_webhook: [confirm_from_provider, confirm_refund_from_provider]
-  webhook_path: /api/payments/yookassa/webhook
-  # Создание платежа: ответ ЮKassa на create не подтверждает оплату.
+  webhook_path: /api/payments/robokassa/result
+  # Создание платежа: ответ Robokassa на create не подтверждает оплату.
   create_routes: ["POST /api/orders", "POST /api/orders/{order_id}/payment"]
 
 openapi:

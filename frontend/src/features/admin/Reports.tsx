@@ -188,7 +188,7 @@ function UserDetail({
             onClose={() => setConfirm(false)}
           >
             Аккаунт, сессии, исходные фото, заказы, ролики и записи об оплате будут удалены из базы
-            насовсем. В ЮKassa и резервных копиях данные могут остаться до их ротации.
+            насовсем. У Robokassa и в резервных копиях данные могут остаться до их ротации.
           </ConfirmPanel>
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -378,7 +378,7 @@ function PaymentDetail({ p, onUpdated, onDeleted }: {
     ["Видео", p.template],
     ["Сумма", money(p.amount_kopecks)],
     ["Оплата", paymentStatusLabel(p.payment_status)],
-    ["Платёж в ЮKassa", p.provider_payment_id ?? "Ещё не получен"],
+    ["Платёж в Robokassa", p.provider_payment_id ?? "Ещё не получен"],
     ["Заказ", orderStatusLabel(p.order_status)],
     ["Генерация", p.generation_status ? generationStatusLabel(p.generation_status) : "—"],
     [
@@ -416,8 +416,8 @@ function PaymentDetail({ p, onUpdated, onDeleted }: {
       <div className="mt-6">
         <h3 className="font-semibold">Действия с платежом</h3>
         <p className="mt-1 max-w-prose text-sm text-muted">
-          Возврат отправляет деньги через ЮKassa. Удаление стирает запись, заказ и файлы только в нашей
-          базе и не отменяет платёж в ЮKassa.
+          Возврат отправляет деньги через Robokassa. Удаление стирает запись, заказ и файлы только в нашей
+          базе и не отменяет платёж в Robokassa.
         </p>
         {confirm ? (
           <ConfirmPanel
@@ -441,7 +441,7 @@ function PaymentDetail({ p, onUpdated, onDeleted }: {
             onClose={() => setConfirm(false)}
           >
             Запись об оплате, связанный заказ и готовые файлы будут удалены из нашей базы. Аккаунт
-            покупателя останется. В ЮKassa платёж сам по себе не отменяется.
+            покупателя останется. В Robokassa платёж сам по себе не отменяется.
           </ConfirmPanel>
         ) : (
           <div className="mt-4 flex flex-wrap items-start gap-3">

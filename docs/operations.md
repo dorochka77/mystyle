@@ -111,7 +111,7 @@ production env, HTTPS, настроенный отдельный deployment-до
 проверка scheduler — его PID. Эти проверки не заменяют контроль зависших
 заказов и ошибок провайдеров.
 
-Все API-настройки, включая YooKassa и общий лимит RouterAI, передаются из Compose
+Все API-настройки, включая Robokassa и общий лимит RouterAI, передаются из Compose
 одинаково API, worker, scheduler и миграциям. Необязательные пустые env-поля
 пропускаются Pydantic; production-проверки отдельно требуют необходимые значения.
 Реальные `.env` и приватные ключи исключены из обоих Docker build context.
@@ -181,7 +181,7 @@ production env, HTTPS, настроенный отдельный deployment-до
 - Выкладка: GitHub Actions `deploy.yml` (вручную из `main`, см. «Изменено 25 ноября») → `deploy@141.133.192.41`. Пользователь `deploy` в группе docker, владелец `/opt/videograph`; секреты в `/opt/videograph/shared/.env` (права 600).
 - Бэкап: `videograph-backup.timer` каждую ночь в 03:30 МСК плюс перед каждой выкаткой. Установка или обновление: `sudo bash /opt/videograph/current/infra/deploy/install-backup-timer.sh`. Ручной запуск: `bash /opt/videograph/current/infra/deploy/backup.sh manual`.
 - Проверка восстановления — только во временную базу: `createdb vg_restore_check` → `gunzip -c <файл> | psql -d vg_restore_check` → сравнить таблицы → `dropdb vg_restore_check`.
-- ЮKassa: тестовый или боевой режим берётся из префикса секрета (`test_` или `live_`), отдельная переменная окружения не нужна. Уведомления настраиваются в личном кабинете ЮKassa, раздел «Интеграция — HTTP-уведомления», URL `https://myfacevideo.ru/api/payments/yookassa/webhook`, события `payment.succeeded`, `payment.canceled`, `payment.waiting_for_capture`, `refund.succeeded`. Это нужно сделать в том магазине, который сейчас в `.env`: код сам подписку не создаёт. Подстраховка: планировщик раз в 30 секунд перечитывает у ЮKassa ждущие платежи, если уведомление не дошло.
+- Robokassa (My Face Style): в `.env` — `ROBOKASSA_MERCHANT_LOGIN`, `ROBOKASSA_PASSWORD1/2/3`, `ROBOKASSA_HASH`, `ROBOKASSA_TEST_MODE`, `ROBOKASSA_RECEIPT_TAX`. ResultURL в кабинете: `https://myfacestyle.ru/api/payments/robokassa/result` (метод POST, алгоритм как у магазина). SuccessURL/FailURL — страницы заказа на сайте. В тестовом режиме OpStateExt не работает: оплата подтверждается только подписанным ResultURL. В боевом режиме планировщик дополнительно перечитывает ждущие платежи через OpStateExt.
 - Почта: 24.11.2026 Beget отвечает на вход `Incorrect authentication data` при неискажённом пароле из `.env`. Нужен верный пароль ящика `SMTP_USER` (или сброс в панели Beget) и перезапуск api/worker.
 
 ## Переход на Студию и запечатанные шаблоны (25.11.2026, миграция 0031)
@@ -201,7 +201,7 @@ production env, HTTPS, настроенный отдельный deployment-до
 
 API не гоняет байты файлов в HTTP-запросе: браузер кладёт фото в хранилище, подтверждение
 только регистрирует загрузку, нормализует файл воркер. Письмо с кодом входа на проде тоже
-уходит из очереди, а не из запроса. Пока сайт ждёт ЮKassa, соединение с базой возвращается
+уходит из очереди, а не из запроса. Пока сайт ждёт Robokassa, соединение с базой возвращается
 в пул.
 
 Число процессов API берётся из `VG_API_WORKERS` или из числа ядер сервера (`python -m app.infrastructure.serve`).

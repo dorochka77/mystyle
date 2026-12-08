@@ -11,7 +11,7 @@ from app.domain.payments.provider import ProviderError, ProviderPayment, Provide
 from app.infrastructure.persistence.models import Category, Product
 
 # Адрес из официального списка ЮKassa: уведомления с него принимаются.
-YOOKASSA_IP = "185.71.76.1"
+ROBOKASSA_IP = "185.59.216.65"
 
 
 @dataclass
@@ -112,10 +112,24 @@ class FakeProvider:
 
 
 def notify(app: FastAPI, object_id: str, event: str = "payment.succeeded") -> int:
-    """Уведомление ЮKassa с её адреса. Возвращает HTTP-статус ответа."""
-    client = TestClient(app, client=(YOOKASSA_IP, 443))
-    body = {"type": "notification", "event": event, "object": {"id": object_id}}
-    return client.post("/api/payments/yookassa/webhook", json=body).status_code
+    """Уведомление Robokassa с её адреса. Возвращает HTTP-статус ответа."""
+    if not event.startswith(("payment.", "refund.")):
+        return 200
+    client = TestClient(app, client=(ROBOKASSA_IP, 443))
+    if event.startswith("refund."):
+        return client.post(
+            "/api/payments/robokassa/refund-hook",
+            data={"RefundId": object_id},
+        ).status_code
+    return client.post(
+        "/api/payments/robokassa/result",
+        data={
+            "OutSum": "199.00",
+            "InvId": object_id,
+            "SignatureValue": "test",
+            "Shp_attempt": "",
+        },
+    ).status_code
 
 
 def category(**kw: object) -> Category:

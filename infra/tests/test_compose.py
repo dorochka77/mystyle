@@ -37,8 +37,9 @@ def config(overrides: dict[str, str] | None = None) -> dict:
             "SMTP_USER": "no-reply@myfacevideo.ru",
             "SMTP_PASSWORD": "fixture-smtp-password",
             "ROUTERAI_API_KEY": "fixture-routerai-key",
-            "YOOKASSA_SHOP_ID": "fixture-shop",
-            "YOOKASSA_SECRET_KEY": "fixture-not-a-real-secret",
+            "ROBOKASSA_MERCHANT_LOGIN": "fixture-shop",
+            "ROBOKASSA_PASSWORD1": "fixture-pass1",
+            "ROBOKASSA_PASSWORD2": "fixture-pass2",
             "VG_API_IMAGE": FIXTURE_API_IMAGE,
             "VG_WEB_IMAGE": FIXTURE_WEB_IMAGE,
         }
@@ -74,8 +75,9 @@ class ComposeContract(unittest.TestCase):
         expected = {
             "VG_ENVIRONMENT": "production",
             "VG_PUBLIC_URL": "https://myfacevideo.ru",
-            "VG_YOOKASSA_SHOP_ID": "fixture-shop",
-            "VG_YOOKASSA_SECRET_KEY": "fixture-not-a-real-secret",
+            "VG_ROBOKASSA_MERCHANT_LOGIN": "fixture-shop",
+            "VG_ROBOKASSA_PASSWORD1": "fixture-pass1",
+            "VG_ROBOKASSA_PASSWORD2": "fixture-pass2",
             "VG_GENERATION_PROVIDER": "routerai",
             "VG_GENERATION_MAX_PARALLEL": "0",
             "VG_S3_ENDPOINT_URL": "https://s3.ru1.storage.beget.cloud",
@@ -88,8 +90,7 @@ class ComposeContract(unittest.TestCase):
         for service in ("api", "worker", "scheduler", "migrate"):
             for key, value in expected.items():
                 self.assertEqual(self.stack[service]["environment"][key], value)
-            self.assertNotIn("VG_YOOKASSA_VAT_CODE", self.stack[service]["environment"])
-            self.assertNotIn("VG_YOOKASSA_TEST_MODE", self.stack[service]["environment"])
+            self.assertIn("VG_ROBOKASSA_TEST_MODE", self.stack[service]["environment"])
             self.assertNotIn("VG_PAYMENT_PROVIDER", self.stack[service]["environment"])
 
     def test_razbor_has_own_single_process_queue(self) -> None:
@@ -192,8 +193,9 @@ class ComposeContract(unittest.TestCase):
                 "SMTP_USER": "no-reply@myfacevideo.ru",
                 "SMTP_PASSWORD": "fixture-smtp-password",
                 "ROUTERAI_API_KEY": "fixture-routerai-key",
-                "YOOKASSA_SHOP_ID": "fixture-shop",
-                "YOOKASSA_SECRET_KEY": "fixture-not-a-real-secret",
+                "ROBOKASSA_MERCHANT_LOGIN": "fixture-shop",
+                "ROBOKASSA_PASSWORD1": "fixture-pass1",
+            "ROBOKASSA_PASSWORD2": "fixture-pass2",
                 "VG_API_IMAGE": FIXTURE_API_IMAGE,
                 "VG_WEB_IMAGE": FIXTURE_WEB_IMAGE,
             },

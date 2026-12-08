@@ -258,9 +258,11 @@ def test_notification_from_foreign_address_is_rejected(
     pid = s.scalars(select(PaymentAttempt)).one().provider_payment_id
     assert pid
     provider.decide(pid, True)
-    body = {"type": "notification", "event": "payment.succeeded", "object": {"id": pid}}
-    # Обычный клиент (не адрес ЮKassa) — 404 и никаких изменений.
-    assert client.post("/api/payments/yookassa/webhook", json=body).status_code == 404
+    # Обычный клиент (не адрес Robokassa) — 404 и никаких изменений.
+    assert client.post(
+        "/api/payments/robokassa/result",
+        data={"OutSum": "199.00", "InvId": pid, "SignatureValue": "x", "Shp_attempt": ""},
+    ).status_code == 404
     assert client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
 
 
@@ -268,12 +270,12 @@ def test_unknown_payment_and_event_are_ignored(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:
     client, provider, _ = env
-    # Платёж есть у ЮKassa, но не наш: подтверждаем и ничего не меняем.
+    # Платёж есть у провайдера, но не наш: подтверждаем и ничего не меняем.
     alien = provider.create(
         idempotence_key="alien", amount_kopecks=100, description="x", return_url="/orders/x"
     )
     assert notify(client.app, alien.id) == 200  # type: ignore[arg-type]
-    # ЮKassa не подтвердила платёж: не ACK-аем, она повторит уведомление.
+    # Провайдер не подтвердил платёж: не ACK-аем, она повторит уведомление.
     assert notify(client.app, "nope") == 503  # type: ignore[arg-type]
     assert notify(client.app, "x", "deal.closed") == 200  # type: ignore[arg-type]
 
@@ -569,7 +571,7 @@ def test_removed_discount_contract(env: tuple[TestClient, FlakyProvider, Session
     assert "discount_kopecks" not in Order.__table__.columns
 
 
-def test_expired_unknown_yookassa_attempt_is_not_submitted_again(
+def test_expired_unknown_robokassa_attempt_is_not_submitted_again(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:
     client, provider, session = env

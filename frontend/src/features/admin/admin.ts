@@ -41,7 +41,7 @@ export type StudioState = Schemas["StudioOut"];
 
 const ERRORS: Record<string, string> = {
   refund_not_allowed: "Вернуть деньги сейчас нельзя: заказ ещё в работе или не оплачен.",
-  refund_unavailable: "ЮKassa не ответила. Нажмите ещё раз: второй возврат не создастся.",
+  refund_unavailable: "Robokassa не ответила. Нажмите ещё раз: второй возврат не создастся.",
   slug_taken: "Такой адрес страницы уже занят.",
   product_not_found: "Видео не найдено.",
   too_big_file: "Фото больше 15 МБ.",
@@ -247,7 +247,7 @@ export async function publishExample(templateId: number, file: File): Promise<Ap
   }) as Promise<ApiResult<AdminProduct>>;
 }
 
-/** Проверка готового товара тем же конвейером, что у покупателя, без оплаты через ЮKassa. */
+/** Проверка готового товара тем же конвейером, что у покупателя, без оплаты через Robokassa. */
 export const createProductCheck = (
   productId: number,
   photoInputs: Record<string, string[]>,
