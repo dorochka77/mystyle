@@ -1,19 +1,19 @@
-# Пробный стенд MyFace Style: один сервер, без домена и HTTPS, порт 8080, локальное хранилище S3.
-# Боевые платежи сюда не ставить: окружение local. Тестовый магазин ЮKassa задаётся в .env.
+# Прод MyFace Style на Aeza: HTTPS myfacestyle.ru (Caddy 80/443), локальное SeaweedFS.
+# Оплата Robokassa подключается отдельно. FREE_RAZBOR выключаем после оплаты.
 # Если в .env нет GENERATION_PROVIDER, запасной default — mock. На стенде в .env уже routerai.
 # Запуск: docker compose -p stylist -f infra/compose.stylist.yaml --env-file /opt/stylist/.env up -d --build
 name: stylist
 
 x-env: &env
   VG_ENVIRONMENT: local
-  VG_PUBLIC_URL: ${PUBLIC_URL:-http://82.148.240.151:8080}
+  VG_PUBLIC_URL: ${PUBLIC_URL:-https://myfacestyle.ru}
   VG_LOG_LEVEL: INFO
   VG_DATABASE_URL: postgresql+psycopg://stylist:${POSTGRES_PASSWORD}@postgres:5432/stylist
   VG_REDIS_URL: redis://redis:6379/0
   VG_SECRET_KEY: ${SECRET_KEY}
   VG_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
   VG_S3_ENDPOINT_URL: http://s3:9000
-  VG_S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_URL:-http://82.148.240.151:9000}
+  VG_S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_URL:-https://myfacestyle.ru}
   VG_S3_REGION: us-east-1
   VG_S3_BUCKET: stylist
   VG_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
@@ -129,17 +129,21 @@ services:
     depends_on:
       - api
 
-  # Только порт 8080 наружу, без HTTPS. порт 9000 отдаёт файлы из хранилища по подписанным ссылкам (Host не меняем, иначе подпись не сойдётся).
+  # HTTPS 80/443 + редирект со старого :8080. :9000 — старые подписанные ссылки по IP.
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     mem_limit: 64m
-    ports: ["8080:8080", "9000:9000"]
+    ports: ["80:80", "443:443", "443:443/udp", "8080:8080", "9000:9000"]
     volumes:
       - ./caddy/Caddyfile.stylist:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on: [api, web, s3]
 
 volumes:
   pgdata:
   redisdata:
   s3data:
+  caddy_data:
+  caddy_config:

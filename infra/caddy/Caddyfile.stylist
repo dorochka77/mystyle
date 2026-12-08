@@ -1,11 +1,38 @@
-{
-	auto_https off
+# Production HTTPS для myfacestyle.ru (Let's Encrypt через Caddy).
+# Хранилище path-style: бакет stylist на том же хосте (/stylist/...), Host не переписываем.
+www.myfacestyle.ru {
+	redir https://myfacestyle.ru{uri} permanent
 }
 
-:8080 {
+myfacestyle.ru {
 	encode zstd gzip
 	request_body {
-		max_size 25MB
+		max_size 30MB
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+	@s3 path /stylist /stylist/*
+	handle @s3 {
+		header {
+			Access-Control-Allow-Origin "*"
+			Access-Control-Allow-Methods "GET, PUT, POST, HEAD, OPTIONS"
+			Access-Control-Allow-Headers "*"
+			Access-Control-Expose-Headers "ETag"
+			defer
+		}
+		@preflight method OPTIONS
+		handle @preflight {
+			respond 204
+		}
+		reverse_proxy s3:9000 {
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+		}
 	}
 	handle /api/* {
 		reverse_proxy api:8000
@@ -15,8 +42,12 @@
 	}
 }
 
-# Хранилище для браузера: фото грузятся и картинки отдаются по подписанным ссылкам.
-# Host не переписываем: подпись считается по адресу, который видит браузер.
+# Старый HTTP-стенд: уводим на HTTPS.
+:8080 {
+	redir https://myfacestyle.ru{uri} permanent
+}
+
+# Прямой доступ к хранилищу по IP:9000 (старые подписанные ссылки).
 :9000 {
 	header {
 		Access-Control-Allow-Origin "*"
