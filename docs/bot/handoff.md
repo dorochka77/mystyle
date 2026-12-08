@@ -227,7 +227,7 @@ git archive HEAD | ssh -i <ключ> -o BatchMode=yes root@82.148.240.151 \
 ## 11. Что дальше (открыто)
 
 1. **Robokassa**: код в ветке `robokassa-pay` (тест-режим). На лендинге временно видна цена 199 ₽ для модерации — снять после подтверждения магазина. Нужны магазин, ключи в `.env`, ResultURL в кабинете на `https://myfacestyle.ru/api/payments/robokassa/result`, потом выключить `FREE_RAZBOR`.
-2. **Почта**: Postbox + письмо с PDF в коде. Обращения: `hello@myfacestyle.ru` (ImprovMX → Gmail). На стенде в `.env` уже HOST/PORT/SECURITY/MAIL_FROM; нужны `SMTP_USER`/`SMTP_PASSWORD`. FREE_RAZBOR без user_id письмо не шлёт.
+2. **Почта**: Postbox + письмо с PDF. Шаблоны в теме «Поп v2» (`mail.py`, логотип `frontend/public/mail/logo.png`). Письмо «разбор готов» — PDF во вложении главный, сайт запасной. Обращения: `hello@myfacestyle.ru`. SMTP на стенде заполнен. FREE_RAZBOR без user_id письмо не шлёт.
 3. **РКН**: два уведомления, отправляет Jaja.
 4. Решить, добавлять ли 1-2 смелых окрашивания среди 8 образов.
 5. Перейти на rsync `--delete` при деплое и почистить диск стенда.

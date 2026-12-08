@@ -9,6 +9,9 @@ def test_razbor_ready_mail_has_pdf_attachment() -> None:
     assert "готов" in mail.subject
     assert "myfacestyle.ru/orders/" in mail.text
     assert mail.html is not None
+    assert "во вложении" in mail.html
+    assert "myfacestyle-razbor.pdf" in mail.html
+    assert "Открыть на сайте" in mail.html
     assert len(mail.attachments) == 1
     att = mail.attachments[0]
     assert att.filename == "myfacestyle-razbor.pdf"

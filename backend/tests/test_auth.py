@@ -396,3 +396,6 @@ def test_login_code_mail_has_branded_html() -> None:
         assert f">{d}</div>" in mail.html
     assert "https://myfacestyle.ru/mail/logo.png" in mail.html
     assert "Videograph" not in mail.html + mail.text + mail.subject
+    assert "#fff6ee" in mail.html  # Поп v2 paper
+    assert "#ff3d7f" in mail.html  # accent
+    assert "my video" not in (mail.html or "").lower()

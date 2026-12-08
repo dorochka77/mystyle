@@ -29,7 +29,9 @@
 | highlight / yellow | `#ffe566` | выделение, цена, фокус |
 | danger | `#d10f4a` | ошибка |
 
-Радиусы: кнопки pill, карточки 1.75rem, картинки 1.25rem. Утилиты: `bg-pop` (градиент), `border-heavy` (3 px), `shadow-pop`, `shadow-pop-accent`.
+## Письма
+
+HTML писем (`backend/app/application/auth/mail.py`) использует те же токены Поп v2 инлайном (paper, ink, accent, raised, yellow, Montserrat). Логотип для писем: `frontend/public/mail/logo.png` («MyFace/Style», слэш акцентом). Письмо «разбор готов» опирается на PDF во вложении; ссылка на сайт — запасной путь.\n\nРадиусы: кнопки pill, карточки 1.75rem, картинки 1.25rem. Утилиты: `bg-pop` (градиент), `border-heavy` (3 px), `shadow-pop`, `shadow-pop-accent`.
 
 Кнопки и поля: `src/shared/ui/styles.ts`. Правило проекта: размеры и цвета только токенами, без произвольных значений в компонентах (проверяет `design-system.test.ts`).
 
