@@ -14,6 +14,6 @@ export const OPERATOR = {
 export const BRAND = "MyFace Style";
 
 /** Редакция документов. Совпадает с DOCUMENTS на сервере: согласие даётся на эту редакцию. */
-export const LEGAL_DATE = "4 декабря 2026 г.";
+export const LEGAL_DATE = "8 декабря 2026 г.";
 
 export const isPlaceholder = (v: string) => v.startsWith("[");

@@ -112,7 +112,7 @@ def attach_draft(session: Repository, user_id: uuid.UUID, draft_hash: str) -> No
 
 
 # Версии документов. Меняем при каждой правке текста: согласие даётся на конкретную редакцию.
-DOCUMENTS = {"privacy": "2026-12-04", "pd_consent": "2026-12-04"}
+DOCUMENTS = {"privacy": "2026-12-08", "pd_consent": "2026-12-08"}
 
 
 def record_consent(session: Repository, user_id: uuid.UUID, now: datetime | None = None) -> None:
