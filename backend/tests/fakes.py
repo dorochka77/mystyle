@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.domain.payments.provider import ProviderError, ProviderPayment, ProviderRefund
 from app.infrastructure.persistence.models import Category, Product
 
-# Адрес из официального списка ЮKassa: уведомления с него принимаются.
+# Адрес из доверенной сети вебхука: уведомления с него принимаются.
 ROBOKASSA_IP = "185.59.216.65"
 
 
@@ -28,7 +28,7 @@ class FakePayment:
 
 @dataclass
 class FakeProvider:
-    """ЮKassa в памяти: те же гарантии идемпотентности, статус меняет тест через decide()."""
+    """Платёжка в памяти (как Robokassa): идемпотентность, статус меняет тест через decide()."""
 
     name: str = "fake"
     test_mode: bool = True

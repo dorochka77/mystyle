@@ -165,7 +165,7 @@
       <h2 class="section-title">Как это устроено</h2>
       <div class="steps"><article class="step"><h3>Фото</h3><p>Одно фото: дневной свет, без макияжа, волосы убраны, лицо анфас.</p></article>
 <article class="step"><h3>Согласие</h3><p>Оферта и обработка фото. Без галочки оплату не открываем.</p></article>
-<article class="step"><h3>Оплата 199 ₽</h3><p>ЮKassa. До оплаты видна только загрузка, не сам разбор.</p></article>
+<article class="step"><h3>Оплата 199 ₽</h3><p>Robokassa. До оплаты видна только загрузка, не сам разбор.</p></article>
 <article class="step"><h3>Разбор</h3><p>Страница результата и PDF. Обычно несколько минут, без точного обещания срока.</p></article></div>
     </section>
     
@@ -229,7 +229,7 @@
     drop.addEventListener("click", () => file.click());
     drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
     pay.addEventListener("click", () => {
-      if (!pay.disabled) alert("Это макет. Оплаты нет, ЮKassa подключим позже.");
+      if (!pay.disabled) alert("Это макет. Оплаты нет, Robokassa подключим позже.");
     });
     refresh();
   </script>

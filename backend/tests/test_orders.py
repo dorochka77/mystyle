@@ -117,7 +117,7 @@ def order_body(photo: Photo) -> dict[str, object]:
 
 
 def pay(client: TestClient, s: Session, order_id: str, action: str) -> None:
-    """Покупатель платит (или отменяет) на стороне ЮKassa, затем приходит её уведомление."""
+    """Покупатель платит (или отменяет) на стороне Robokassa, затем приходит её уведомление."""
     a = s.scalars(
         select(PaymentAttempt).where(PaymentAttempt.order_id == uuid.UUID(order_id))
     ).all()
@@ -226,10 +226,10 @@ def test_order_is_paid_only_by_notification(
     pid = s.scalars(select(PaymentAttempt)).one().provider_payment_id
     assert pid
     provider.decide(pid, True)
-    # Без уведомления чтение заказа ничего не спрашивает у ЮKassa и не меняет статус.
+    # Без уведомления чтение заказа ничего не спрашивает у Robokassa и не меняет статус.
     provider.fail_get = True
     assert client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
-    # ЮKassa недоступна при перечитывании: 503, она повторит уведомление.
+    # Robokassa недоступна при перечитывании: 503, она повторит уведомление.
     assert notify(client.app, pid) == 503  # type: ignore[arg-type]
     provider.fail_get = False
     assert notify(client.app, pid) == 200  # type: ignore[arg-type]
@@ -592,7 +592,7 @@ def test_expired_unknown_robokassa_attempt_is_not_submitted_again(
     session.refresh(order)
     assert attempt.status == "needs_review"
     assert order.status == "needs_review"
-    # Новый POST в ЮKassa не ушёл: платёж остался один.
+    # Новый POST в Robokassa не ушёл: платёж остался один.
     assert len(provider.payments) == 1
 
 
@@ -866,7 +866,7 @@ def test_admin_refund_is_idempotent_and_marks_refunded(
     assert body["amount_kopecks"] == 25000
     again = admin_refund(client, o["id"])
     assert again.json()["refund_id"] == body["refund_id"]
-    # В ЮKassa ушёл ровно один возврат.
+    # В Robokassa ушёл ровно один возврат.
     assert len(provider.refunds) == 1
     # Повторное уведомление о платеже не возвращает заказ в «оплачен».
     pid = s.scalars(select(PaymentAttempt)).one().provider_payment_id
@@ -914,7 +914,7 @@ def test_pending_refund_is_finished_by_notification(
 def test_refund_webhook_before_saved_response_is_bound(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:
-    """ЮKassa вернула деньги и прислала уведомление, а ответ на наш запрос потерялся."""
+    """Robokassa вернула деньги и прислала уведомление, а ответ на наш запрос потерялся."""
     from app.infrastructure.persistence.models import Refund
 
     client, provider, s = env
@@ -942,7 +942,7 @@ def test_refund_webhook_before_saved_response_is_bound(
 def test_late_refund_timeout_does_not_downgrade_success(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:
-    """Повторный запрос ждёт ЮKassa, уведомление тем временем фиксирует успех."""
+    """Повторный запрос ждёт Robokassa, уведомление тем временем фиксирует успех."""
     from app.infrastructure.persistence.models import Refund
 
     client, provider, s = env
@@ -1005,13 +1005,13 @@ def test_lost_webhook_is_reconciled_from_provider(
     attempt = s.scalars(select(PaymentAttempt)).one()
     assert attempt.provider_payment_id
     repo = SqlOrdersRepository(s)
-    # ЮKassa ещё ждёт оплату — заказ не трогаем.
+    # Robokassa ещё ждёт оплату — заказ не трогаем.
     assert reconcile_pending(repo, provider) == 1
     assert client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
     # Оплата прошла, а уведомление потерялось: сверка проводит заказ.
     provider.decide(attempt.provider_payment_id, True)
     provider.fail_get = True
-    assert reconcile_pending(repo, provider) == 0  # ЮKassa недоступна — попробуем позже
+    assert reconcile_pending(repo, provider) == 0  # Robokassa недоступна — попробуем позже
     provider.fail_get = False
     reconcile_pending(repo, provider)
     assert client.get(f"/api/orders/{o['id']}").json()["status"] == "paid"

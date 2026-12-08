@@ -150,7 +150,7 @@
       <h2 class="section-title" data-reveal>Как проходит заказ</h2>
       <div class="steps"><article class="step" data-reveal style="--d:0ms"><h3>Фото</h3><p>Одно фото при дневном свете, без макияжа, волосы убраны, лицо анфас.</p></article>
 <article class="step" data-reveal style="--d:90ms"><h3>Согласие</h3><p>Оферта и обработка фото. Без галочки оплата не откроется.</p></article>
-<article class="step" data-reveal style="--d:180ms"><h3>Оплата 199 ₽</h3><p>Платёж через ЮKassa. До оплаты разбор не виден.</p></article>
+<article class="step" data-reveal style="--d:180ms"><h3>Оплата 199 ₽</h3><p>Платёж через Robokassa. До оплаты разбор не виден.</p></article>
 <article class="step" data-reveal style="--d:270ms"><h3>Разбор</h3><p>Страница и PDF появятся через несколько минут. Ссылку пришлём на почту.</p></article></div>
     </section>
     <section class="wrap section" id="upload">
@@ -203,7 +203,7 @@
     drop.addEventListener("click", () => file.click());
     drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
     pay.addEventListener("click", () => {
-      if (!pay.disabled) alert("Это макет. Оплаты нет, ЮKassa подключим позже.");
+      if (!pay.disabled) alert("Это макет. Оплаты нет, Robokassa подключим позже.");
     });
     refresh();
   </script>
