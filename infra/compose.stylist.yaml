@@ -29,7 +29,12 @@ x-env: &env
   VG_ROBOKASSA_HASH: ${ROBOKASSA_HASH:-md5}
   VG_ROBOKASSA_TEST_MODE: ${ROBOKASSA_TEST_MODE:-true}
   VG_ROBOKASSA_RECEIPT_TAX: ${ROBOKASSA_RECEIPT_TAX:-none}
-  
+  VG_SMTP_HOST: ${SMTP_HOST:-postbox.cloud.yandex.net}
+  VG_SMTP_PORT: ${SMTP_PORT:-465}
+  VG_SMTP_SECURITY: ${SMTP_SECURITY:-ssl}
+  VG_SMTP_USER: ${SMTP_USER:-}
+  VG_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  VG_MAIL_FROM: ${MAIL_FROM:-MyFace Style <noreply@myfacestyle.ru>}
 
 services:
   postgres:

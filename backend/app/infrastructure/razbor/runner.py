@@ -1,17 +1,27 @@
 """Сборка зависимостей разбора. Платные модели только при generation_provider=routerai."""
 
 import io
+import logging
 
 from PIL import Image
 from sqlalchemy.orm import Session
 
+from app.application.auth.mail import razbor_ready_mail
+from app.application.photos.storage import ObjectNotFoundError
 from app.application.razbor.service import Deps
 from app.application.retention.service import purge_order_sources
 from app.domain.orders.entities import Order
+from app.domain.razbor.entities import PDF_CACHE, PORTRAIT
+from app.infrastructure.auth.mailer import get_smtp_mailer
 from app.infrastructure.config import get_settings
+from app.infrastructure.persistence.models import OrderReport, User
 from app.infrastructure.photos.s3 import get_storage
 from app.infrastructure.razbor import mock
+from app.infrastructure.razbor.pdf import render_pdf
+from app.infrastructure.razbor.style_guide import with_style_guide
 from app.infrastructure.retention.repository import SqlRepository as RetentionRepository
+
+log = logging.getLogger(__name__)
 
 PORTRAIT_SIDE = 1200
 
@@ -40,6 +50,44 @@ def build_deps(session: Session) -> Deps:
         # Исходное фото удаляем сразу после разбора, удачного или нет.
         purge_order_sources(RetentionRepository(session), order, storage.delete)
 
+    def notify(order: Order) -> None:
+        """Письмо с PDF: портрет и картинки уже в S3, исходник к этому моменту удалён."""
+        if order.user_id is None:
+            return
+        user = session.get(User, order.user_id)
+        if user is None or not user.email:
+            return
+        report = session.query(OrderReport).filter_by(order_id=order.id).one_or_none()
+        if report is None or report.status != "succeeded" or not report.report:
+            return
+        portrait_key = f"orders/{order.id}/razbor/{PORTRAIT}.jpg"
+        try:
+            photo = storage.get(portrait_key)
+        except ObjectNotFoundError:
+            log.error("razbor ready mail: no portrait order=%s", order.id)
+            return
+        images: dict[str, bytes] = {}
+        for name, key in dict(report.image_keys or {}).items():
+            try:
+                images[name] = storage.get(key)
+            except ObjectNotFoundError:
+                log.error("razbor ready mail: missing image %s order=%s", name, order.id)
+                return
+        pdf = render_pdf(with_style_guide(dict(report.report)), photo, images)
+        cache_key = f"orders/{order.id}/razbor/{PDF_CACHE}"
+        storage.put(cache_key, pdf, "application/pdf")
+        get_smtp_mailer().send(
+            razbor_ready_mail(user.email, str(order.id), pdf, site=s.public_url)
+        )
+
+    common = dict(
+        load_photo=load_photo,
+        save_image=save_image,
+        cleanup_sources=cleanup_sources,
+        make_portrait=make_portrait,
+        notify=notify,
+    )
+
     if s.generation_provider == "routerai":
         assert s.routerai_api_key is not None
         from app.infrastructure.razbor.drawing import RECOLOR_MODEL, SeedreamDrawer
@@ -51,24 +99,18 @@ def build_deps(session: Session) -> Deps:
         from app.infrastructure.razbor.wish_llm import make_complete
 
         return Deps(
-            load_photo=load_photo,
             check_photo=engine.check,
             analyze=engine.analyze,
             draw=drawer,
-            save_image=save_image,
             max_parallel=12,
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
-            cleanup_sources=cleanup_sources,
-            make_portrait=make_portrait,
             wish_complete=make_complete(key),
+            **common,
         )
     return Deps(
-        load_photo=load_photo,
         check_photo=mock.check,
         analyze=mock.analyze,
         draw=mock.draw,
-        save_image=save_image,
         max_parallel=2,
-        cleanup_sources=cleanup_sources,
-        make_portrait=make_portrait,
+        **common,
     )

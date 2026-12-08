@@ -18,6 +18,13 @@ class SmtpMailer:
         msg.set_content(mail.text)
         if mail.html:
             msg.add_alternative(mail.html, subtype="html")
+        for att in mail.attachments:
+            msg.add_attachment(
+                att.data,
+                maintype=att.maintype,
+                subtype=att.subtype,
+                filename=att.filename,
+            )
         try:
             if s.smtp_security == "ssl":
                 smtp: smtplib.SMTP = smtplib.SMTP_SSL(

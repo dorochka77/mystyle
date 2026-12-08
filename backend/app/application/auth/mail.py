@@ -9,11 +9,20 @@ SITE = "https://myfacestyle.ru"
 
 
 @dataclass(frozen=True)
+class MailAttachment:
+    filename: str
+    data: bytes
+    maintype: str = "application"
+    subtype: str = "pdf"
+
+
+@dataclass(frozen=True)
 class Mail:
     to: str
     subject: str
     text: str
     html: str | None = None
+    attachments: tuple[MailAttachment, ...] = ()
 
 
 class MailError(Exception):
@@ -83,4 +92,63 @@ def login_code_mail(to: str, code: str, site: str = SITE) -> Mail:
             f"{BRAND} — {site.split('//')[-1].rstrip('/')}\n"
         ),
         html=login_code_html(code, site),
+    )
+
+
+
+def razbor_ready_mail(
+    to: str,
+    order_id: str,
+    pdf: bytes,
+    *,
+    site: str = SITE,
+) -> Mail:
+    """Письмо клиентке: разбор готов, PDF во вложении и ссылка на заказ."""
+    url = f"{site.rstrip('/')}/orders/{order_id}"
+    host = site.split("//")[-1].rstrip("/")
+    return Mail(
+        to=to,
+        subject=f"Ваш разбор готов — {BRAND}",
+        text=(
+            "Ваш персональный разбор лица и стиля готов.\n\n"
+            f"PDF во вложении. Открыть на сайте (нужен вход по этой почте):\n{url}\n\n"
+            f"{BRAND} — {host}\n"
+        ),
+        html=(
+            '<!doctype html><html><head><meta charset="utf-8"></head>'
+            f'<body style="margin:0;background:{_PAPER}">'
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+            f'style="background:{_PAPER};padding:32px 12px"><tr><td align="center">'
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+            'style="max-width:480px">'
+            f'<tr><td style="padding:0 8px 20px"><img src="{escape(site.rstrip("/"))}/mail/logo.png" '
+            'width="150" height="33" '
+            f'alt="{BRAND}" style="display:block;border:0"></td></tr>'
+            f'<tr><td style="background:{_CARD};border-radius:22px;padding:32px 24px;'
+            f'border:1px solid {_LINE}">'
+            f'<div style="font:600 24px/1.2 {_DISPLAY};color:{_INK};letter-spacing:-0.02em">'
+            "Ваш разбор готов</div>"
+            f'<div style="font:400 15px/1.5 {_BODY};color:{_MUTED};margin-top:10px">'
+            "PDF с образами во вложении. На сайте можно открыть тот же отчёт после входа "
+            "по этой почте.</div>"
+            f'<div style="margin-top:22px"><a href="{escape(url)}" '
+            f'style="display:inline-block;background:{_ACCENT};color:{_PAPER};'
+            f'font:600 15px {_BODY};text-decoration:none;padding:12px 18px;border-radius:12px">'
+            "Открыть разбор</a></div>"
+            f'<div style="font:400 13px/1.5 {_BODY};color:{_MUTED};margin-top:22px;'
+            f'border-top:1px solid {_LINE};padding-top:16px">'
+            "Если письмо пришло по ошибке — просто удалите его.</div></td></tr>"
+            f'<tr><td style="padding:18px 8px;font:400 12px/1.5 {_BODY};color:{_MUTED}">'
+            f"{BRAND} — разбор лица и стиля по одной фотографии<br>"
+            f'<a href="{escape(site.rstrip("/"))}" style="color:{_ACCENT};text-decoration:none">'
+            f"{escape(host)}</a></td></tr></table></td></tr></table></body></html>"
+        ),
+        attachments=(
+            MailAttachment(
+                filename="myfacestyle-razbor.pdf",
+                data=pdf,
+                maintype="application",
+                subtype="pdf",
+            ),
+        ),
     )

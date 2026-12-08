@@ -182,7 +182,7 @@ production env, HTTPS, настроенный отдельный deployment-до
 - Бэкап: `videograph-backup.timer` каждую ночь в 03:30 МСК плюс перед каждой выкаткой. Установка или обновление: `sudo bash /opt/videograph/current/infra/deploy/install-backup-timer.sh`. Ручной запуск: `bash /opt/videograph/current/infra/deploy/backup.sh manual`.
 - Проверка восстановления — только во временную базу: `createdb vg_restore_check` → `gunzip -c <файл> | psql -d vg_restore_check` → сравнить таблицы → `dropdb vg_restore_check`.
 - Robokassa (My Face Style): в `.env` — `ROBOKASSA_MERCHANT_LOGIN`, `ROBOKASSA_PASSWORD1/2/3`, `ROBOKASSA_HASH`, `ROBOKASSA_TEST_MODE`, `ROBOKASSA_RECEIPT_TAX`. ResultURL в кабинете: `https://myfacestyle.ru/api/payments/robokassa/result` (метод POST, алгоритм как у магазина). SuccessURL/FailURL — страницы заказа на сайте. В тестовом режиме OpStateExt не работает: оплата подтверждается только подписанным ResultURL. В боевом режиме планировщик дополнительно перечитывает ждущие платежи через OpStateExt.
-- Почта: 24.11.2026 Beget отвечает на вход `Incorrect authentication data` при неискажённом пароле из `.env`. Нужен верный пароль ящика `SMTP_USER` (или сброс в панели Beget) и перезапуск api/worker.
+- Почта My Face Style: Yandex Cloud Postbox (`SMTP_HOST=postbox.cloud.yandex.net`, `SMTP_PORT=465`, `SMTP_SECURITY=ssl`, `SMTP_USER`/`SMTP_PASSWORD` = id и секрет API-ключа с `yc.postbox.send`, `MAIL_FROM=MyFace Style <noreply@myfacestyle.ru>`). После записи — recreate api/worker. Письмо «разбор готов» с PDF уходит после успеха (нужен user_id/email; при `FREE_RAZBOR` без входа письмо не шлётся).
 
 ## Переход на Студию и запечатанные шаблоны (25.11.2026, миграция 0031)
 

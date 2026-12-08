@@ -155,10 +155,10 @@ bash verify/run.sh
 - `FREE_RAZBOR` включён: разбор без почты и без оплаты, лимит 10 в сутки. После подключения Robokassa этот режим выключаем.
 - ЮKassa не используем. Оплата через Robokassa (ООО «РОБОКАССА»). В коде — провайдер Robokassa и ResultURL `/api/payments/robokassa/result`. Ключи `ROBOKASSA_*` в `.env` пока пустые (магазин заводится у Jaja); до ключей и выключения `FREE_RAZBOR` оплата не живая.
 - HTTPS на `myfacestyle.ru` включён (Caddy 80/443). `PUBLIC_URL=https://myfacestyle.ru`, `S3_PUBLIC_URL=https://myfacestyle.ru`.
-- Исходящий SMTP с VPS открыт Aeza (проверено 8.12: Yandex/Mail/Gmail `25/465/587` и Beget `25/465` OK; Beget `587` нет). Учётки `SMTP_*` в `.env` ещё нет — письма пока не шлём.
+- Исходящий SMTP с VPS открыт Aeza. Почта — Yandex Cloud Postbox (`postbox.cloud.yandex.net:465` ssl). После успеха разбора уходит письмо с PDF. Ключ API в vault; в `.env` на стенде — `SMTP_*` / `MAIL_FROM`.
 - В `.env` `GENERATION_PROVIDER=routerai`, ключ на месте: анализ, картинки и нейронка пожеланий боевые. Один тестовый разбор стоит около 16 ₽. Модуль чеков «Мой налог» в коде не подключаем: чеки НПД идут через Robokassa автоматически.
 
-Переменные в `.env` (только имена): `PUBLIC_URL`, `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `GENERATION_PROVIDER`, `ROUTERAI_API_KEY`, `FREE_RAZBOR`, `FREE_RAZBOR_PER_DAY`.
+Переменные в `.env` (только имена): `PUBLIC_URL`, `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `GENERATION_PROVIDER`, `ROUTERAI_API_KEY`, `FREE_RAZBOR`, `FREE_RAZBOR_PER_DAY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `ROBOKASSA_*`.
 
 ### Деплой (только по «выкатывай» или «деплой»)
 
@@ -205,10 +205,10 @@ git archive HEAD | ssh -i <ключ> -o BatchMode=yes root@82.148.240.151 \
 
 ## 10. История решений (кратко)
 
-- **8.12:** HTTPS `myfacestyle.ru` на Aeza (Caddy 80/443) влит в `main` (`11a30ea`); исходящий SMTP с VPS открыт поддержкой Aeza. Код оплаты переводится на Robokassa (ветка `robokassa-pay`, тестовый режим). Ранее стенд переехал на новый Aeza `82.148.240.151` (`social-pink`, Москва). Старый `138.124.117.45` удалён; rekeeper на новом сервере нет. `FREE_RAZBOR` включён, лимит 10/сутки. Beget для My Face Style отменён: прод остаётся на Aeza. ЮKassa не будет — оплата через Robokassa после домена. Юрдоки переписаны под ООО «АЕЗА ГРУПП» и ООО «РОБОКАССА». Авточеки «Мой налог» через наш модуль НПД не делаем — их шлёт Robokassa.
+- **8.12:** HTTPS `myfacestyle.ru` на Aeza (Caddy 80/443) влит в `main` (`11a30ea`); исходящий SMTP с VPS открыт поддержкой Aeza. Код оплаты переводится на Robokassa (ветка `robokassa-pay`, тестовый режим). Почта для обращений в юрдоках: `hello@myfacestyle.ru`. Ранее стенд переехал на новый Aeza `82.148.240.151` (`social-pink`, Москва). Старый `138.124.117.45` удалён; rekeeper на новом сервере нет. `FREE_RAZBOR` включён, лимит 10/сутки. Beget для My Face Style отменён: прод остаётся на Aeza. ЮKassa не будет — оплата через Robokassa после домена. Юрдоки переписаны под ООО «АЕЗА ГРУПП» и ООО «РОБОКАССА». Авточеки «Мой налог» через наш модуль НПД не делаем — их шлёт Robokassa.
 - **3.12:** проект MyStyle, тема лендинга «Поп», без ролика на Remotion. Отдельный бот-сммщик. На стенде FREE_RAZBOR. Первая проба разбора стоила 27,6 ₽, Seedream держит лицо лучше qwen-image.
 - **3.12:** экран ожидания с четырьмя шагами и прогрессом, картинки появляются по мере готовности. Плашка cookie принимается один раз.
-- **4.12:** переименование в My Face Style. Сайт только для женщин. Юридические документы под ИП Дорохова (политика, согласие, оферта, cookie, реквизиты); возврат денег только если разбор не сделан. Почта для обращений пока заглушка.
+- **4.12:** переименование в My Face Style. Сайт только для женщин. Юридические документы под ИП Дорохова (политика, согласие, оферта, cookie, реквизиты); возврат денег только если разбор не сделан. Почта для обращений: `hello@myfacestyle.ru` (проставлена 8.12).
 - **4.12:** формат «4 стрижки × 3 оттенка + перекраска FLUX» (около 19,5 ₽). Позже его заменили.
 - **5.12:** новый формат «сейчас + 8 образов» (коммит `498ac08`). Палитра с глубокими базовыми цветами. Лендинг на сгенерированной модели. Цена 199 ₽.
 - **5.12:** фото «сейчас» в сетке, PDF на iPhone файлом, две плашки в заголовке, убрана фраза «без похода к стилисту за пять тысяч» (коммит `850171f`).
@@ -227,7 +227,7 @@ git archive HEAD | ssh -i <ключ> -o BatchMode=yes root@82.148.240.151 \
 ## 11. Что дальше (открыто)
 
 1. **Robokassa**: код в ветке `robokassa-pay` (тест-режим). Нужны магазин, ключи в `.env`, ResultURL в кабинете на `https://myfacestyle.ru/api/payments/robokassa/result`, потом «выкатывай» и выключить `FREE_RAZBOR`.
-2. **Почта**: порты SMTP открыты; нужны ящик и `SMTP_*` в `.env` (по умолчанию Beget `smtp.beget.com:465`). Адрес для обращений Jaja пришлёт. Когда подключим, в письме о готовом разборе сразу уйдёт PDF во вложении. `Mail` и `SmtpMailer` пока не умеют вложения; письма «разбор готов» ещё нет.
+2. **Почта**: Postbox + письмо с PDF в коде (ветка `robokassa-pay`). Обращения: `hello@myfacestyle.ru` (ImprovMX → Gmail). На стенде в `.env` уже HOST/PORT/SECURITY/MAIL_FROM; нужны `SMTP_USER`/`SMTP_PASSWORD` и выкат ветки (на `main` compose ещё без SMTP). FREE_RAZBOR без user_id письмо не шлёт.
 3. **РКН**: два уведомления, отправляет Jaja.
 4. Решить, добавлять ли 1-2 смелых окрашивания среди 8 образов.
 5. Перейти на rsync `--delete` при деплое и почистить диск стенда.

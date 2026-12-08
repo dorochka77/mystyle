@@ -1,0 +1,16 @@
+"""Письмо «разбор готов» с PDF во вложении."""
+
+from app.application.auth.mail import razbor_ready_mail
+
+
+def test_razbor_ready_mail_has_pdf_attachment() -> None:
+    mail = razbor_ready_mail("a@b.ru", "11111111-1111-1111-1111-111111111111", b"%PDF-1.4")
+    assert mail.to == "a@b.ru"
+    assert "готов" in mail.subject
+    assert "myfacestyle.ru/orders/" in mail.text
+    assert mail.html is not None
+    assert len(mail.attachments) == 1
+    att = mail.attachments[0]
+    assert att.filename == "myfacestyle-razbor.pdf"
+    assert att.data.startswith(b"%PDF")
+    assert att.subtype == "pdf"
