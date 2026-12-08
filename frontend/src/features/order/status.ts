@@ -24,6 +24,6 @@ const RECEIPT_EMAIL: Record<string, string> = {
 export const receiptStatusLabel = (value: string) => RECEIPT[value] ?? value;
 export const receiptEmailStatusLabel = (value: string) => RECEIPT_EMAIL[value] ?? value;
 const REFUND: Record<RefundRecordStatus, string> = {
-  requested: "Отправляем в ЮKassa", unknown: "Проверяем возврат", pending: "Возврат в обработке", succeeded: "Деньги вернули", canceled: "Возврат отклонён",
+  requested: "Отправляем в Robokassa", unknown: "Проверяем возврат", pending: "Возврат в обработке", succeeded: "Деньги вернули", canceled: "Возврат отклонён",
 };
 export const refundStatusLabel = (value: string) => REFUND[value as RefundRecordStatus] ?? value;

@@ -195,8 +195,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Вернуть деньги за заказ через ЮKassa
-         * @description Полный возврат. Повтор безопасен: тот же ключ идемпотентности, второй возврат не создаётся. Пока идёт генерация — 409 refund_not_allowed. Сбой ЮKassa — 503 refund_unavailable, повторите запрос.
+         * Вернуть деньги за заказ через Robokassa
+         * @description Полный возврат. Повтор безопасен: тот же ключ идемпотентности, второй возврат не создаётся. Пока идёт генерация — 409 refund_not_allowed. Сбой Robokassa — 503 refund_unavailable, повторите запрос.
          */
         post: operations["admin_refund_order"];
         delete?: never;
@@ -353,7 +353,7 @@ export interface paths {
         put?: never;
         /**
          * Create Product Check
-         * @description Проверка готового товара как у покупателя, без оплаты через ЮKassa.
+         * @description Проверка готового товара как у покупателя, без оплаты через Robokassa.
          */
         post: operations["admin_create_product_check"];
         delete?: never;
@@ -865,7 +865,7 @@ export interface paths {
         };
         /**
          * Get Order
-         * @description Только чтение из БД. Статус оплаты обновляется уведомлением ЮKassa.
+         * @description Только чтение из БД. Статус оплаты обновляется уведомлением Robokassa.
          */
         get: operations["orders_get_order"];
         put?: never;
@@ -973,7 +973,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/payments/yookassa/webhook": {
+    "/api/payments/robokassa/refund-hook": {
         parameters: {
             query?: never;
             header?: never;
@@ -983,10 +983,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Уведомление ЮKassa о платеже или возврате
-         * @description Доступ: только адреса ЮKassa из официального списка, иначе 404. Cookie и CSRF не нужны. 200 — уведомление принято (применено или не наше). 503 — ЮKassa не ответила при перечитывании, она повторит уведомление сама.
+         * Служебное уведомление о возврате (опрос API / тесты)
+         * @description Robokassa не шлёт возвраты на ResultURL. Хук для сверки возврата по id (тесты и будущий poll). Только адреса Robokassa.
          */
-        post: operations["payments_yookassa_webhook"];
+        post: operations["payments_robokassa_refund_hook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/robokassa/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ResultURL Robokassa об успешной оплате
+         * @description Доступ: только адреса Robokassa из официального списка, иначе 404. Ответ при успехе — текст OK{InvId}.
+         */
+        post: operations["payments_robokassa_result"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1217,6 +1237,28 @@ export interface components {
         Body_admin_publish_example: {
             /** File */
             file: string;
+        };
+        /** Body_payments_robokassa_refund_hook */
+        Body_payments_robokassa_refund_hook: {
+            /** Refundid */
+            RefundId: string;
+        };
+        /** Body_payments_robokassa_result */
+        Body_payments_robokassa_result: {
+            /** Invid */
+            InvId: string;
+            /** Outsum */
+            OutSum: string;
+            /**
+             * Shp Attempt
+             * @default
+             */
+            Shp_attempt: string;
+            /**
+             * Signaturevalue
+             * @default
+             */
+            SignatureValue: string;
         };
         /** CarouselOut */
         CarouselOut: {
@@ -1655,47 +1697,6 @@ export interface components {
         MeOut: {
             /** Email */
             email: string;
-        };
-        /**
-         * Notification
-         * @description Тело уведомления ЮKassa. Из него берём только событие и идентификатор объекта.
-         * @example {
-         *       "event": "payment.succeeded",
-         *       "object": {
-         *         "id": "2f3e8c9a-000f-5000-9000-1b2c3d4e5f60"
-         *       },
-         *       "type": "notification"
-         *     }
-         */
-        Notification: {
-            /**
-             * Event
-             * @example payment.succeeded
-             */
-            event: string;
-            object: components["schemas"]["NotificationObject"];
-            /**
-             * Type
-             * @constant
-             */
-            type: "notification";
-        } & {
-            [key: string]: unknown;
-        };
-        /** NotificationAck */
-        NotificationAck: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "applied" | "ignored";
-        };
-        /** NotificationObject */
-        NotificationObject: {
-            /** Id */
-            id: string;
-        } & {
-            [key: string]: unknown;
         };
         /** OrderIn */
         OrderIn: {
@@ -5174,7 +5175,7 @@ export interface operations {
             };
         };
     };
-    payments_yookassa_webhook: {
+    payments_robokassa_refund_hook: {
         parameters: {
             query?: never;
             header?: never;
@@ -5183,7 +5184,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Notification"];
+                "application/x-www-form-urlencoded": components["schemas"]["Body_payments_robokassa_refund_hook"];
             };
         };
         responses: {
@@ -5193,10 +5194,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationAck"];
+                    "application/json": unknown;
                 };
             };
-            /** @description Отправитель не ЮKassa */
+            /** @description Отправитель не Robokassa */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5214,7 +5215,67 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description ЮKassa недоступна, уведомление будет повторено */
+            /** @description Провайдер недоступен */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    payments_robokassa_result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["Body_payments_robokassa_result"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Отправитель не Robokassa или подпись неверна */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Robokassa недоступна, уведомление будет повторено */
             503: {
                 headers: {
                     [name: string]: unknown;
