@@ -40,6 +40,23 @@ export interface paths {
         patch: operations["admin_update_category"];
         trace?: never;
     };
+    "/api/admin/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Funnel Stats */
+        get: operations["admin_funnel_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/generations": {
         parameters: {
             query?: never;
@@ -801,6 +818,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Track */
+        post: operations["funnel_track"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1556,6 +1590,31 @@ export interface components {
             required: boolean;
             /** Type */
             type: string;
+        };
+        /** FunnelIn */
+        FunnelIn: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "site" | "upload_page";
+        };
+        /** FunnelOut */
+        FunnelOut: {
+            /** Not Uploaded */
+            not_uploaded: number;
+            /** Paid Users */
+            paid_users: number;
+            /** Registered */
+            registered: number;
+            /** Revenue Kopecks */
+            revenue_kopecks: number;
+            /** Site */
+            site: number;
+            /** Upload Page */
+            upload_page: number;
+            /** Uploaded */
+            uploaded: number;
         };
         /**
          * GenerationDetail
@@ -2752,6 +2811,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    admin_funnel_stats: {
+        parameters: {
+            query?: {
+                period?: "today" | "week" | "month" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                vg_admin?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunnelOut"];
                 };
             };
             /** @description validation_failed или бизнес-отказ */
@@ -4767,6 +4868,48 @@ export interface operations {
             };
         };
     };
+    funnel_track: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                vg_vid?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FunnelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     health_live: {
         parameters: {
             query?: never;
@@ -5302,6 +5445,7 @@ export interface operations {
             path?: never;
             cookie?: {
                 vg_draft?: string | null;
+                vg_vid?: string | null;
                 vg_session?: string | null;
             };
         };

@@ -365,7 +365,7 @@ it("идущая генерация сразу видна в «Видео» жё
   expect(screen.getByRole("button", { name: "Скачать с баннером" })).toBeInTheDocument();
 });
 
-it("содержит шесть разделов и открывает таблицу пользователей", async () => {
+it("содержит семь разделов и открывает таблицу пользователей", async () => {
   mockFetch({
     "/api/admin/me": { status: 200, body: { admin: true } },
     "/api/admin/products": { status: 200, body: [] },
@@ -390,7 +390,7 @@ it("содержит шесть разделов и открывает табл�
   const nav = await screen.findByRole("navigation", {
     name: "Разделы админки",
   });
-  expect(nav.querySelectorAll("button")).toHaveLength(6);
+  expect(nav.querySelectorAll("button")).toHaveLength(7);
   fireEvent.click(screen.getByRole("button", { name: "Пользователи" }));
   expect((await screen.findAllByText("buyer@example.com")).length).toBeGreaterThan(0);
   expect(
@@ -419,13 +419,13 @@ it("puts the current heading and real filters in the top bar, logout in the side
   });
   render(<AdminView />);
   const header = await screen.findByRole("banner", { name: "Панель действий" });
-  expect(within(header).getByRole("heading", { level: 1, name: "Сводка" })).toBeInTheDocument();
+  expect(within(header).getByRole("heading", { level: 1, name: "Посещения" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /На сайт/ })).not.toBeInTheDocument();
   expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Админка" })).not.toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Разделы админки" });
-  expect(within(nav).getAllByRole("button")).toHaveLength(6);
+  expect(within(nav).getAllByRole("button")).toHaveLength(7);
   fireEvent.click(within(nav).getByRole("button", { name: "Пользователи" }));
   await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Пользователи" })).toHaveFocus());
   expect(within(screen.getByRole("banner")).getByLabelText("Поиск по почте")).toBeInTheDocument();
@@ -562,7 +562,7 @@ it("показывает красное предупреждение о чека
     },
   });
   render(<AdminView />);
-  expect(await screen.findByRole("heading", { name: "Сводка" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Посещения" })).toBeInTheDocument();
   expect(screen.queryByText(/Формирование чеков недоступно/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Платежи" }));
   const alert = await screen.findByRole("alert");
@@ -610,7 +610,7 @@ it("скрывает предупреждение, когда формирова
     },
   });
   render(<AdminView />);
-  expect(await screen.findByRole("heading", { name: "Сводка" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Посещения" })).toBeInTheDocument();
   expect(screen.queryByText(/Формирование чеков недоступно/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Отправка ссылок на чеки недоступна/)).not.toBeInTheDocument();
 });

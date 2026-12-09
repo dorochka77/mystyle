@@ -8,6 +8,7 @@ import { btnGhost } from "@/features/admin/styles";
 
 export const NAV_GROUPS = [
   [
+    { key: "funnel", title: "Посещения" },
     { key: "summary", title: "Сводка" },
     { key: "users", title: "Пользователи" },
     { key: "generations", title: "Генерации" },

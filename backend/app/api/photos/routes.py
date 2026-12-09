@@ -5,11 +5,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from app.api.auth.deps import UserId
+from app.api.auth.deps import UserId, set_cookie
 from app.api.deps import SettingsDep, get_photo_processor, get_photo_repo, get_storage
 from app.api.limits import PHOTO_UPLOAD
 from app.api.photos.media import redirect_to
+from app.application.funnel import service as funnel
 from app.application.photos.ports import PhotoRepo
 from app.application.photos.processor import PhotoProcessor
 from app.application.photos.service import (
@@ -25,6 +27,7 @@ from app.domain.errors import NotFoundError
 from app.domain.photos.drafts import DRAFT_COOKIE, DRAFT_COOKIE_MAX_AGE, draft_token
 from app.domain.photos.entities import Photo
 from app.domain.photos.status import CHECKED, PROCESSING
+from app.infrastructure.persistence.deps import get_session
 
 router = APIRouter(tags=["photos"])
 
@@ -90,6 +93,23 @@ def _set_draft_cookie(request: Request, response: Response, token: str) -> None:
     )
 
 
+def _remember_upload(
+    request: Request,
+    response: Response,
+    session: Session,
+    visitor: str | None,
+) -> None:
+    """Считаем посетителя, который загрузил фото. Ошибка счётчика не ломает загрузку."""
+    token = funnel.visitor_token(visitor)
+    set_cookie(request, response, funnel.VISITOR_COOKIE, token, funnel.VISITOR_COOKIE_MAX_AGE, True)
+    if funnel.is_bot(request.headers.get("user-agent")):
+        return
+    try:
+        funnel.record(session, funnel.token_hash(token), funnel.PHOTO_UPLOADED)
+    except Exception:
+        session.rollback()
+
+
 class PhotoIn(BaseModel):
     upload_id: uuid.UUID
 
@@ -115,7 +135,9 @@ def upload_photo(
     storage: Storage,
     processor: Processor,
     user_id: UserId,
+    session: Annotated[Session, Depends(get_session)],
     draft: DraftCookie = None,
+    visitor: Annotated[str | None, Cookie(alias=funnel.VISITOR_COOKIE)] = None,
 ) -> PhotoOut:
     """Шаг 2: API регистрирует загрузку; файл нормализует воркер, не этот запрос."""
     accepted = submit_upload(
@@ -128,6 +150,7 @@ def upload_photo(
         processor=processor,
     )
     _set_draft_cookie(request, response, accepted.draft)
+    _remember_upload(request, response, session, visitor)
     if accepted.photo.status == PROCESSING:
         response.status_code = status.HTTP_202_ACCEPTED
     return PhotoOut.of(accepted.photo)

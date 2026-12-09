@@ -12,6 +12,7 @@ import {
   type AdminProduct,
 } from "@/features/admin/admin";
 import { Summary, Users, Payments } from "@/features/admin/Reports";
+import { Funnel } from "@/features/admin/Funnel";
 import { Generations } from "@/features/admin/Generations";
 import { Studio } from "@/features/admin/Studio";
 import { AdminShell, type Layout, type Section } from "@/features/admin/AdminShell";
@@ -111,7 +112,7 @@ function AdminLogin({ onDone }: { onDone: () => void }) {
 function Workspace({ onLogout, exiting, exitError }: {
   onLogout: () => void; exiting: boolean; exitError: string | null;
 }) {
-  const [section, setSection] = useState<Section>("summary");
+  const [section, setSection] = useState<Section>("funnel");
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [openTemplate, setOpenTemplate] = useState<{ id: number | null; nonce: number }>({ id: null, nonce: 0 });
@@ -149,6 +150,7 @@ function Workspace({ onLogout, exiting, exitError }: {
     </AdminShell>
   );
 
+  if (section === "funnel") return <Funnel layout={layout} />;
   if (section === "summary") return <Summary layout={layout} />;
   if (section === "users") return <Users layout={layout} />;
   if (section === "generations") return <Generations layout={layout} />;

@@ -17,6 +17,7 @@ from app.api.auth import routes as auth
 from app.api.auth.csrf import CsrfMiddleware
 from app.api.catalog import routes as catalog
 from app.api.docs import docs_router
+from app.api.funnel import routes as funnel
 from app.api.errors import install_error_handlers
 from app.api.openapi import install_openapi, operation_id
 from app.api.orders import routes as orders
@@ -164,6 +165,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CsrfMiddleware)
     app.include_router(auth.router, prefix="/api")
     app.include_router(photos.router, prefix="/api")
+    app.include_router(funnel.router, prefix="/api")
     app.include_router(orders.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
     app.include_router(payments.router, prefix="/api")

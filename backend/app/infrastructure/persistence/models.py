@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.auth import entities as entities_auth
 from app.domain.catalog import entities as entities_catalog
+from app.domain.funnel import entities as entities_funnel
 from app.domain.generation import entities as entities_generation
 from app.domain.orders import entities as entities_orders
 from app.domain.payments import entities as entities_payments
@@ -465,4 +466,22 @@ class NalogSession(Base, entities_receipts.NalogSession):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="disconnected")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class FunnelEvent(Base, entities_funnel.FunnelEvent):
+    """Один шаг воронки на посетителя за московские сутки. Без фото и без почты."""
+
+    __tablename__ = "funnel_events"
+    __table_args__ = (
+        UniqueConstraint("visitor_hash", "step", "day", name="uq_funnel_visitor_step_day"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    visitor_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # site — открыл сайт; upload_page — открыл загрузку фото; photo_uploaded — фото принято.
+    step: Mapped[str] = mapped_column(String(32), nullable=False)
+    day: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )

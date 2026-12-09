@@ -23,6 +23,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
 
 from app.api.auth.deps import ADMIN_COOKIE, CSRF_COOKIE, UserId, set_cookie
 from app.api.deps import AdminDB as DB
@@ -48,6 +49,7 @@ from app.application.admin import service
 from app.application.auth.sessions import SessionStore
 from app.application.catalog.seal import ExampleMedia
 from app.application.config import AppConfig
+from app.application.funnel import service as funnel
 from app.application.generation.catalog import ModelCatalog
 from app.application.generation.service import is_photo
 from app.application.payments.refunds import RefundReason, refund_order
@@ -81,6 +83,7 @@ from app.domain.reporting.projections import (
     UserRow,
 )
 from app.domain.statuses import GenerationStatus, OrderStatus, RefundRecordStatus
+from app.infrastructure.persistence.deps import get_session
 
 Storage = Annotated[ObjectStorage, Depends(get_storage)]
 log = logging.getLogger(__name__)
@@ -994,4 +997,32 @@ def refund(
         amount_kopecks=r.amount_kopecks,
         provider_refund_id=r.provider_refund_id,
         created_at=r.created_at,
+    )
+
+
+class FunnelOut(BaseModel):
+    site: int
+    upload_page: int
+    uploaded: int
+    not_uploaded: int
+    registered: int
+    paid_users: int
+    revenue_kopecks: int
+
+
+@router.get("/funnel")
+def funnel_stats(
+    session: Annotated[Session, Depends(get_session)],
+    _: Admin,
+    period: Literal["today", "week", "month", "all"] = "all",
+) -> FunnelOut:
+    data = funnel.stats(session, period)
+    return FunnelOut(
+        site=data.site,
+        upload_page=data.upload_page,
+        uploaded=data.uploaded,
+        not_uploaded=data.not_uploaded,
+        registered=data.registered,
+        paid_users=data.paid_users,
+        revenue_kopecks=data.revenue_kopecks,
     )

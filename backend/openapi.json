@@ -737,6 +737,66 @@
         "title": "FieldOut",
         "type": "object"
       },
+      "FunnelIn": {
+        "properties": {
+          "step": {
+            "enum": [
+              "site",
+              "upload_page"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "title": "FunnelIn",
+        "type": "object"
+      },
+      "FunnelOut": {
+        "properties": {
+          "not_uploaded": {
+            "title": "Not Uploaded",
+            "type": "integer"
+          },
+          "paid_users": {
+            "title": "Paid Users",
+            "type": "integer"
+          },
+          "registered": {
+            "title": "Registered",
+            "type": "integer"
+          },
+          "revenue_kopecks": {
+            "title": "Revenue Kopecks",
+            "type": "integer"
+          },
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "upload_page": {
+            "title": "Upload Page",
+            "type": "integer"
+          },
+          "uploaded": {
+            "title": "Uploaded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site",
+          "upload_page",
+          "uploaded",
+          "not_uploaded",
+          "registered",
+          "paid_users",
+          "revenue_kopecks"
+        ],
+        "title": "FunnelOut",
+        "type": "object"
+      },
       "GenerationDetail": {
         "description": "Карточка заказа в админке: ролик, промпт, расход и входные фото.",
         "properties": {
@@ -3753,6 +3813,89 @@
           }
         ],
         "summary": "Update Category",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/funnel": {
+      "get": {
+        "operationId": "admin_funnel_stats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "all"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunnelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "Funnel Stats",
         "tags": [
           "admin"
         ],
@@ -7540,6 +7683,74 @@
         ]
       }
     },
+    "/api/funnel": {
+      "post": {
+        "operationId": "funnel_track",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vg_vid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Vid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FunnelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Track",
+        "tags": [
+          "funnel"
+        ],
+        "x-roles": [
+          "guest"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_live",
@@ -8571,6 +8782,22 @@
                 }
               ],
               "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_vid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Vid"
             }
           },
           {
