@@ -43,9 +43,13 @@ def light_check(path, m):
     # Порог ниже прежнего 1.35: умеренный холодный свет тоже ослабляет доверие к подтону.
     # Поправку пикселей по белкам (USE_SCLERA_GAINS) не включаем: без калибровки она нестабильна.
     cast = 0.0 if max(g) <= 1.2 else (max(g) - 1.2) * 60
+    # Предупреждение по прежней шкале 1.35: жёлтая плашка только при сильном оттенке, белок выше 1.55.
+    # Цветотип по-прежнему считает cast с 1.2, чтобы умеренный холодный свет ослаблял подтон.
+    cast_warn = 0.0 if max(g) <= 1.35 else (max(g) - 1.35) * 60
     bright = float(max(sc)) if sc else None
     return {
         "cast": round(cast, 1),
+        "cast_warn": round(cast_warn, 1),
         "sclera_max": bright,
         "too_dark": bool(bright is not None and bright < 100),
         "known": True,
@@ -569,7 +573,7 @@ def color_candidates(m, cast):
 
 def analyze(path, m, lc):
     """Форму лица и кандидатов цветотипа считает код, модель выбирает цветотип из них и подбирает стрижки и оттенки."""
-    res = {"measure": m, "light_warning": lc["cast"] > 12}
+    res = {"measure": m, "light_warning": lc.get("cast_warn", 0) > 12}
     gender, lvl, gc = detect_gender(path)
     res["gender"] = gender
     shape_id = measured_shape(path)

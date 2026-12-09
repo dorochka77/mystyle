@@ -107,3 +107,11 @@ def test_умеренный_цветной_свет_ослабляет_подт�
     warm = classify((72, 7, 9), (12, 4, 4), (30, 5, 7), cast=0)
     faded = classify((72, 7, 9), (12, 4, 4), (30, 5, 7), cast=light["cast"])
     assert abs(faded["axes"]["warm"]) <= abs(warm["axes"]["warm"]) + 1e-9
+
+
+def test_предупреждение_по_старой_шкале_а_цветотип_по_новой() -> None:
+    moderate = p.light_check("unused", {"gains": [1.46, 1.0, 1.0], "sclera_rgb": [180, 180, 180]})
+    assert moderate["cast"] > 12
+    assert moderate["cast_warn"] <= 12
+    strong = p.light_check("unused", {"gains": [1.62, 1.0, 1.0], "sclera_rgb": [180, 180, 180]})
+    assert strong["cast_warn"] > 12
