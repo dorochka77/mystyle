@@ -77,6 +77,11 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
       </Section>
 
       <Section title={`Цветотип: ${text(color.name)}`}>
+        {color.light_warning === true && (
+          <p className="mt-2 rounded-media border-2 border-ink bg-yellow px-3 py-2 text-sm">
+            Свет на фото цветной, поэтому цветотип может быть неточным.
+          </p>
+        )}
         {text(color.signs) && <p className="mt-2 text-sm">{text(color.signs)}</p>}
         {palette.length > 0 && (
           <ul className="mx-auto mt-4 grid max-w-md grid-cols-3 justify-items-center gap-x-2 gap-y-4 sm:grid-cols-4" aria-label="Ваша палитра">

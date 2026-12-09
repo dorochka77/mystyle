@@ -401,8 +401,7 @@ def check(path):
     if not m.get("ok") and not (m.get("skin") and set(m["problems"]) <= {"no_hair"}):
         return m["problems"][0], m, None
     lc = light_check(path, m)
-    if lc["cast"] > 12:
-        return "colored_light", m, lc
+    # Цветной свет больше не отказ: разбор идёт, в отчёте light_warning.
     if lc.get("too_dark"):
         return "too_dark", m, lc
     return None, m, lc

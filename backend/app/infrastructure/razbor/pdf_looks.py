@@ -133,6 +133,13 @@ def _sw(items: list[dict[str, Any]]) -> str:
     )
 
 
+
+def _light_warning(color: dict[str, Any]) -> str:
+    if color.get("light_warning") is not True:
+        return ""
+    return "<br><br><b>Свет на фото цветной, поэтому цветотип может быть неточным.</b>"
+
+
 def build_looks_html(
     report: dict[str, Any], photo: bytes, images: dict[str, bytes], head: str
 ) -> str:
@@ -182,7 +189,7 @@ def build_looks_html(
 <p class="sub2">{_e(color.get("name"))} · лицо «{_e(str(face.get("name", "")).lower())}» · {count}</p>
 <table class="g9">{rows}</table><p class="note">{foot} Страница 1 из {total}.</p></section>
 <section class="page">{logo}<h1>Кто ты</h1><p class="big">{_e(report.get("summary"))}</p>
-<div class="cards"><div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(color.get("signs"))}<br><br><b>Металлы:</b> {_e(color.get("metals"))}</div>
+<div class="cards"><div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(color.get("signs"))}{_light_warning(color)}<br><br><b>Металлы:</b> {_e(color.get("metals"))}</div>
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{_join(face.get("signs") or face.get("note"), face.get("hair_rule"))}</div></div>
 <h2>Твоя палитра</h2><div class="sws">{_sw(_items(color.get("palette")))}</div>
 <h2 style="margin-top:3mm">С этими цветами будь осторожнее</h2><div class="sws">{_sw(_items(color.get("avoid")))}</div>
