@@ -13,7 +13,16 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.application.reporting.queries import period_start
-from app.infrastructure.persistence.models import FunnelEvent, Order, PaymentAttempt, User
+from app.infrastructure.persistence.models import (
+    FunnelEvent,
+    Order,
+    OrderReport,
+    OrderVideo,
+    PaymentAttempt,
+    Refund,
+    TemplateRun,
+    User,
+)
 
 VISITOR_COOKIE = "vg_vid"
 VISITOR_COOKIE_MAX_AGE = 365 * 24 * 3600
@@ -37,6 +46,10 @@ class FunnelStats:
     registered: int
     paid_users: int
     revenue_kopecks: int
+    tax_kopecks: int
+    robokassa_fee_kopecks: int
+    routerai_cost_kopecks: int
+    net_kopecks: int
 
 
 def valid_visitor(token: str | None) -> bool:
@@ -111,10 +124,30 @@ def stats(session: Session, period: str, now: datetime | None = None) -> FunnelS
     revenue_q = select(func.coalesce(func.sum(PaymentAttempt.amount_kopecks), 0)).where(
         PaymentAttempt.status == "succeeded"
     )
+    refund_q = select(func.coalesce(func.sum(Refund.amount_kopecks), 0)).where(
+        Refund.status == "succeeded"
+    )
+    report_cost_q = select(func.coalesce(func.sum(OrderReport.cost_kopecks), 0))
+    video_cost_q = select(func.coalesce(func.sum(OrderVideo.cost_kopecks), 0))
+    template_cost_q = select(func.coalesce(func.sum(TemplateRun.cost_kopecks), 0))
     if start is not None:
         registered_q = registered_q.where(User.created_at >= start)
         paid_users_q = paid_users_q.where(User.created_at >= start)
         revenue_q = revenue_q.where(PaymentAttempt.created_at >= start)
+        refund_q = refund_q.where(Refund.created_at >= start)
+        report_cost_q = report_cost_q.where(OrderReport.created_at >= start)
+        video_cost_q = video_cost_q.where(OrderVideo.created_at >= start)
+        template_cost_q = template_cost_q.where(TemplateRun.created_at >= start)
+    received = int(session.scalar(revenue_q) or 0) - int(session.scalar(refund_q) or 0)
+    if received < 0:
+        received = 0
+    tax = _percent(received, 400)
+    fee = _percent(received, 340)
+    routerai = (
+        int(session.scalar(report_cost_q) or 0)
+        + int(session.scalar(video_cost_q) or 0)
+        + int(session.scalar(template_cost_q) or 0)
+    )
     return FunnelStats(
         site=_distinct(session, SITE, start),
         upload_page=_distinct(session, UPLOAD_PAGE, start),
@@ -122,5 +155,14 @@ def stats(session: Session, period: str, now: datetime | None = None) -> FunnelS
         not_uploaded=session.scalar(missing) or 0,
         registered=session.scalar(registered_q) or 0,
         paid_users=session.scalar(paid_users_q) or 0,
-        revenue_kopecks=int(session.scalar(revenue_q) or 0),
+        revenue_kopecks=received,
+        tax_kopecks=tax,
+        robokassa_fee_kopecks=fee,
+        routerai_cost_kopecks=routerai,
+        net_kopecks=received - tax - fee - routerai,
     )
+
+
+def _percent(amount: int, basis_points: int) -> int:
+    """Округление до копейки: basis_points 400 = 4%, 340 = 3,4%."""
+    return (amount * basis_points + 5000) // 10000

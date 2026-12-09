@@ -1601,6 +1601,8 @@ export interface components {
         };
         /** FunnelOut */
         FunnelOut: {
+            /** Net Kopecks */
+            net_kopecks: number;
             /** Not Uploaded */
             not_uploaded: number;
             /** Paid Users */
@@ -1609,8 +1611,14 @@ export interface components {
             registered: number;
             /** Revenue Kopecks */
             revenue_kopecks: number;
+            /** Robokassa Fee Kopecks */
+            robokassa_fee_kopecks: number;
+            /** Routerai Cost Kopecks */
+            routerai_cost_kopecks: number;
             /** Site */
             site: number;
+            /** Tax Kopecks */
+            tax_kopecks: number;
             /** Upload Page */
             upload_page: number;
             /** Uploaded */

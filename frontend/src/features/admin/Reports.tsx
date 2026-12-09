@@ -8,11 +8,8 @@ import { dangerOutlineButton } from "@/shared/ui/styles";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAdminResource } from "@/features/admin/useAdminResource";
 import { Select } from "@/shared/ui/Select";
-import type {
-  NalogStatus,
-} from "@/features/admin/admin";
 import type { AdminPayment, UserOrder } from "@/features/admin/admin";
-import { connectNalog, deletePayment, deleteUser, getPayment, nalogStatus, userOrders } from "@/features/admin/admin";
+import { deletePayment, deleteUser, getPayment, userOrders } from "@/features/admin/admin";
 import { money, moscowDateTime } from "@/shared/lib/format";
 import { DataTable, Pagination } from "@/features/admin/DataTable";
 import { GenerationDetail } from "@/features/admin/GenerationDetail";
@@ -269,98 +266,6 @@ export function Users({ layout = inlineLayout }: { layout?: ReportLayout }) {
   );
 }
 
-function envList(names: string[]) {
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} и ${names[1]}`;
-  return `${names.slice(0, -1).join(", ")} и ${names[names.length - 1]}`;
-}
-
-function ReceiptsWarning({ data }: { data: NalogStatus | null }) {
-  if (!data || (data.formation.ready && data.delivery.ready)) return null;
-  return (
-    <div
-      role="alert"
-      className="mb-5 rounded-card border border-danger bg-danger/10 px-4 py-3 text-sm text-danger"
-    >
-      {!data.formation.ready && (
-        <p>
-          Формирование чеков недоступно: в файле .env не указаны{" "}
-          {envList(data.formation.missing)}. Пока эти переменные не заполнены,
-          чеки в «Моём налоге» не формируются и покупателю не выдаются.
-        </p>
-      )}
-      {!data.delivery.ready && (
-        <p className={data.formation.ready ? undefined : "mt-2"}>
-          Отправка ссылок на чеки недоступна: в файле .env не указаны{" "}
-          {envList(data.delivery.missing)}. Письма со ссылкой на чек не
-          отправляются.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function NalogBanner() {
-  const [data, setData] = useState<NalogStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let current = true;
-    void nalogStatus().then((result) => {
-      if (!current) return;
-      if (result.ok) {
-        setData(result.data);
-        setError(null);
-      } else {
-        setData(null);
-        setError(result.message);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [tick]);
-  if (!data) return error ? <ErrorText className="mb-5">{error}</ErrorText> : null;
-  if (!data.configured || data.status === "not_configured") return <ReceiptsWarning data={data} />;
-  const label =
-    data.status === "connected"
-      ? `Чеки «Мой налог»: подключено${data.inn_masked ? `, ИНН ${data.inn_masked}` : ""}.`
-      : "Авторизация в «Моём налоге» недействительна. Нажмите «Подключить заново» после проверки ИНН и пароля ЛК ФЛ.";
-  return (
-    <>
-    <ReceiptsWarning data={data} />
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <p className="text-sm text-muted">{label}</p>
-      <div className="flex flex-col items-start gap-2">
-        {data.status !== "not_configured" && (
-          <button
-            type="button"
-            className={btnGhost}
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setMessage(null);
-              const result = await connectNalog();
-              setBusy(false);
-              if (result.ok) {
-                setTick((value) => value + 1);
-              } else {
-                setMessage(result.message);
-              }
-            }}
-          >
-            {busy ? "Подключаем…" : "Подключить заново"}
-          </button>
-        )}
-        {message && <ErrorText>{message}</ErrorText>}
-      </div>
-    </div>
-    </>
-  );
-}
-
 function PaymentDetail({ p, onUpdated, onDeleted }: {
   p: AdminPayment; onUpdated: (next: AdminPayment) => void; onDeleted: () => void;
 }) {
@@ -493,7 +398,6 @@ export function Payments({ layout = inlineLayout }: { layout?: ReportLayout }) {
     );
   return layout(
     <section aria-label="Платежи">
-      <div className="px-page-gutter pt-4 empty:hidden lg:px-8"><NalogBanner /></div>
       {!data ? (
         <div className={pagePad}><Notice error={error} /></div>
       ) : (

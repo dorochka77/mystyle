@@ -62,6 +62,10 @@ def test_upload_page_and_missing_upload(client: TestClient) -> None:
         "registered": 0,
         "paid_users": 0,
         "revenue_kopecks": 0,
+        "tax_kopecks": 0,
+        "robokassa_fee_kopecks": 0,
+        "routerai_cost_kopecks": 0,
+        "net_kopecks": 0,
     }
 
 
@@ -139,3 +143,6 @@ def test_registered_paid_and_revenue(client: TestClient, session: Session) -> No
     assert data["registered"] == 1
     assert data["paid_users"] == 1
     assert data["revenue_kopecks"] == 19900
+    assert data["tax_kopecks"] == 796
+    assert data["robokassa_fee_kopecks"] == 677
+    assert data["net_kopecks"] == 18427

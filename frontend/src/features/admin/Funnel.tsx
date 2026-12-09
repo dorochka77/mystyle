@@ -20,6 +20,40 @@ function share(part: number, whole: number): string {
   return `${Math.round((part / whole) * 100)}%`;
 }
 
+function width(part: number, whole: number): string {
+  if (whole <= 0 || part <= 0) return "0%";
+  return `${Math.max(4, Math.round((part / whole) * 100))}%`;
+}
+
+function Bars({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: { label: string; value: string; amount: number; tone: string; note: string }[];
+}) {
+  const max = Math.max(0, ...rows.map((row) => row.amount));
+  return (
+    <section aria-label={title} className="rounded-card border border-line bg-card p-4">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <ul className="mt-4 grid gap-4">
+        {rows.map((row) => (
+          <li key={row.label}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold">{row.label}</span>
+              <span className="text-lg font-semibold">{row.value}</span>
+            </div>
+            <div className="mt-2 h-3 overflow-hidden rounded-full bg-raised">
+              <div className={`h-full rounded-full ${row.tone}`} style={{ width: width(row.amount, max) }} />
+            </div>
+            <p className="mt-1 text-sm text-muted">{row.note}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function Funnel({ layout }: { layout: Layout }) {
   const [period, setPeriod] = useState("all");
   const { data, error } = useAdminResource("/api/admin/funnel", { period });
@@ -34,28 +68,37 @@ export function Funnel({ layout }: { layout: Layout }) {
       { toolbar: select },
     );
   }
-  const cards = [
-    ["Зашли на сайт", String(data.site), "уникальные посетители"],
-    ["Открыли загрузку фото", String(data.upload_page), `${share(data.upload_page, data.site)} от зашедших`],
-    ["Загрузили фото", String(data.uploaded), `${share(data.uploaded, data.upload_page)} от открывших загрузку`],
-    ["Не загрузили фото", String(data.not_uploaded), "открыли загрузку и фото не прислали"],
-    ["Зарегистрировались", String(data.registered), "аккаунты с почтой"],
-    ["Оплатили", String(data.paid_users), `${share(data.paid_users, data.registered)} от зарегистрированных`],
-    ["Выручка", money(data.revenue_kopecks), "успешные оплаты, без бесплатных разборов"],
-  ] as const;
   return layout(
     <section aria-label="Посещения" className={pagePad}>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {cards.map(([label, value, note]) => (
-          <div key={label} className="rounded-card border border-line bg-card p-4">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-2 text-3xl font-semibold">{value}</dd>
-            <p className="mt-1 text-sm text-muted">{note}</p>
-          </div>
-        ))}
-      </dl>
+      <div className="rounded-card border border-line bg-ink p-5 text-paper">
+        <p className="text-sm opacity-80">Чистыми после налога, комиссии и RouterAI</p>
+        <p className="mt-2 text-4xl font-semibold">{money(data.net_kopecks)}</p>
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Bars
+          title="Люди"
+          rows={[
+            { label: "Зашли на сайт", value: String(data.site), amount: data.site, tone: "bg-accent", note: "уникальные посетители" },
+            { label: "Открыли загрузку фото", value: String(data.upload_page), amount: data.upload_page, tone: "bg-accent-2", note: `${share(data.upload_page, data.site)} от зашедших` },
+            { label: "Загрузили фото", value: String(data.uploaded), amount: data.uploaded, tone: "bg-yellow", note: `${share(data.uploaded, data.upload_page)} от открывших загрузку` },
+            { label: "Не загрузили фото", value: String(data.not_uploaded), amount: data.not_uploaded, tone: "bg-lilac", note: "открыли загрузку и фото не прислали" },
+            { label: "Зарегистрировались", value: String(data.registered), amount: data.registered, tone: "bg-sky", note: "аккаунты с почтой" },
+            { label: "Оплатили", value: String(data.paid_users), amount: data.paid_users, tone: "bg-mint", note: `${share(data.paid_users, data.registered)} от зарегистрированных` },
+          ]}
+        />
+        <Bars
+          title="Деньги"
+          rows={[
+            { label: "Выручка", value: money(data.revenue_kopecks), amount: data.revenue_kopecks, tone: "bg-accent", note: "успешные оплаты минус возвраты, без бесплатных разборов" },
+            { label: "Налог НПД 4%", value: money(data.tax_kopecks), amount: data.tax_kopecks, tone: "bg-peach", note: "4% с оплат от физлиц" },
+            { label: "Комиссия Robokassa 3,4%", value: money(data.robokassa_fee_kopecks), amount: data.robokassa_fee_kopecks, tone: "bg-lilac", note: "карты РФ, тариф для самозанятых" },
+            { label: "RouterAI", value: money(data.routerai_cost_kopecks), amount: data.routerai_cost_kopecks, tone: "bg-sky", note: "записанная стоимость генераций" },
+            { label: "Чистыми", value: money(data.net_kopecks), amount: Math.max(0, data.net_kopecks), tone: "bg-mint", note: "выручка минус налог, комиссия и RouterAI" },
+          ]}
+        />
+      </div>
       <p className="mt-4 text-sm text-muted">
-        Считаем людей по случайной cookie в их браузере, без фото и без почты. Цифры копятся с момента, когда счётчик появится на сайте.
+        Налог и комиссия посчитаны по ставкам, а не списаны из кабинета. Если в договоре Robokassa другая комиссия или оплата шла через СБП, цифра будет отличаться. Посещения считаем по случайной cookie, они копятся с выкладки счётчика.
       </p>
     </section>,
     { toolbar: select },

@@ -1008,6 +1008,10 @@ class FunnelOut(BaseModel):
     registered: int
     paid_users: int
     revenue_kopecks: int
+    tax_kopecks: int
+    robokassa_fee_kopecks: int
+    routerai_cost_kopecks: int
+    net_kopecks: int
 
 
 @router.get("/funnel")
@@ -1025,4 +1029,8 @@ def funnel_stats(
         registered=data.registered,
         paid_users=data.paid_users,
         revenue_kopecks=data.revenue_kopecks,
+        tax_kopecks=data.tax_kopecks,
+        robokassa_fee_kopecks=data.robokassa_fee_kopecks,
+        routerai_cost_kopecks=data.routerai_cost_kopecks,
+        net_kopecks=data.net_kopecks,
     )

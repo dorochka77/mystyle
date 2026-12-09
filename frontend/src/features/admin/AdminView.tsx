@@ -8,19 +8,15 @@ import {
   adminLogin,
   adminLogout,
   adminMe,
-  listProducts,
-  type AdminProduct,
 } from "@/features/admin/admin";
 import { Summary, Users, Payments } from "@/features/admin/Reports";
 import { Funnel } from "@/features/admin/Funnel";
 import { Generations } from "@/features/admin/Generations";
-import { Studio } from "@/features/admin/Studio";
 import { AdminShell, type Layout, type Section } from "@/features/admin/AdminShell";
-import { Products } from "@/features/admin/Products";
 
 type Access = "loading" | "login" | "closed" | "ok";
 
-/** Админка: сводка, пользователи, история генераций, платежи, видео и шаблоны. */
+/** Админка: посещения, сводка, пользователи, история генераций и платежи. */
 export function AdminView() {
   const [access, setAccess] = useState<Access>("loading");
   const [exiting, setExiting] = useState(false);
@@ -113,26 +109,10 @@ function Workspace({ onLogout, exiting, exitError }: {
   onLogout: () => void; exiting: boolean; exitError: string | null;
 }) {
   const [section, setSection] = useState<Section>("funnel");
-  const [products, setProducts] = useState<AdminProduct[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [openTemplate, setOpenTemplate] = useState<{ id: number | null; nonce: number }>({ id: null, nonce: 0 });
-  const [openProductId, setOpenProductId] = useState<number | null>(null);
-
-  const load = useCallback(async () => {
-    const r = await listProducts();
-    if (r.ok) setProducts(r.data);
-    else setError(r.message);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   const moved = useRef(false);
   function select(next: Section) {
     moved.current = true;
     setSection(next);
-    if (next === "studio") setOpenTemplate((v) => ({ id: null, nonce: v.nonce + 1 }));
     window.scrollTo?.({ top: 0 });
   }
 
@@ -142,7 +122,7 @@ function Workspace({ onLogout, exiting, exitError }: {
       onSelect={select}
       onLogout={onLogout}
       exiting={exiting}
-      error={exitError ?? error}
+      error={exitError}
       options={options}
       focusHeading={moved.current}
     >
@@ -150,39 +130,9 @@ function Workspace({ onLogout, exiting, exitError }: {
     </AdminShell>
   );
 
-  if (section === "funnel") return <Funnel layout={layout} />;
   if (section === "summary") return <Summary layout={layout} />;
   if (section === "users") return <Users layout={layout} />;
   if (section === "generations") return <Generations layout={layout} />;
   if (section === "payments") return <Payments layout={layout} />;
-  if (section === "studio")
-    return (
-      <Studio
-        key={openTemplate.nonce}
-        layout={layout}
-        openTemplateId={openTemplate.id}
-        onProductsChanged={load}
-        onGenerated={() => select("products")}
-        onPublished={(id) => {
-          setOpenProductId(id);
-          select("products");
-        }}
-      />
-    );
-  return (
-    <Products
-      layout={layout}
-      products={products}
-      openProductId={openProductId}
-      onChanged={load}
-      onCreate={() => {
-        setOpenTemplate((v) => ({ id: null, nonce: v.nonce + 1 }));
-        setSection("studio");
-      }}
-      onVariant={(id) => {
-        setOpenTemplate((v) => ({ id, nonce: v.nonce + 1 }));
-        setSection("studio");
-      }}
-    />
-  );
+  return <Funnel layout={layout} />;
 }

@@ -756,6 +756,10 @@
       },
       "FunnelOut": {
         "properties": {
+          "net_kopecks": {
+            "title": "Net Kopecks",
+            "type": "integer"
+          },
           "not_uploaded": {
             "title": "Not Uploaded",
             "type": "integer"
@@ -772,8 +776,20 @@
             "title": "Revenue Kopecks",
             "type": "integer"
           },
+          "robokassa_fee_kopecks": {
+            "title": "Robokassa Fee Kopecks",
+            "type": "integer"
+          },
+          "routerai_cost_kopecks": {
+            "title": "Routerai Cost Kopecks",
+            "type": "integer"
+          },
           "site": {
             "title": "Site",
+            "type": "integer"
+          },
+          "tax_kopecks": {
+            "title": "Tax Kopecks",
             "type": "integer"
           },
           "upload_page": {
@@ -792,7 +808,11 @@
           "not_uploaded",
           "registered",
           "paid_users",
-          "revenue_kopecks"
+          "revenue_kopecks",
+          "tax_kopecks",
+          "robokassa_fee_kopecks",
+          "routerai_cost_kopecks",
+          "net_kopecks"
         ],
         "title": "FunnelOut",
         "type": "object"

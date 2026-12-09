@@ -14,10 +14,6 @@ export const NAV_GROUPS = [
     { key: "generations", title: "Генерации" },
     { key: "payments", title: "Платежи" },
   ],
-  [
-    { key: "products", title: "Видео" },
-    { key: "studio", title: "Шаблоны" },
-  ],
 ] as const;
 export const SECTIONS = NAV_GROUPS.flat();
 export type Section = (typeof SECTIONS)[number]["key"];
