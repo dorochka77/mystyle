@@ -2,7 +2,7 @@
 
 import hashlib
 import uuid
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from app.infrastructure.payments.robokassa import RobokassaProvider, inv_id_from_attempt
 
@@ -83,8 +83,30 @@ def test_payment_signature_uses_urlencoded_receipt() -> None:
     receipt_in_url = query["Receipt"][0]
     # parse_qs декодирует один раз: остаётся URL-кодированный JSON, как в подписи.
     assert "%" in receipt_in_url
+    success = "https://myfacestyle.ru/orders/1"
+    encoded_return = quote(success, safe="")
     base = (
-        f"demo:199.00:{created.id}:{receipt_in_url}:pass1:Shp_attempt={attempt}"
+        f"demo:199.00:{created.id}:{receipt_in_url}:"
+        f"{encoded_return}:GET:{encoded_return}:GET:pass1:Shp_attempt={attempt}"
     )
     expected = hashlib.md5(base.encode()).hexdigest()
     assert query["SignatureValue"][0].lower() == expected
+
+
+def test_payment_url_overrides_return_to_order_page() -> None:
+    p = provider()
+    created = p.create(
+        idempotence_key="k",
+        amount_kopecks=19900,
+        description="x",
+        return_url="/orders/abc",
+        customer_email="a@b.c",
+        attempt_id=str(uuid.uuid4()),
+    )
+    query = parse_qs(urlparse(created.confirmation_url).query)
+    assert query["SuccessUrl2"] == ["https://myfacestyle.ru/orders/abc"]
+    assert query["FailUrl2"] == ["https://myfacestyle.ru/orders/abc"]
+    assert query["SuccessUrl2Method"] == ["GET"]
+    assert query["FailUrl2Method"] == ["GET"]
+    assert "SuccessURL" not in query
+    assert "FailURL" not in query

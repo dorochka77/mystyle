@@ -107,11 +107,20 @@ class RobokassaProvider:
         inv_id: int,
         attempt_id: str,
         receipt: str | None,
+        success_url: str | None = None,
+        fail_url: str | None = None,
     ) -> str:
         parts = [self._login, out_sum, str(inv_id)]
         if receipt:
             # Robokassa: в подпись входит URL-кодированный JSON чека.
             parts.append(receipt)
+        if success_url:
+            # SuccessUrl2 и FailUrl2 тоже входят в подпись в URL-кодированном виде.
+            parts.append(quote(success_url, safe=""))
+            parts.append("GET")
+        if fail_url:
+            parts.append(quote(fail_url, safe=""))
+            parts.append("GET")
         parts.append(self._password1)
         parts.append(f"Shp_attempt={attempt_id}")
         return _digest(self._hash, ":".join(parts))
@@ -178,11 +187,16 @@ class RobokassaProvider:
             separators=(",", ":"),
         )
         receipt_encoded = quote(receipt_json, safe="")
-        signature = self._sign_payment(
-            out_sum=out_sum, inv_id=inv_id, attempt_id=attempt_id, receipt=receipt_encoded
-        )
         success = f"{self._public_url}{return_url}"
         fail = f"{self._public_url}{return_url}"
+        signature = self._sign_payment(
+            out_sum=out_sum,
+            inv_id=inv_id,
+            attempt_id=attempt_id,
+            receipt=receipt_encoded,
+            success_url=success,
+            fail_url=fail,
+        )
         params: dict[str, str] = {
             "MerchantLogin": self._login,
             "OutSum": out_sum,
@@ -194,8 +208,10 @@ class RobokassaProvider:
             "Encoding": "utf-8",
             "Receipt": receipt_encoded,
             "Shp_attempt": attempt_id,
-            "SuccessURL": success,
-            "FailURL": fail,
+            "SuccessUrl2": success,
+            "SuccessUrl2Method": "GET",
+            "FailUrl2": fail,
+            "FailUrl2Method": "GET",
         }
         if self.test_mode:
             params["IsTest"] = "1"

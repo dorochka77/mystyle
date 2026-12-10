@@ -349,6 +349,14 @@ def enqueue_photo_uploads() -> int:
     return len(ids)
 
 
+
+def _razbor_photo_refusal(jpeg: bytes) -> str | None:
+    """Та же проверка лица, что раньше шла после оплаты. Без платного вызова RouterAI."""
+    from app.infrastructure.razbor.engine_adapter import RazborEngine
+
+    return RazborEngine("").check(jpeg)
+
+
 @celery_app.task(name="videograph.process_photo_upload", time_limit=180, soft_time_limit=150)
 def process_photo_upload(upload_id: str) -> bool:
     from app.application.photos.service import (
@@ -380,6 +388,14 @@ def process_photo_upload(upload_id: str) -> bool:
             repo.commit()
         try:
             normalized = normalize_upload(storage, pid)
+            try:
+                refusal = _razbor_photo_refusal(normalized.jpeg)
+            except Exception:
+                refusal = "check_failed"
+            if refusal is not None:
+                with get_sessionmaker()() as session:
+                    mark_failed(SqlPhotoRepo(session), storage, pid, refusal)
+                return False
             key = store_normalized(storage, pid, normalized)
         except (TooLargeError, RejectedError) as e:
             with get_sessionmaker()() as session:
