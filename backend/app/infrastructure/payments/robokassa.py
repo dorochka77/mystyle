@@ -13,7 +13,7 @@ import re
 import uuid
 from decimal import Decimal, InvalidOperation
 from typing import Literal
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from xml.etree import ElementTree
 
 import httpx
@@ -106,11 +106,12 @@ class RobokassaProvider:
         out_sum: str,
         inv_id: int,
         attempt_id: str,
-        receipt: bool,
+        receipt: str | None,
     ) -> str:
         parts = [self._login, out_sum, str(inv_id)]
         if receipt:
-            parts.append("Receipt")
+            # Robokassa: в подпись входит URL-кодированный JSON чека.
+            parts.append(receipt)
         parts.append(self._password1)
         parts.append(f"Shp_attempt={attempt_id}")
         return _digest(self._hash, ":".join(parts))
@@ -176,8 +177,9 @@ class RobokassaProvider:
             ensure_ascii=False,
             separators=(",", ":"),
         )
+        receipt_encoded = quote(receipt_json, safe="")
         signature = self._sign_payment(
-            out_sum=out_sum, inv_id=inv_id, attempt_id=attempt_id, receipt=True
+            out_sum=out_sum, inv_id=inv_id, attempt_id=attempt_id, receipt=receipt_encoded
         )
         success = f"{self._public_url}{return_url}"
         fail = f"{self._public_url}{return_url}"
@@ -190,7 +192,7 @@ class RobokassaProvider:
             "Email": customer_email,
             "Culture": "ru",
             "Encoding": "utf-8",
-            "Receipt": receipt_json,
+            "Receipt": receipt_encoded,
             "Shp_attempt": attempt_id,
             "SuccessURL": success,
             "FailURL": fail,

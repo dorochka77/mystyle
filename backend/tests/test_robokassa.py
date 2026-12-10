@@ -1,5 +1,6 @@
 """Контракт Robokassa без сетевых вызовов."""
 
+import hashlib
 import uuid
 from urllib.parse import parse_qs, urlparse
 
@@ -57,7 +58,6 @@ def test_result_signature_roundtrip() -> None:
     )
     out_sum = "199.00"
     inv = created.id
-    import hashlib
 
     raw = f"{out_sum}:{inv}:pass2:Shp_attempt={attempt}"
     sig = hashlib.md5(raw.encode()).hexdigest()
@@ -65,3 +65,26 @@ def test_result_signature_roundtrip() -> None:
     observed = p.payment_from_result(out_sum=out_sum, inv_id=inv, shp_attempt=attempt)
     assert observed.status == "succeeded"
     assert observed.amount_kopecks == 19900
+
+
+def test_payment_signature_uses_urlencoded_receipt() -> None:
+    import hashlib
+    attempt = str(uuid.uuid4())
+    p = provider()
+    created = p.create(
+        idempotence_key="k",
+        amount_kopecks=19900,
+        description="MyFace Style: разбор",
+        return_url="/orders/1",
+        customer_email="a@b.c",
+        attempt_id=attempt,
+    )
+    query = parse_qs(urlparse(created.confirmation_url).query)
+    receipt_in_url = query["Receipt"][0]
+    # parse_qs декодирует один раз: остаётся URL-кодированный JSON, как в подписи.
+    assert "%" in receipt_in_url
+    base = (
+        f"demo:199.00:{created.id}:{receipt_in_url}:pass1:Shp_attempt={attempt}"
+    )
+    expected = hashlib.md5(base.encode()).hexdigest()
+    assert query["SignatureValue"][0].lower() == expected
