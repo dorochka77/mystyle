@@ -47,9 +47,9 @@ class AppConfig(BaseModel):
     robokassa_hash: Literal["md5", "sha1", "sha256", "sha512"] = "md5"
     robokassa_test_mode: bool = True
     # Ставка в чеке 54-ФЗ для ИП без НДС — none.
-    robokassa_receipt_tax: Literal[
-        "none", "vat0", "vat5", "vat7", "vat10", "vat20", "vat22"
-    ] = "none"
+    robokassa_receipt_tax: Literal["none", "vat0", "vat5", "vat7", "vat10", "vat20", "vat22"] = (
+        "none"
+    )
     # Откуда принимаем ResultURL. По умолчанию — адреса из документации Robokassa.
     robokassa_webhook_networks: tuple[str, ...] = ROBOKASSA_NETWORKS
 

@@ -349,7 +349,6 @@ def enqueue_photo_uploads() -> int:
     return len(ids)
 
 
-
 def _razbor_photo_refusal(jpeg: bytes) -> str | None:
     """Та же проверка лица, что при загрузке в API. Без платного вызова RouterAI."""
     from app.application.photos.service import face_refusal

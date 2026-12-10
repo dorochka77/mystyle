@@ -34,6 +34,7 @@ export const RETAKE_TEXTS: Record<string, string> = {
   too_dark: "На фото темно, цвета искажаются. Встаньте лицом к окну при дневном свете.",
   colored_light: "Свет на фото цветной, из-за этого цвета неверные. Снимите при дневном свете.",
   male_photo: "Такую фотку нельзя.",
+  gender_unknown: "Не получилось разобрать фото. Загрузите другое: лицо крупно, при дневном свете.",
 };
 
 export const retakeText = (reason: string) =>

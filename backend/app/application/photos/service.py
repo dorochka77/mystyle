@@ -178,7 +178,7 @@ def face_refusal(jpeg: bytes) -> str | None:
 
     Сначала бесплатные замеры: лицо, резкость, свет. Если они прошли, та же
     нейронка, что определяет пол в разборе, смотрит пол. Мужское фото: отказ
-    ``male_photo``. Если нейронка не ответила, фото не режем как мужское.
+    ``male_photo``. Если пол определить не удалось, фото тоже не принимаем: ``gender_unknown``.
     """
     from app.infrastructure.config import get_settings
     from app.infrastructure.razbor.engine_adapter import RazborEngine
@@ -199,7 +199,7 @@ def face_refusal(jpeg: bytes) -> str | None:
         return RazborEngine(key).male_refusal(jpeg)
     except Exception:
         log.exception("gender check failed")
-        return None
+        return "gender_unknown"
 
 
 def process_accepted_upload(

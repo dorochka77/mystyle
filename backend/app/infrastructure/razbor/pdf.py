@@ -251,7 +251,7 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
 <div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(str(color.get("signs", "")).rstrip("."))}.</div></div></div>
 <h2 style="margin-top:8mm">Твоя палитра</h2><div class="sws">{_swatches(_items(color.get("palette")))}</div>
 <h2 style="margin-top:4mm">С этими цветами будь осторожнее</h2><div class="sws">{_swatches(_items(color.get("avoid")))}</div>
-<p class="sub" style="margin-top:2mm;font-size:9pt">{'Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры.' if male else 'Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.'}</p>
+<p class="sub" style="margin-top:2mm;font-size:9pt">{"Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры." if male else "Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры."}</p>
 <p class="note">{foot} Страница 1 из {total}.</p></section>
 <section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из {total}.</p></section>
 {looks_page}<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Оттенки и одежда</h1><h2>Три оттенка волос</h2>{shades_html}

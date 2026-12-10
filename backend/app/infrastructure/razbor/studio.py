@@ -172,25 +172,25 @@ def looks(
         cut = cuts[i % len(cuts)]
         style, color = wardrobe[i % len(wardrobe)]
         look: dict[str, Any] = {
-                "key": f"studio_{i + 1}",
-                "cut": {
-                    "id": cut["id"],
-                    "name": cut["name_ru"],
-                    "length": cut["length"],
-                    "description": cut["description"],
-                    "why": cut.get("why", ""),
-                },
-                "shade": {
-                    "id": s["id"],
-                    "name": s["name_ru"],
-                    "hex": s["hex"],
-                    "level": int(s["level"]),
-                    "note": s.get("note", ""),
-                },
-                "technique": {"id": t["id"], "name": t["name_ru"], "note": t["note"]},
-                "outfit": {"style": style, "hex": navy if color == "navy" else color},
-                "gender": "male" if male else "female",
-            }
+            "key": f"studio_{i + 1}",
+            "cut": {
+                "id": cut["id"],
+                "name": cut["name_ru"],
+                "length": cut["length"],
+                "description": cut["description"],
+                "why": cut.get("why", ""),
+            },
+            "shade": {
+                "id": s["id"],
+                "name": s["name_ru"],
+                "hex": s["hex"],
+                "level": int(s["level"]),
+                "note": s.get("note", ""),
+            },
+            "technique": {"id": t["id"], "name": t["name_ru"], "note": t["note"]},
+            "outfit": {"style": style, "hex": navy if color == "navy" else color},
+            "gender": "male" if male else "female",
+        }
         out.append(look)
     return out
 

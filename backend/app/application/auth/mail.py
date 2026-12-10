@@ -144,8 +144,8 @@ def razbor_ready_mail(
         "Если удобнее смотреть в браузере — тот же отчёт на сайте после входа по этой почте:</div>"
         f'<div style="margin-top:12px"><a href="{escape(url)}" '
         f'style="display:inline-block;background:{_CARD};color:{_INK};font:800 13px {_BODY};'
-        f'text-decoration:none;text-transform:uppercase;letter-spacing:0.04em;'
-        f'padding:12px 18px;border-radius:999px;border:3px solid {_INK};'
+        f"text-decoration:none;text-transform:uppercase;letter-spacing:0.04em;"
+        f"padding:12px 18px;border-radius:999px;border:3px solid {_INK};"
         f'box-shadow:0.25rem 0.25rem 0 {_INK}">Открыть на сайте</a></div>'
     )
     return Mail(

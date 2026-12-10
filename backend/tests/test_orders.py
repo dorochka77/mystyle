@@ -259,10 +259,13 @@ def test_notification_from_foreign_address_is_rejected(
     assert pid
     provider.decide(pid, True)
     # Обычный клиент (не адрес Robokassa) — 404 и никаких изменений.
-    assert client.post(
-        "/api/payments/robokassa/result",
-        data={"OutSum": "199.00", "InvId": pid, "SignatureValue": "x", "Shp_attempt": ""},
-    ).status_code == 404
+    assert (
+        client.post(
+            "/api/payments/robokassa/result",
+            data={"OutSum": "199.00", "InvId": pid, "SignatureValue": "x", "Shp_attempt": ""},
+        ).status_code
+        == 404
+    )
     assert client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
 
 

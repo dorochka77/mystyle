@@ -89,6 +89,8 @@ class RazborEngine:
             gender, _level, _cost = pipeline.detect_gender(str(path))
         finally:
             tmp.cleanup()
+        if gender is None:
+            return "gender_unknown"
         if gender == "male":
             return "male_photo"
         return None

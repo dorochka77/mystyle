@@ -447,3 +447,27 @@ def test_upload_check_keeps_female_photo(monkeypatch) -> None:  # type: ignore[n
 
     monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
     assert face_refusal(b"jpeg") is None
+
+
+@pytest.mark.face_check
+def test_upload_check_rejects_unknown_gender(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Пол не определился или нейронка упала: фото не принимаем, просим другое."""
+    from app.application.photos.service import face_refusal
+    from app.infrastructure.razbor.engine_adapter import RazborEngine
+
+    monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
+
+    def boom(self, data):  # type: ignore[no-untyped-def]
+        raise RuntimeError("llm down")
+
+    monkeypatch.setattr(RazborEngine, "male_refusal", boom)
+
+    class _Key:
+        def get_secret_value(self) -> str:
+            return "test-key"
+
+    class _Settings:
+        routerai_api_key = _Key()
+
+    monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
+    assert face_refusal(b"jpeg") == "gender_unknown"

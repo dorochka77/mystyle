@@ -31,6 +31,7 @@ const MESSAGES = {
   blur: "Фото размытое. Снимите при хорошем свете и держите телефон ровно.",
   too_dark: "На фото темно, цвета искажаются. Встаньте лицом к окну при дневном свете.",
   male_photo: "Такую фотку нельзя.",
+  gender_unknown: "Не получилось разобрать фото. Загрузите другое: лицо крупно, при дневном свете.",
 } as const satisfies Record<string, string>;
 
 export function photoErrorMessage(code: string | undefined): string {

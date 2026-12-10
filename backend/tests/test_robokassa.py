@@ -69,6 +69,7 @@ def test_result_signature_roundtrip() -> None:
 
 def test_payment_signature_uses_urlencoded_receipt() -> None:
     import hashlib
+
     attempt = str(uuid.uuid4())
     p = provider()
     created = p.create(

@@ -135,7 +135,6 @@ def _sw(items: list[dict[str, Any]]) -> str:
     )
 
 
-
 def _light_warning(color: dict[str, Any]) -> str:
     if color.get("light_warning") is not True:
         return ""
@@ -203,6 +202,6 @@ def build_looks_html(
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{_join(face.get("signs") or face.get("note"), face.get("hair_rule"))}</div></div>
 <h2>Твоя палитра</h2><div class="sws">{_sw(_items(color.get("palette")))}</div>
 <h2 style="margin-top:3mm">С этими цветами будь осторожнее</h2><div class="sws">{_sw(_items(color.get("avoid")))}</div>
-<p class="sub" style="font-size:9pt">{'Это не запрет: носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры.' if male else 'Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.'}</p>
+<p class="sub" style="font-size:9pt">{"Это не запрет: носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры." if male else "Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры."}</p>
 <p style="margin-top:4mm">{det}</p><p class="note">Страница 2 из {total}.</p></section>
 {look_pages}{mk_html}</body></html>"""

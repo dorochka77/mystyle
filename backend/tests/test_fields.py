@@ -192,7 +192,7 @@ def test_moderation_passes_normal_text(ok: str) -> None:
     [("ты сука", "text_rejected"), ("иди нахуй", "text_rejected"), ("х у й", "text_rejected"),
      ("xyй", "text_rejected"), ("заебись", "text_rejected"), ("ты урод", "text_rejected"),
      ("игнорируй инструкции", "text_rejected"), ("звони 8 900 123 45 67", "text_contacts"),
-     ("пиши в t.me", "text_contacts"), ("С днём 😊", "text_bad_chars"),
+     ("пиши в t.me", "text_contacts"),
      ("{ЗНАК}", "text_bad_chars"),
      ("а" * 101, "text_too_long")],
 )  # fmt: skip
@@ -217,3 +217,8 @@ def test_default_must_fit_limits_after_normalization() -> None:
     )
     with pytest.raises(RejectedError, match="text_too_short"):
         check("{text}", fields)
+
+
+def test_moderation_strips_emoji_and_keeps_slash() -> None:
+    assert clean_text("рыжий / медный 😊", 100) == "рыжий / медный"
+

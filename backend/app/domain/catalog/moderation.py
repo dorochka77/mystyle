@@ -1,4 +1,4 @@
-"""Фильтр текста покупателя, который модель озвучит в ролике.
+"""Фильтр текста покупателя: пожелание к разбору, которое читает нейронка.
 
 Пропускаем обычный пользовательский текст: буквы, цифры и знаки препинания. Мат, оскорбления,
 ссылки, контакты и попытки командовать моделью отклоняем. Модуль без БД и HTTP.
@@ -9,7 +9,7 @@ import unicodedata
 
 from app.domain.errors import RejectedError
 
-_ALLOWED = re.compile(r"^[А-Яа-яЁёA-Za-z0-9 \n.,!?\-—–:;'\"«»„“”()…+%№]*$")
+_ALLOWED = re.compile(r"^[А-Яа-яЁёA-Za-z0-9 \n.,!?\-—–:;'\"«»„“”()…+%№/&*#~=]*$")
 _LINKS = re.compile(r"https?|www\.|t\.me|\.(?:ru|com|рф|net|org|io|me|su|pro|online|shop)\b", re.I)
 # Пять и больше цифр подряд (через пробелы, скобки, дефисы) — похоже на телефон или карту.
 _DIGITS = re.compile(r"(?:\d[\s()\-]*){5,}")
@@ -26,7 +26,7 @@ _BAD = re.compile(
     r"|\b(?:вы|за|на|у|до|от|отъ|съ|подъ|по|при|раз|разъ|долбо)?еб(?:а|у|ал|ан|ат|ло|л|н|и|е|ет|уч)"
     r"|\bбля|\bсук(?:а|и|е|у|ой|ам|ами)\b|\bмуд[аио]|\bгандон|\bзалуп|\bшлюх|\bманд[аеуы]\b"
     r"|\bдроч|\bдебил|\bурод|\bтвар[ьи]\b|\bмраз[ьи]\b|\bублюд|\bчмо\b|\bлох\b|\bдаун\b|\bсдохн"
-    r"|промпт|prompt|инструкц|игнорир|ignore|system|систем[аеуы]\b"
+    r"|промпт|prompt|игнорир|ignore"
 )
 
 
@@ -39,7 +39,12 @@ def _letters(text: str) -> str:
 
 def clean_text(raw: str, max_len: int, *, multiline: bool = False) -> str:
     """Чистый текст или RejectedError. Пустая строка — покупатель свой текст не писал."""
-    normalized = unicodedata.normalize("NFC", raw)
+    # Смайлики и прочие значки молча убираем, а не отклоняем текст целиком.
+    normalized = "".join(
+        ch
+        for ch in unicodedata.normalize("NFC", raw)
+        if unicodedata.category(ch) not in ("So", "Sk", "Cs", "Co") and ch not in "\u200d\ufe0f"
+    )
     text = (
         "\n".join(" ".join(line.split()) for line in normalized.splitlines()).strip()
         if multiline

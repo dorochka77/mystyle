@@ -366,9 +366,7 @@ def start_free_razbor(
     }
     prompt = rendered.prompt if rendered is not None else ""
     inputs = (
-        [list(d) for d in rendered.details]
-        if rendered is not None and rendered.details
-        else None
+        [list(d) for d in rendered.details] if rendered is not None and rendered.details else None
     )
     order = session.add_order(
         Order(

@@ -110,9 +110,7 @@ def axes(m, cast):
     hue_s = float(np.clip((s["hue"] - 55) / 8, -1, 1))
     yb_s = float(np.clip((s["b"] - 0.8 * s["a"]) / 10, -1, 1))
     u_skin = 0.5 * hue_s + 0.5 * yb_s
-    u = 0.6 * u_skin + 0.4 * (
-        np.clip((h["hue"] - 60) / 8, -1, 1) if h["chroma"] > 10 else 0
-    )
+    u = 0.6 * u_skin + 0.4 * (np.clip((h["hue"] - 60) / 8, -1, 1) if h["chroma"] > 10 else 0)
     shrink = 1 - min(1, cast / 25) * 0.8  # при цветном свете подтону верим меньше
     return (
         float(np.clip(u * shrink, -1, 1)),
@@ -223,7 +221,8 @@ def detect_gender(path):
         'Определи по фото пол человека и текущий естественный уровень светлоты волос по шкале 1 чёрный, 2 очень тёмно-коричневый, 3 тёмно-коричневый, 4 каштановый, 5 светло-каштановый, 6 тёмно-русый, 7 русый, 8 светло-русый, 9 очень светлый, 10 платиновый. Верни только JSON {"gender":"male","hair_level":2} или {"gender":"female","hair_level":6}.',
     )
     a = a or {}
-    return a.get("gender", "female"), a.get("hair_level"), c
+    gender = a.get("gender")
+    return (gender if gender in ("male", "female") else None), a.get("hair_level"), c
 
 
 def _lab(hexc):
@@ -571,19 +570,21 @@ def color_candidates(m, cast):
     return [c["id"], c["second"]]
 
 
-def analyze(path, m, lc):
-    """Форму лица и кандидатов цветотипа считает код, модель выбирает цветотип из них и подбирает стрижки и оттенки."""
+def analyze(path, m, lc, gender="female"):
+    """Форму лица и кандидатов цветотипа считает код, модель выбирает цветотип из них и подбирает стрижки и оттенки.
+
+    Пол проверен один раз на загрузке (мужское фото не принимаем), здесь его не спрашиваем заново.
+    """
     res = {"measure": m, "light_warning": lc.get("cast_warn", 0) > 12}
-    gender, lvl, gc = detect_gender(path)
     res["gender"] = gender
     shape_id = measured_shape(path)
     types = color_candidates(m, lc["cast"])
     res["shape_measured"] = shape_id
     res["types_measured"] = types
     hm = m.get("hair")
-    level = level_from_L(hm["L"]) if hm else (lvl if isinstance(lvl, (int, float)) else None)
+    level = level_from_L(hm["L"]) if hm else None
     prompt = build_prompt(gender, shape_id, types, level)
-    total = gc
+    total = 0.0
     a = None
     for _attempt in range(3):
         a, c = call_llm(path, prompt)

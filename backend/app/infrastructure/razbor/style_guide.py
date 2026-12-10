@@ -148,7 +148,6 @@ def makeup(type_id: str, shape_id: str) -> dict[str, Any] | None:
     return {"shades": shades, "goal": shape["goal"], "placement": place, "looks": looks}
 
 
-
 SHAPE_IN_TEXT = {
     "oval": "для овального лица",
     "round": "для круглого лица",
