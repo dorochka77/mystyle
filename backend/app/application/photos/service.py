@@ -174,14 +174,32 @@ def mark_failed(repo: PhotoRepo, storage: ObjectStorage, upload_id: uuid.UUID, c
 
 
 def face_refusal(jpeg: bytes) -> str | None:
-    """Та же проверка лица, что раньше шла после оплаты. Без платного вызова RouterAI."""
+    """Проверка лица при загрузке фото, до оплаты.
+
+    Сначала бесплатные замеры: лицо, резкость, свет. Если они прошли, та же
+    нейронка, что определяет пол в разборе, смотрит пол. Мужское фото: отказ
+    ``male_photo``. Если нейронка не ответила, фото не режем как мужское.
+    """
+    from app.infrastructure.config import get_settings
     from app.infrastructure.razbor.engine_adapter import RazborEngine
 
     try:
-        return RazborEngine("").check(jpeg)
+        reason = RazborEngine("").check(jpeg)
     except Exception:
         log.exception("face check failed")
         return "check_failed"
+    if reason is not None:
+        return reason
+    settings = get_settings()
+    key = settings.routerai_api_key.get_secret_value() if settings.routerai_api_key else ""
+    if not key:
+        log.warning("gender check skipped: no routerai key")
+        return None
+    try:
+        return RazborEngine(key).male_refusal(jpeg)
+    except Exception:
+        log.exception("gender check failed")
+        return None
 
 
 def process_accepted_upload(

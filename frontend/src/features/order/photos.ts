@@ -30,6 +30,7 @@ const MESSAGES = {
   face_small: "Лицо слишком маленькое. Подойдите ближе или обрежьте фото вокруг лица.",
   blur: "Фото размытое. Снимите при хорошем свете и держите телефон ровно.",
   too_dark: "На фото темно, цвета искажаются. Встаньте лицом к окну при дневном свете.",
+  male_photo: "Такую фотку нельзя.",
 } as const satisfies Record<string, string>;
 
 export function photoErrorMessage(code: string | undefined): string {

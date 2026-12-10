@@ -408,3 +408,42 @@ def test_immediate_upload_rejects_photo_without_face(env, monkeypatch) -> None: 
     photo = next(iter(repo.items.values()))
     assert photo.status == "failed"
     assert photo.reject_code == "no_face"
+
+
+@pytest.mark.face_check
+def test_upload_check_rejects_male_photo(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Мужское фото отклоняем на загрузке, до оплаты."""
+    from app.application.photos.service import face_refusal
+    from app.infrastructure.razbor.engine_adapter import RazborEngine
+
+    monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
+    monkeypatch.setattr(RazborEngine, "male_refusal", lambda self, data: "male_photo")
+
+    class _Key:
+        def get_secret_value(self) -> str:
+            return "test-key"
+
+    class _Settings:
+        routerai_api_key = _Key()
+
+    monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
+    assert face_refusal(b"jpeg") == "male_photo"
+
+
+@pytest.mark.face_check
+def test_upload_check_keeps_female_photo(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from app.application.photos.service import face_refusal
+    from app.infrastructure.razbor.engine_adapter import RazborEngine
+
+    monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
+    monkeypatch.setattr(RazborEngine, "male_refusal", lambda self, data: None)
+
+    class _Key:
+        def get_secret_value(self) -> str:
+            return "test-key"
+
+    class _Settings:
+        routerai_api_key = _Key()
+
+    monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
+    assert face_refusal(b"jpeg") is None

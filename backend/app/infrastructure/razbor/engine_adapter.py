@@ -78,6 +78,21 @@ class RazborEngine:
         tmp.cleanup()
         return checked.reason
 
+    def male_refusal(self, data: bytes) -> str | None:
+        """Пол той же нейронкой, что и разбор. Мужское фото на загрузке не принимаем."""
+        pipeline = _pipeline()
+        pipeline.configure(self._api_key)
+        tmp = tempfile.TemporaryDirectory(prefix="razbor-gender-")
+        try:
+            path = Path(tmp.name) / "photo.jpg"
+            path.write_bytes(_shrink(data))
+            gender, _level, _cost = pipeline.detect_gender(str(path))
+        finally:
+            tmp.cleanup()
+        if gender == "male":
+            return "male_photo"
+        return None
+
     def analyze(self, data: bytes) -> Analysis:
         pipeline = _pipeline()
         path, checked, tmp = self._checked(data)
