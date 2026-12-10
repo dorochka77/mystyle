@@ -29,7 +29,7 @@ def sg():
     )
 
 
-SHARP_MIN = 30
+SHARP_MIN = 15
 USE_SCLERA_GAINS = False
 LEYE = [33, 160, 158, 133, 153, 144]
 REYE = [362, 385, 387, 263, 373, 380]
