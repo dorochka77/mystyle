@@ -351,10 +351,10 @@ def enqueue_photo_uploads() -> int:
 
 
 def _razbor_photo_refusal(jpeg: bytes) -> str | None:
-    """Та же проверка лица, что раньше шла после оплаты. Без платного вызова RouterAI."""
-    from app.infrastructure.razbor.engine_adapter import RazborEngine
+    """Та же проверка лица, что при загрузке в API. Без платного вызова RouterAI."""
+    from app.application.photos.service import face_refusal
 
-    return RazborEngine("").check(jpeg)
+    return face_refusal(jpeg)
 
 
 @celery_app.task(name="videograph.process_photo_upload", time_limit=180, soft_time_limit=150)

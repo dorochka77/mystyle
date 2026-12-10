@@ -173,6 +173,17 @@ def mark_failed(repo: PhotoRepo, storage: ObjectStorage, upload_id: uuid.UUID, c
     storage.delete(upload_key(upload_id))
 
 
+def face_refusal(jpeg: bytes) -> str | None:
+    """Та же проверка лица, что раньше шла после оплаты. Без платного вызова RouterAI."""
+    from app.infrastructure.razbor.engine_adapter import RazborEngine
+
+    try:
+        return RazborEngine("").check(jpeg)
+    except Exception:
+        log.exception("face check failed")
+        return "check_failed"
+
+
 def process_accepted_upload(
     repo: PhotoRepo,
     storage: ObjectStorage,
@@ -190,6 +201,10 @@ def process_accepted_upload(
     repo.commit()
     try:
         normalized = normalize_upload(storage, upload_id)
+        refusal = face_refusal(normalized.jpeg)
+        if refusal is not None:
+            mark_failed(repo, storage, upload_id, refusal)
+            return repo.get(upload_id)
         key = store_normalized(storage, upload_id, normalized)
         record = mark_checked(repo, upload_id, normalized, key)
         storage.delete(upload_key(upload_id))

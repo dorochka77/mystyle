@@ -2,7 +2,7 @@
 
 import hashlib
 import uuid
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, urlparse
 
 from app.infrastructure.payments.robokassa import RobokassaProvider, inv_id_from_attempt
 
@@ -84,10 +84,10 @@ def test_payment_signature_uses_urlencoded_receipt() -> None:
     # parse_qs декодирует один раз: остаётся URL-кодированный JSON, как в подписи.
     assert "%" in receipt_in_url
     success = "https://myfacestyle.ru/orders/1"
-    encoded_return = quote(success, safe="")
+    # В подпись SuccessUrl2 и FailUrl2 входят без URL-кодирования.
     base = (
         f"demo:199.00:{created.id}:{receipt_in_url}:"
-        f"{encoded_return}:GET:{encoded_return}:GET:pass1:Shp_attempt={attempt}"
+        f"{success}:GET:{success}:GET:pass1:Shp_attempt={attempt}"
     )
     expected = hashlib.md5(base.encode()).hexdigest()
     assert query["SignatureValue"][0].lower() == expected

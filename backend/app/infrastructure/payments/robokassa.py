@@ -115,11 +115,12 @@ class RobokassaProvider:
             # Robokassa: в подпись входит URL-кодированный JSON чека.
             parts.append(receipt)
         if success_url:
-            # SuccessUrl2 и FailUrl2 тоже входят в подпись в URL-кодированном виде.
-            parts.append(quote(success_url, safe=""))
+            # Официальный SDK Robokassa кладёт SuccessUrl2 и FailUrl2 в подпись как есть,
+            # без URL-кодирования. Кодируется только параметр в query ссылки.
+            parts.append(success_url)
             parts.append("GET")
         if fail_url:
-            parts.append(quote(fail_url, safe=""))
+            parts.append(fail_url)
             parts.append("GET")
         parts.append(self._password1)
         parts.append(f"Shp_attempt={attempt_id}")

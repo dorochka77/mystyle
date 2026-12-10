@@ -58,6 +58,7 @@ files = ["app", "main.py", "worker.py"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q --strict-markers"
+markers = ["face_check: не отключать проверку лица при загрузке"]
 
 [[tool.mypy.overrides]]
 module = ["boto3", "boto3.*", "botocore", "botocore.*"]

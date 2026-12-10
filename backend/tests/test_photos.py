@@ -392,3 +392,19 @@ def test_processing_finishes_if_original_upload_already_replaced() -> None:
     assert finished.status == "checked"
     assert upload_key(photo_id) not in storage.objects
     assert photo_key(photo_id) in storage.objects
+
+
+@pytest.mark.face_check
+def test_immediate_upload_rejects_photo_without_face(env, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Стенд обрабатывает загрузку в API: отказ лица должен быть и здесь."""
+    monkeypatch.setattr(
+        "app.application.photos.service.face_refusal",
+        lambda jpeg: "no_face",
+    )
+    c, repo, _storage = env
+    r = upload(c, img_bytes())
+    assert r.status_code == 422
+    assert r.json()["detail"] == "no_face"
+    photo = next(iter(repo.items.values()))
+    assert photo.status == "failed"
+    assert photo.reject_code == "no_face"
