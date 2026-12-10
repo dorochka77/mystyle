@@ -6,6 +6,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
+from typing import TypeGuard
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -52,7 +53,7 @@ class FunnelStats:
     net_kopecks: int
 
 
-def valid_visitor(token: str | None) -> bool:
+def valid_visitor(token: str | None) -> TypeGuard[str]:
     return token is not None and 20 <= len(token) <= 100
 
 

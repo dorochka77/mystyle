@@ -17,8 +17,8 @@ from app.api.auth import routes as auth
 from app.api.auth.csrf import CsrfMiddleware
 from app.api.catalog import routes as catalog
 from app.api.docs import docs_router
-from app.api.funnel import routes as funnel
 from app.api.errors import install_error_handlers
+from app.api.funnel import routes as funnel
 from app.api.openapi import install_openapi, operation_id
 from app.api.orders import routes as orders
 from app.api.payments import routes as payments

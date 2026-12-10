@@ -40,7 +40,7 @@ celery_app.conf.update(
         "process-razbor": {"task": "videograph.process_razbor_queue", "schedule": 15.0},
         "process-photo-uploads": {"task": "videograph.enqueue_photo_uploads", "schedule": 15.0},
         "process-receipts": {"task": "videograph.process_receipts", "schedule": 30.0},
-        # Подстраховка к уведомлениям ResultURL Robokassa: перечитываем ждущие платежи у Robokassa (бой).
+        # Подстраховка к ResultURL Robokassa: перечитываем ждущие платежи (боевой режим).
         "reconcile-payments": {"task": "videograph.reconcile_payments", "schedule": 30.0},
         # GIF-превью для видео, опубликованных до появления превью.
         "backfill-previews": {"task": "videograph.backfill_previews", "schedule": 120.0},

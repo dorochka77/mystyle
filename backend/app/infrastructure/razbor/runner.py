@@ -2,6 +2,8 @@
 
 import io
 import logging
+from collections.abc import Callable
+from typing import TypedDict
 
 from PIL import Image
 from sqlalchemy.orm import Session
@@ -24,6 +26,14 @@ from app.infrastructure.retention.repository import SqlRepository as RetentionRe
 log = logging.getLogger(__name__)
 
 PORTRAIT_SIDE = 1200
+
+
+class _Common(TypedDict):
+    load_photo: Callable[[str], bytes]
+    save_image: Callable[[str, bytes], None]
+    cleanup_sources: Callable[[Order], None]
+    make_portrait: Callable[[bytes], bytes]
+    notify: Callable[[Order], None]
 
 
 def make_portrait(data: bytes) -> bytes:
@@ -76,17 +86,15 @@ def build_deps(session: Session) -> Deps:
         pdf = render_pdf(with_style_guide(dict(report.report)), photo, images)
         cache_key = f"orders/{order.id}/razbor/{PDF_CACHE}"
         storage.put(cache_key, pdf, "application/pdf")
-        get_smtp_mailer().send(
-            razbor_ready_mail(user.email, str(order.id), pdf, site=s.public_url)
-        )
+        get_smtp_mailer().send(razbor_ready_mail(user.email, str(order.id), pdf, site=s.public_url))
 
-    common = dict(
-        load_photo=load_photo,
-        save_image=save_image,
-        cleanup_sources=cleanup_sources,
-        make_portrait=make_portrait,
-        notify=notify,
-    )
+    common: _Common = {
+        "load_photo": load_photo,
+        "save_image": save_image,
+        "cleanup_sources": cleanup_sources,
+        "make_portrait": make_portrait,
+        "notify": notify,
+    }
 
     if s.generation_provider == "routerai":
         assert s.routerai_api_key is not None

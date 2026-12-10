@@ -44,7 +44,9 @@ def test_production_accepts_explicit_safe_settings() -> None:
 
 
 def test_production_allows_robokassa_test_mode() -> None:
-    production_settings().model_copy(update={"robokassa_test_mode": True}).assert_safe_for_production()
+    production_settings().model_copy(
+        update={"robokassa_test_mode": True}
+    ).assert_safe_for_production()
 
 
 @pytest.mark.parametrize(

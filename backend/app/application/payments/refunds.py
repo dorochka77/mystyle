@@ -51,7 +51,7 @@ def _apply(order: Order, refund: Refund, observed: ProviderRefund) -> None:
 
 
 def _relock(repo: RefundRepository, order_id: uuid.UUID) -> tuple[Order, Refund]:
-    """После запроса к Robokassa заново блокируем и перечитываем: уведомление могло успеть раньше."""
+    """После запроса к Robokassa блокируем и перечитываем: уведомление могло успеть раньше."""
     order = repo.lock_order(order_id)
     refund = repo.refund_for_order(order_id)
     if order is None or refund is None:

@@ -5,9 +5,6 @@ export type OrderPayment = Schemas["PaymentOut"];
 export type Order = Schemas["OrderOut"];
 export type SharedVideo = Schemas["SharedVideoOut"];
 
-export const sharedVideoUrl = (token: string, download = false) =>
-  `/api/share/${encodeURIComponent(token)}/video${download ? "?download=true" : ""}`;
-
 /** Готовый ролик: отдаётся только владельцу заказа. */
 export const orderVideoUrl = (id: string, download = false) =>
   `/api/orders/${encodeURIComponent(id)}/video${download ? "?download=true" : ""}`;
@@ -49,11 +46,5 @@ export function safeRedirect(url: string | null | undefined): string | null {
     return null;
   }
 }
-
-export const getSharedVideo = (token: string) =>
-  api("get", "/api/share/{token}", {
-    path: { token },
-    init: { cache: "no-store" },
-  });
 
 /** «Закрыть доступ по ссылке»: прежняя ссылка перестаёт открываться, видео остаётся у владельца. */

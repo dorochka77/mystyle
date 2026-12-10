@@ -329,5 +329,3 @@ export function rub(value: number): string {
 }
 
 /** Все модели RouterAI, годные для товаров, с возможностями и прайсом из каталога. */
-export const videoModels = () =>
-  adminApi("get", "/api/admin/video-models", { init: NO_STORE }) as Promise<ApiResult<VideoModels>>;

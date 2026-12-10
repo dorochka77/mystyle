@@ -85,7 +85,8 @@ def _shell(site: str, title: str, body_html: str, footer_note: str) -> str:
         f'border-top:3px solid {_INK};padding-top:16px">{footer_note}</div></td></tr>'
         f'<tr><td style="padding:18px 8px;font:500 12px/1.5 {_BODY};color:{_MUTED}">'
         f"{BRAND} — разбор лица и стиля по одной фотографии<br>"
-        f'<a href="{site_e}" style="color:{_ACCENT};text-decoration:none;font-weight:700">{host}</a>'
+        f'<a href="{site_e}" style="color:{_ACCENT};text-decoration:none;font-weight:700">'
+        f"{host}</a>"
         "</td></tr></table></td></tr></table></body></html>"
     )
 
@@ -132,11 +133,12 @@ def razbor_ready_mail(
     host = site.split("//")[-1].rstrip("/")
     body = (
         f'<div style="font:500 15px/1.5 {_BODY};color:{_MUTED};margin-top:10px">'
-        "Персональный разбор — <strong style=\"color:{_INK}\">файл PDF во вложении</strong> "
+        f'Персональный разбор — <strong style="color:{_INK}">файл PDF во вложении</strong> '
         "(откройте прямо из письма: сохранить, распечатать или показать мастеру).</div>"
-        f'<div style="margin-top:18px;padding:14px 16px;background:{_RAISED};border:3px solid {_INK};'
-        f'border-radius:18px;box-shadow:0.2rem 0.2rem 0 {_INK};font:700 14px/1.4 {_BODY};color:{_INK}">'
-        "📎 Вложение: <span style=\"background:{_YELLOW};padding:2px 8px;border-radius:999px\">"
+        f'<div style="margin-top:18px;padding:14px 16px;background:{_RAISED};'
+        f"border:3px solid {_INK};border-radius:18px;box-shadow:0.2rem 0.2rem 0 {_INK};"
+        f'font:700 14px/1.4 {_BODY};color:{_INK}">'
+        f'📎 Вложение: <span style="background:{_YELLOW};padding:2px 8px;border-radius:999px">'
         "myfacestyle-razbor.pdf</span></div>"
         f'<div style="font:500 13px/1.5 {_BODY};color:{_MUTED};margin-top:18px">'
         "Если удобнее смотреть в браузере — тот же отчёт на сайте после входа по этой почте:</div>"

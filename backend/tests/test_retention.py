@@ -261,8 +261,9 @@ def test_purges_razbor_after_30_days(db: Session) -> None:
     assert deleted == [
         "k/lob.jpg",
         f"{base}/portrait.jpg",
-        f"{base}/razbor-v5.pdf",
+        f"{base}/razbor-v6.pdf",
         f"{base}/razbor.pdf",
+        f"{base}/razbor-v5.pdf",
     ]
     db.refresh(old)
     assert (old.report, old.image_keys, old.purged_at is not None) == (None, None, True)

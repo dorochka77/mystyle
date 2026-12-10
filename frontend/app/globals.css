@@ -5,6 +5,13 @@
 @theme {
   --color-paper: #fff6ee;
   --color-ink: #1a0a14;
+  --color-care-hair: #3c2a22;
+  --color-care-skin: #f1d2b8;
+  --color-care-brow: #5a3d2c;
+  --color-care-eye: #6b5344;
+  --color-care-nose: #c9a48c;
+  --color-care-lips: #b5796c;
+  --color-care-neck: #c4a48a;
   --color-accent: #ff3d7f;
   --color-muted: #5c3d4a;
   --color-stone: #1a0a14;

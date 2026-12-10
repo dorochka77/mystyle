@@ -60,7 +60,7 @@ def test_result_signature_roundtrip() -> None:
     inv = created.id
 
     raw = f"{out_sum}:{inv}:pass2:Shp_attempt={attempt}"
-    sig = hashlib.md5(raw.encode()).hexdigest()
+    sig = hashlib.md5(raw.encode()).hexdigest()  # noqa: S324 так подписывает Robokassa
     assert p.result_signature_ok(out_sum=out_sum, inv_id=inv, signature=sig, shp_attempt=attempt)
     observed = p.payment_from_result(out_sum=out_sum, inv_id=inv, shp_attempt=attempt)
     assert observed.status == "succeeded"
@@ -89,7 +89,7 @@ def test_payment_signature_uses_urlencoded_receipt() -> None:
         f"demo:199.00:{created.id}:{receipt_in_url}:"
         f"{success}:GET:{success}:GET:pass1:Shp_attempt={attempt}"
     )
-    expected = hashlib.md5(base.encode()).hexdigest()
+    expected = hashlib.md5(base.encode()).hexdigest()  # noqa: S324 так подписывает Robokassa
     assert query["SignatureValue"][0].lower() == expected
 
 

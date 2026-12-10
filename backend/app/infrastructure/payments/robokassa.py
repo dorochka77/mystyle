@@ -7,7 +7,9 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import re
 import uuid
@@ -136,7 +138,7 @@ class RobokassaProvider:
     ) -> bool:
         base = f"{out_sum}:{inv_id}:{self._password2}:Shp_attempt={shp_attempt}"
         expected = _digest(self._hash, base)
-        return expected.lower() == signature.lower()
+        return hmac.compare_digest(expected.lower(), signature.lower())
 
     def payment_from_result(
         self,
@@ -233,7 +235,9 @@ class RobokassaProvider:
             raise ProviderError("robokassa_opstate_unavailable_in_test")
         signature = _digest(self._hash, f"{self._login}:{payment_id}:{self._password2}")
         try:
-            with httpx.Client(transport=self._transport, timeout=15, follow_redirects=False) as client:
+            with httpx.Client(
+                transport=self._transport, timeout=15, follow_redirects=False
+            ) as client:
                 response = client.get(
                     OPSTATE_URL,
                     params={
@@ -250,7 +254,7 @@ class RobokassaProvider:
 
     def _parse_opstate(self, payment_id: str, xml_text: str) -> ProviderPayment:
         try:
-            root = ElementTree.fromstring(xml_text)
+            root = ElementTree.fromstring(xml_text)  # noqa: S314 ответ Robokassa по HTTPS
         except ElementTree.ParseError as exc:
             raise ProviderError("robokassa_invalid_payment") from exc
         ns = {"r": "http://merchant.roboxchange.com/WebService/"}
@@ -308,9 +312,13 @@ class RobokassaProvider:
         if observed.status != "succeeded":
             raise ProviderError("robokassa_refund_payment_not_paid")
         op_key = self._op_key(payment_id)
-        token = self._refund_jwt(op_key=op_key, amount_kopecks=amount_kopecks, description=description)
+        token = self._refund_jwt(
+            op_key=op_key, amount_kopecks=amount_kopecks, description=description
+        )
         try:
-            with httpx.Client(transport=self._transport, timeout=15, follow_redirects=False) as client:
+            with httpx.Client(
+                transport=self._transport, timeout=15, follow_redirects=False
+            ) as client:
                 response = client.post(
                     REFUND_CREATE_URL,
                     content=token,
@@ -333,7 +341,9 @@ class RobokassaProvider:
         if not refund_id or len(refund_id) > 64:
             raise ProviderError("invalid_refund_id")
         try:
-            with httpx.Client(transport=self._transport, timeout=15, follow_redirects=False) as client:
+            with httpx.Client(
+                transport=self._transport, timeout=15, follow_redirects=False
+            ) as client:
                 response = client.get(REFUND_STATE_URL, params={"id": refund_id})
                 response.raise_for_status()
                 body = response.json()
@@ -357,7 +367,9 @@ class RobokassaProvider:
     def _op_key(self, payment_id: str) -> str:
         signature = _digest(self._hash, f"{self._login}:{payment_id}:{self._password2}")
         try:
-            with httpx.Client(transport=self._transport, timeout=15, follow_redirects=False) as client:
+            with httpx.Client(
+                transport=self._transport, timeout=15, follow_redirects=False
+            ) as client:
                 response = client.get(
                     OPSTATE_URL,
                     params={
@@ -370,7 +382,7 @@ class RobokassaProvider:
                 text = response.text
         except httpx.HTTPError as exc:
             raise ProviderError("robokassa_unavailable") from exc
-        root = ElementTree.fromstring(text)
+        root = ElementTree.fromstring(text)  # noqa: S314 ответ Robokassa по HTTPS
         ns = {"r": "http://merchant.roboxchange.com/WebService/"}
         op_key = root.findtext("r:Info/r:OpKey", namespaces=ns) or root.findtext("Info/OpKey")
         if not op_key:
@@ -378,10 +390,9 @@ class RobokassaProvider:
         return op_key
 
     def _refund_jwt(self, *, op_key: str, amount_kopecks: int, description: str) -> str:
-        # Компактный HS256 JWT без PyJWT: cryptography уже в зависимостях не обязателен —
-        # достаточно hmac+hashlib из stdlib.
-        import base64
-        import hmac
+        # Компактный HS256 JWT без PyJWT: хватает hmac и hashlib из stdlib.
+        if not self._password3:
+            raise ProviderError("robokassa_refunds_not_configured")
 
         def b64url(data: bytes) -> str:
             return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
@@ -401,7 +412,9 @@ class RobokassaProvider:
                 }
             ],
         }
-        payload = b64url(json.dumps(payload_obj, ensure_ascii=False, separators=(",", ":")).encode())
+        payload = b64url(
+            json.dumps(payload_obj, ensure_ascii=False, separators=(",", ":")).encode()
+        )
         signing_input = f"{header}.{payload}".encode()
         sig = hmac.new(self._password3.encode("utf-8"), signing_input, hashlib.sha256).digest()
         return f"{header}.{payload}.{b64url(sig)}"

@@ -15,9 +15,7 @@
     "api:types": "openapi-typescript ../backend/openapi.json -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "5.3.0",
     "@fontsource-variable/montserrat": "^5.3.0",
-    "@fontsource-variable/unbounded": "5.3.0",
     "@mediapipe/tasks-vision": "0.10.21",
     "next": "16.4.6",
     "react": "19.3.1",

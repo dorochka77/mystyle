@@ -11,7 +11,7 @@ from app.infrastructure.payments.robokassa import RobokassaProvider
 
 
 class NotConfiguredProvider:
-    """Robokassa не настроена: заказ без оплаты (пробный стенд) работает, любая оплата падает явно."""
+    """Robokassa не настроена: заказ без оплаты (пробный стенд) работает, оплата падает явно."""
 
     name = "robokassa"
     test_mode = True

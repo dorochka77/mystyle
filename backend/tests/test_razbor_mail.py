@@ -17,3 +17,8 @@ def test_razbor_ready_mail_has_pdf_attachment() -> None:
     assert att.filename == "myfacestyle-razbor.pdf"
     assert att.data.startswith(b"%PDF")
     assert att.subtype == "pdf"
+
+
+def test_ready_mail_html_has_no_unformatted_placeholders() -> None:
+    mail = razbor_ready_mail("client@example.com", "order-1", b"%PDF")
+    assert "{_" not in mail.html

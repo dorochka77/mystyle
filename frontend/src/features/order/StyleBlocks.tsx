@@ -197,16 +197,16 @@ function CareFace({ shape }: { shape: string }) {
   const label = { fontSize: 9, fontWeight: 700, fill: INK };
   return (
     <svg viewBox="0 0 120 150" aria-hidden className="w-32 flex-none text-ink">
-      <path d="M22 62 C22 28 40 12 60 12 C82 12 100 30 98 64 C90 46 78 38 60 36 C42 38 30 48 22 62 Z" fill="#3c2a22" stroke={INK} strokeWidth="2" />
-      <path d={FACE[shape] ?? FACE.oval} fill="#F1D2B8" stroke={INK} strokeWidth="2.5" />
-      <path d="M24 58 C28 30 42 16 60 16 C80 16 94 32 96 58 C86 42 74 34 60 34 C46 34 34 42 24 58 Z" fill="#3c2a22" stroke={INK} strokeWidth="1.6" />
-      <path d="M32 58 Q42 50 52 56" stroke="#5a3d2c" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-      <path d="M68 56 Q78 50 88 58" stroke="#5a3d2c" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-      <ellipse cx="43" cy="68" rx="7" ry="3.6" fill="#6b5344" />
-      <ellipse cx="77" cy="68" rx="7" ry="3.6" fill="#6b5344" />
-      <path d="M56 78 Q60 92 64 78" fill="none" stroke="#c9a48c" strokeWidth="1.6" />
-      <path d="M50 108 Q60 114 70 108" fill="none" stroke="#b5796c" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M28 96 Q34 124 60 132 Q86 124 92 96" fill="#c4a48a" opacity=".45" />
+      <path d="M22 62 C22 28 40 12 60 12 C82 12 100 30 98 64 C90 46 78 38 60 36 C42 38 30 48 22 62 Z" fill="var(--color-care-hair)" stroke={INK} strokeWidth="2" />
+      <path d={FACE[shape] ?? FACE.oval} fill="var(--color-care-skin)" stroke={INK} strokeWidth="2.5" />
+      <path d="M24 58 C28 30 42 16 60 16 C80 16 94 32 96 58 C86 42 74 34 60 34 C46 34 34 42 24 58 Z" fill="var(--color-care-hair)" stroke={INK} strokeWidth="1.6" />
+      <path d="M32 58 Q42 50 52 56" stroke="var(--color-care-brow)" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+      <path d="M68 56 Q78 50 88 58" stroke="var(--color-care-brow)" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+      <ellipse cx="43" cy="68" rx="7" ry="3.6" fill="var(--color-care-eye)" />
+      <ellipse cx="77" cy="68" rx="7" ry="3.6" fill="var(--color-care-eye)" />
+      <path d="M56 78 Q60 92 64 78" fill="none" stroke="var(--color-care-nose)" strokeWidth="1.6" />
+      <path d="M50 108 Q60 114 70 108" fill="none" stroke="var(--color-care-lips)" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M28 96 Q34 124 60 132 Q86 124 92 96" fill="var(--color-care-neck)" opacity=".45" />
       <text x="56" y="48" style={label}>1</text>
       <text x="24" y="92" style={label}>2</text>
       <text x="88" y="104" style={label}>3</text>
