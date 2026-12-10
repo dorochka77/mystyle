@@ -1,8 +1,7 @@
 """Mail values, templates and sending port.
 
-Письма в теме «Поп v2» (см. docs/design.md и frontend/app/globals.css):
-светлый paper, ink-рамки, акцент розовый→оранжевый, Montserrat.
-Почтовые клиенты не знают наших CSS-переменных — цвета и шрифты инлайном.
+Письма тёмные, с розовым акцентом и Montserrat, цвета инлайном:
+почтовые клиенты не знают наших CSS-переменных.
 """
 
 from dataclasses import dataclass
@@ -12,18 +11,15 @@ from typing import Protocol
 BRAND = "MyFace Style"
 SITE = "https://myfacestyle.ru"
 
-# Токены Поп v2 (globals.css) — только для писем, дублируем значения осознанно.
-_PAPER = "#fff6ee"
-_CARD = "#ffffff"
-_RAISED = "#fff3d6"
-_INK = "#1a0a14"
-_MUTED = "#5c3d4a"
+# Письма тёмные намеренно: почта в тёмной теме не перекрашивает их и не ломает рамки.
+_BG = "#1a0a14"
+_CARD = "#2a1520"
+_RAISED = "#3a1e2c"
+_TEXT = "#ffffff"
+_MUTED = "#d9c4cd"
+_FAINT = "#9c8590"
 _ACCENT = "#ff3d7f"
-_ACCENT2 = "#ff9a3d"
-_YELLOW = "#ffe566"
-_ON_ACCENT = "#1a0a14"
-_DISPLAY = "Montserrat,Arial,Helvetica,sans-serif"
-_BODY = "Montserrat,Arial,Helvetica,sans-serif"
+_FONT = "Montserrat,Arial,Helvetica,sans-serif"
 
 
 @dataclass(frozen=True)
@@ -51,40 +47,32 @@ class Mailer(Protocol):
     def send(self, mail: Mail) -> None: ...
 
 
-def _digit_cell(d: str) -> str:
-    return (
-        f'<td style="padding:0 4px"><div style="width:44px;height:56px;line-height:56px;'
-        f"text-align:center;font:800 28px {_DISPLAY};color:{_INK};background:{_RAISED};"
-        f"border-radius:14px;border:3px solid {_INK};"
-        f'box-shadow:0.15rem 0.15rem 0 {_INK}">{escape(d)}</div></td>'
-    )
-
-
 def _shell(site: str, title: str, body_html: str, footer_note: str) -> str:
-    """Общая оболочка письма: логотип, карточка с рамкой и тенью, подвал."""
+    """Общая оболочка письма: логотип, тёмная карточка, подвал."""
     site_e = escape(site.rstrip("/"))
     host = site_e.split("//")[-1]
     return (
         '<!doctype html><html><head><meta charset="utf-8">'
-        '<meta name="color-scheme" content="light">'
-        '<meta name="supported-color-schemes" content="light">'
-        f'</head><body style="margin:0;background:{_PAPER}">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="color-scheme" content="dark light">'
+        '<meta name="supported-color-schemes" content="dark light">'
+        f'</head><body style="margin:0;padding:0;background:{_BG}">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-        f'style="background:{_PAPER};padding:32px 12px"><tr><td align="center">'
+        f'bgcolor="{_BG}" style="background:{_BG};padding:28px 12px"><tr><td align="center">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-        'style="max-width:480px">'
-        f'<tr><td style="padding:0 8px 20px"><img src="{site_e}/mail/logo.png" '
-        'width="168" height="30" '
-        f'alt="{BRAND}" style="display:block;border:0"></td></tr>'
-        f'<tr><td style="background:{_CARD};border-radius:28px;padding:32px 24px;'
-        f'border:3px solid {_INK};box-shadow:0.35rem 0.35rem 0 {_INK}">'
-        f'<div style="font:900 22px/1.15 {_DISPLAY};color:{_INK};letter-spacing:-0.03em;'
-        f'text-transform:uppercase">{escape(title)}</div>'
+        'style="max-width:460px">'
+        f'<tr><td style="padding:0 4px 22px"><img src="{site_e}/mail/logo-light.png" '
+        f'width="150" height="26" alt="{BRAND}" style="display:block;border:0"></td></tr>'
+        f'<tr><td bgcolor="{_CARD}" style="background:{_CARD};border-radius:20px;'
+        'padding:30px 26px">'
+        f'<div style="width:36px;height:4px;background:{_ACCENT};border-radius:2px"></div>'
+        f'<div style="font:800 24px/1.2 {_FONT};color:{_TEXT};margin-top:16px">'
+        f"{escape(title)}</div>"
         f"{body_html}"
-        f'<div style="font:500 13px/1.5 {_BODY};color:{_MUTED};margin-top:22px;'
-        f'border-top:3px solid {_INK};padding-top:16px">{footer_note}</div></td></tr>'
-        f'<tr><td style="padding:18px 8px;font:500 12px/1.5 {_BODY};color:{_MUTED}">'
-        f"{BRAND} — разбор лица и стиля по одной фотографии<br>"
+        f'<div style="font:400 13px/1.5 {_FONT};color:{_FAINT};margin-top:26px">'
+        f"{footer_note}</div></td></tr>"
+        f'<tr><td style="padding:18px 4px;font:400 12px/1.6 {_FONT};color:{_FAINT}">'
+        "Разбор лица и стиля по одной фотографии<br>"
         f'<a href="{site_e}" style="color:{_ACCENT};text-decoration:none;font-weight:700">'
         f"{host}</a>"
         "</td></tr></table></td></tr></table></body></html>"
@@ -92,19 +80,18 @@ def _shell(site: str, title: str, body_html: str, footer_note: str) -> str:
 
 
 def login_code_html(code: str, site: str = SITE) -> str:
-    cells = "".join(_digit_cell(d) for d in code)
     body = (
-        f'<div style="font:500 15px/1.5 {_BODY};color:{_MUTED};margin-top:10px">'
-        "Введите его на сайте, чтобы продолжить. Код действует 10 минут.</div>"
-        '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px auto 4px">'
-        f"<tr>{cells}</tr></table>"
+        f'<div style="font:400 15px/1.55 {_FONT};color:{_MUTED};margin-top:10px">'
+        "Введите его на сайте. Код действует 10 минут.</div>"
+        f'<div style="margin-top:24px;background:{_RAISED};border-radius:16px;'
+        f"padding:20px 10px;text-align:center;font:800 38px/1 {_FONT};color:{_TEXT};"
+        f'letter-spacing:12px">{escape(code)}</div>'
     )
     return _shell(
         site,
         "Ваш код входа",
         body,
-        "Если вы не запрашивали код, просто проигнорируйте письмо — "
-        "без кода войти в ваш кабинет нельзя.",
+        "Не запрашивали код? Просто удалите письмо: без него в кабинет не войти.",
     )
 
 
@@ -132,21 +119,16 @@ def razbor_ready_mail(
     url = f"{site.rstrip('/')}/orders/{order_id}"
     host = site.split("//")[-1].rstrip("/")
     body = (
-        f'<div style="font:500 15px/1.5 {_BODY};color:{_MUTED};margin-top:10px">'
-        f'Персональный разбор — <strong style="color:{_INK}">файл PDF во вложении</strong> '
-        "(откройте прямо из письма: сохранить, распечатать или показать мастеру).</div>"
-        f'<div style="margin-top:18px;padding:14px 16px;background:{_RAISED};'
-        f"border:3px solid {_INK};border-radius:18px;box-shadow:0.2rem 0.2rem 0 {_INK};"
-        f'font:700 14px/1.4 {_BODY};color:{_INK}">'
-        f'📎 Вложение: <span style="background:{_YELLOW};padding:2px 8px;border-radius:999px">'
-        "myfacestyle-razbor.pdf</span></div>"
-        f'<div style="font:500 13px/1.5 {_BODY};color:{_MUTED};margin-top:18px">'
-        "Если удобнее смотреть в браузере — тот же отчёт на сайте после входа по этой почте:</div>"
-        f'<div style="margin-top:12px"><a href="{escape(url)}" '
-        f'style="display:inline-block;background:{_CARD};color:{_INK};font:800 13px {_BODY};'
-        f"text-decoration:none;text-transform:uppercase;letter-spacing:0.04em;"
-        f"padding:12px 18px;border-radius:999px;border:3px solid {_INK};"
-        f'box-shadow:0.25rem 0.25rem 0 {_INK}">Открыть на сайте</a></div>'
+        f'<div style="font:400 15px/1.55 {_FONT};color:{_MUTED};margin-top:10px">'
+        "Ваш персональный разбор лица и стиля готов. "
+        f'Полный разбор в файле <strong style="color:{_TEXT};white-space:nowrap">'
+        "myfacestyle-razbor.pdf</strong> "
+        "во вложении: сохраните его или покажите мастеру.</div>"
+        f'<div style="margin-top:24px"><a href="{escape(url)}" '
+        f'style="display:inline-block;background:{_ACCENT};color:{_BG};font:800 15px {_FONT};'
+        'text-decoration:none;padding:14px 24px;border-radius:999px">Открыть на сайте</a></div>'
+        f'<div style="font:400 13px/1.5 {_FONT};color:{_FAINT};margin-top:14px">'
+        "На сайте нужно войти по этой почте.</div>"
     )
     return Mail(
         to=to,
@@ -162,7 +144,7 @@ def razbor_ready_mail(
             site,
             "Ваш разбор готов",
             body,
-            "Если письмо пришло по ошибке — просто удалите его.",
+            "Если письмо пришло по ошибке, просто удалите его.",
         ),
         attachments=(
             MailAttachment(

@@ -392,10 +392,9 @@ def test_login_code_mail_has_branded_html() -> None:
     assert mail.subject == "Код входа в MyFace Style: 369124"
     assert "369124" in mail.text
     assert mail.html is not None
-    for d in "369124":
-        assert f">{d}</div>" in mail.html
-    assert "https://myfacestyle.ru/mail/logo.png" in mail.html
+    assert ">369124</div>" in mail.html  # одной строкой, чтобы код копировался целиком
+    assert "https://myfacestyle.ru/mail/logo-light.png" in mail.html
     assert "Videograph" not in mail.html + mail.text + mail.subject
-    assert "#fff6ee" in mail.html  # Поп v2 paper
+    assert "#1a0a14" in mail.html  # тёмный фон
     assert "#ff3d7f" in mail.html  # accent
     assert "my video" not in (mail.html or "").lower()
