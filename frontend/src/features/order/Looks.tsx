@@ -46,9 +46,10 @@ export function masterPhrase(look: Obj): string {
   const s = obj(look.shade);
   const level = num(s.level);
   const cut = text(obj(look.cut).name).toLowerCase();
+  const cutPart = cut.includes("стрижка") ? cut : `стрижка ${cut}`;
   return `${text(obj(look.technique).name)} на базе оттенка «${text(s.name)}»${
     level === null ? "" : ` (уровень ${level})`
-  }, стрижка ${cut}.`;
+  }, ${cutPart}.`;
 }
 
 const sentence = (...parts: unknown[]) =>

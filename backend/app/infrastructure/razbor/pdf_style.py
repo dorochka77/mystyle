@@ -155,3 +155,53 @@ def makeup_page(report: dict[str, Any], page: int, total: int) -> str:
 <div class="fc"><img src="{_svg_uri(face_svg(shape, mk))}"><div>{place}</div></div></div></div>
 <div class="ml">{looks}</div>
 <p class="note">Оттенки ориентировочные: на экране и в печати цвет может отличаться, подбирай вживую при дневном свете. Страница {page} из {total}.</p></section>"""
+
+
+def care_face_svg(shape: str) -> str:
+    """Мужское лицо в том же линейном стиле, что схема макияжа. Номера зон внутри контура."""
+    d = _FACE.get(shape, _FACE["oval"])
+    lab = 'font-family="Montserrat" font-weight="700" font-size="9" fill="#1b1320"'
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">
+<path d="M22 62 C22 28 40 12 60 12 C82 12 100 30 98 64 C90 46 78 38 60 36 C42 38 30 48 22 62 Z" fill="#3c2a22" stroke="{INK}" stroke-width="2"/>
+<path d="{d}" fill="#F1D2B8" stroke="{INK}" stroke-width="2.5"/>
+<path d="M24 58 C28 30 42 16 60 16 C80 16 94 32 96 58 C86 42 74 34 60 34 C46 34 34 42 24 58 Z" fill="#3c2a22" stroke="{INK}" stroke-width="1.6"/>
+<path d="M32 58 Q42 50 52 56" stroke="#5a3d2c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+<path d="M68 56 Q78 50 88 58" stroke="#5a3d2c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+<ellipse cx="43" cy="68" rx="7" ry="3.6" fill="#6b5344"/><ellipse cx="77" cy="68" rx="7" ry="3.6" fill="#6b5344"/>
+<path d="M56 78 Q60 92 64 78" fill="none" stroke="#c9a48c" stroke-width="1.6"/>
+<path d="M50 108 Q60 114 70 108" fill="none" stroke="#b5796c" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M28 96 Q34 124 60 132 Q86 124 92 96" fill="#c4a48a" opacity=".45"/>
+<text x="56" y="48" {lab}>1</text><text x="24" y="92" {lab}>2</text><text x="88" y="104" {lab}>3</text><text x="57" y="126" {lab}>4</text></svg>"""
+
+
+def care_page(report: dict[str, Any], page: int, total: int) -> str:
+    care = report.get("care")
+    if not isinstance(care, dict) or not care.get("steps"):
+        return ""
+    face = report.get("face_shape") if isinstance(report.get("face_shape"), dict) else {}
+    shape = str(face.get("id", "oval")) if isinstance(face, dict) else "oval"
+    steps = "".join(
+        f'<div class="zr"><div><b>{_e(z.get("name"))}</b><small>{_e(z.get("note"))}</small></div></div>'
+        for z in care.get("steps") or []
+        if isinstance(z, dict)
+    )
+    place = "".join(
+        f"<p><b>{n}. {_e(p.get('name'))}:</b> {_e(p.get('text'))}</p>"
+        for n, p in enumerate(care.get("placement") or [], 1)
+        if isinstance(p, dict)
+    )
+    routines = "".join(
+        f'<div class="oc"><h3>{_e(lk.get("title"))}</h3><ol>'
+        + "".join(f"<li>{_e(step)}</li>" for step in lk.get("steps") or [])
+        + "</ol></div>"
+        for lk in care.get("routines") or []
+        if isinstance(lk, dict)
+    )
+    name = _e(str(face.get("name", "")).lower()) if isinstance(face, dict) else ""
+    return f"""<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Уход за лицом</h1>
+<p class="sub" style="margin-bottom:4mm">Шаги под твой цветотип и схема зон под форму лица.</p>
+<div class="mz"><div class="l"><h2>Твои шаги</h2>{steps}</div>
+<div class="r"><h2>Зоны ухода</h2><p class="sub" style="font-size:8.5pt;margin-bottom:2mm">Форма лица: {name}. {_e(care.get("goal"))}</p>
+<div class="fc"><img src="{_svg_uri(care_face_svg(shape))}"><div>{place}</div></div></div></div>
+<div class="ml">{routines}</div>
+<p class="note">Рекомендации по уходу, не назначение врача. Страница {page} из {total}.</p></section>"""

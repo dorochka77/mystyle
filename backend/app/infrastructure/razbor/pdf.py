@@ -11,7 +11,7 @@ from PIL import Image
 
 from app.infrastructure.razbor.pdf_looks import build_looks_html
 from app.infrastructure.razbor.pdf_style import CSS as STYLE_CSS
-from app.infrastructure.razbor.pdf_style import makeup_page, outfits_page
+from app.infrastructure.razbor.pdf_style import care_page, makeup_page, outfits_page
 
 _FONTS = Path(__file__).parent / "pdf_fonts"
 
@@ -231,7 +231,7 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
         else ""
     )
     last = 4 if looks else 3
-    extra = [f for f in (outfits_page, makeup_page) if f(report, 0, 0)]
+    extra = [f for f in (outfits_page, makeup_page, care_page) if f(report, 0, 0)]
     total = last + len(extra)
     extra_pages = "".join(f(report, last + i + 1, total) for i, f in enumerate(extra))
     looks_page = (
@@ -251,7 +251,7 @@ def build_html(report: dict[str, Any], photo: bytes, images: dict[str, bytes]) -
 <div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(str(color.get("signs", "")).rstrip("."))}.</div></div></div>
 <h2 style="margin-top:8mm">Твоя палитра</h2><div class="sws">{_swatches(_items(color.get("palette")))}</div>
 <h2 style="margin-top:4mm">С этими цветами будь осторожнее</h2><div class="sws">{_swatches(_items(color.get("avoid")))}</div>
-<p class="sub" style="margin-top:2mm;font-size:9pt">Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.</p>
+<p class="sub" style="margin-top:2mm;font-size:9pt">{'Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры.' if male else 'Это не запрет: рядом с лицом такие оттенки могут сделать кожу чуть тусклее. Носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.'}</p>
 <p class="note">{foot} Страница 1 из {total}.</p></section>
 <section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>{cut_title}</h1><p class="sub" style="margin-bottom:5mm">Подобраны под твою форму лица и показаны на твоём лице.</p><div class="{cut_class}">{cut_figs}</div>{avoid_html}{beard_block}<p class="note">Страница 2 из {total}.</p></section>
 {looks_page}<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Оттенки и одежда</h1><h2>Три оттенка волос</h2>{shades_html}

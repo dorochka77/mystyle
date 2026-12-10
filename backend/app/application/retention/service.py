@@ -9,7 +9,7 @@ from app.domain.generation.entities import TemplateRun
 from app.domain.orders.entities import Order
 from app.domain.photos.entities import Photo
 from app.domain.photos.keys import frame_key
-from app.domain.razbor.entities import PDF_CACHE, PDF_CACHE_LEGACY, PORTRAIT
+from app.domain.razbor.entities import PDF_CACHE, PDF_CACHE_LEGACY, PDF_CACHE_PREVIOUS, PORTRAIT
 from app.domain.retention.policy import (
     CHALLENGE_KEEP,
     DONE,
@@ -191,6 +191,7 @@ def razbor_files(order_id: uuid.UUID, image_keys: dict[str, str] | None) -> list
         f"{base}/{PORTRAIT}.jpg",
         f"{base}/{PDF_CACHE}",
         f"{base}/{PDF_CACHE_LEGACY}",
+        f"{base}/{PDF_CACHE_PREVIOUS}",
     ]
 
 

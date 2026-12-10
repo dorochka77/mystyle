@@ -8,7 +8,7 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
-from app.infrastructure.razbor.pdf_style import makeup_page
+from app.infrastructure.razbor.pdf_style import care_page, makeup_page
 
 DARKEN = {"color_drenching", "tone_on_tone", "tortoiseshell"}
 
@@ -99,7 +99,9 @@ def too_light(look: dict[str, Any], native: object) -> bool:
 def master(look: dict[str, Any]) -> str:
     s, t, c = _d(look.get("shade")), _d(look.get("technique")), _d(look.get("cut"))
     level = f" (уровень {s['level']})" if isinstance(s.get("level"), int) else ""
-    return f"{t.get('name', '')} на базе оттенка «{s.get('name', '')}»{level}, стрижка {str(c.get('name', '')).lower()}."
+    cut = str(c.get("name", "")).lower()
+    cut_part = cut if "стрижка" in cut else f"стрижка {cut}"
+    return f"{t.get('name', '')} на базе оттенка «{s.get('name', '')}»{level}, {cut_part}."
 
 
 def _look(
@@ -161,7 +163,7 @@ def build_looks_html(
         for k in range(0, len(thumbs), 3)
     )
     pairs = [looks[k : k + 2] for k in range(0, len(looks), 2)]
-    mk = makeup_page(report, 0, 0)
+    mk = makeup_page(report, 0, 0) or care_page(report, 0, 0)
     total = 2 + len(pairs) + (1 if mk else 0)
     logo = '<div class="logo">MyFace<i>/</i>Style</div>'
     foot = "Рекомендации по фото, не гарантия и не услуга салона. Картинки созданы нейросетью."
@@ -174,13 +176,21 @@ def build_looks_html(
         + f'<p class="note">Страница {n + 3} из {total}.</p></section>'
         for n, pair in enumerate(pairs)
     )
+    male = report.get("gender") == "male"
     details = [
         ("Вырезы", ", ".join(x for x in cl.get("necklines") or [] if isinstance(x, str))),
-        ("Серьги", ", ".join(x for x in cl.get("earrings") or [] if isinstance(x, str))),
+        (
+            "Аксессуары" if male else "Серьги",
+            ", ".join(
+                x
+                for x in (cl.get("accessories") if male else cl.get("earrings")) or []
+                if isinstance(x, str)
+            ),
+        ),
         ("Оправы", ", ".join(x for x in cl.get("glasses") or [] if isinstance(x, str))),
     ]
     det = " ".join(f"<b>{n}:</b> {_e(v)}." for n, v in details if v)
-    mk_html = makeup_page(report, total, total) if mk else ""
+    mk_html = (makeup_page(report, total, total) or care_page(report, total, total)) if mk else ""
     n = len(looks)
     count = f"{n} образов, подобранных под тебя" if n >= 5 else "образы, подобранные под тебя"
     return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyFace Style: разбор</title>
@@ -193,6 +203,6 @@ def build_looks_html(
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{_join(face.get("signs") or face.get("note"), face.get("hair_rule"))}</div></div>
 <h2>Твоя палитра</h2><div class="sws">{_sw(_items(color.get("palette")))}</div>
 <h2 style="margin-top:3mm">С этими цветами будь осторожнее</h2><div class="sws">{_sw(_items(color.get("avoid")))}</div>
-<p class="sub" style="font-size:9pt">Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.</p>
+<p class="sub" style="font-size:9pt">{'Это не запрет: носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры.' if male else 'Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры.'}</p>
 <p style="margin-top:4mm">{det}</p><p class="note">Страница 2 из {total}.</p></section>
 {look_pages}{mk_html}</body></html>"""

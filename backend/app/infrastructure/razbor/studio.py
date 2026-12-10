@@ -44,7 +44,32 @@ OUTFITS: list[tuple[str, str]] = [
     ("a structured blazer with a V neckline", "navy"),
 ]
 
+# Мужская одежда такая же спокойная: разные вещи, без принтов, волосы главные.
+MEN_OUTFITS: list[tuple[str, str]] = [
+    ("a fine knit crew-neck sweater", "#E7D7C3"),
+    ("a plain oxford shirt with an open collar", "#F4EFE6"),
+    ("a lightweight overshirt", "navy"),
+    ("a plain crew-neck t-shirt", "#2C2C2C"),
+    ("a knit polo", "#C4A484"),
+    ("a casual unstructured blazer over a plain t-shirt", "#4A4A4C"),
+    ("a fine merino crew-neck", "#6B4A38"),
+    ("a plain henley", "#D9CBBA"),
+]
+
 DARKEN = {"color_drenching", "tone_on_tone", "tortoiseshell"}
+
+# Восемь мужских образов: короткие, средние и длинные стрижки вперемешку, а не только короткие.
+_LENGTH_ORDER = ("short", "medium", "long", "short", "medium", "long", "short", "medium")
+_LENGTH_QUOTA = {"short": 3, "medium": 3, "long": 2}
+# Средняя длина, которая правда длиннее короткой стрижки, а не объём на макушке.
+_MEDIUM_FIRST = (
+    "m_medium_flow",
+    "m_surfer",
+    "m_messy_fringe",
+    "m_bro_flow",
+    "m_curly_medium",
+    "m_quiff",
+)
 
 
 def _prefs(shade: dict[str, Any]) -> list[str]:
@@ -81,16 +106,72 @@ def combos(
     return out
 
 
+def mix_men_cuts(
+    picked: list[dict[str, Any]], catalog: list[dict[str, Any]], shape_id: str
+) -> list[dict[str, Any]]:
+    """До восьми мужских стрижек под форму лица: рекомендованные плюс средние и длинные."""
+    fitting = [
+        c
+        for c in catalog
+        if shape_id in (c.get("fits_face_shapes") or [])
+        and shape_id not in (c.get("avoid_face_shapes") or [])
+    ]
+    buckets: dict[str, list[dict[str, Any]]] = {"short": [], "medium": [], "long": []}
+    seen: set[str] = set()
+
+    def push(cut: dict[str, Any]) -> None:
+        cid = str(cut.get("id", ""))
+        if not cid or cid in seen:
+            return
+        seen.add(cid)
+        length = str(cut.get("length") or "short")
+        buckets.setdefault(length, []).append(cut)
+
+    for cut in picked:
+        push(cut)
+    rank = {cid: i for i, cid in enumerate(_MEDIUM_FIRST)}
+    fitting = sorted(fitting, key=lambda c: rank.get(str(c.get("id")), len(rank)))
+    for cut in fitting:
+        push(cut)
+    chosen: list[dict[str, Any]] = []
+    for length, quota in _LENGTH_QUOTA.items():
+        chosen.extend(buckets.get(length, [])[:quota])
+    if len(chosen) < LOOKS:
+        for cut in fitting + picked:
+            if cut not in chosen:
+                chosen.append(cut)
+            if len(chosen) >= LOOKS:
+                break
+    groups = {
+        length: [c for c in chosen if str(c.get("length") or "short") == length]
+        for length in ("short", "medium", "long")
+    }
+    index = {length: 0 for length in groups}
+    out: list[dict[str, Any]] = []
+    for length in _LENGTH_ORDER:
+        group = groups[length]
+        if index[length] < len(group):
+            out.append(group[index[length]])
+            index[length] += 1
+    for cut in chosen:
+        if cut not in out:
+            out.append(cut)
+    return out[:LOOKS] or picked
+
+
 def looks(
-    shades: list[dict[str, Any]], cuts: list[dict[str, Any]], navy: str
+    shades: list[dict[str, Any]],
+    cuts: list[dict[str, Any]],
+    navy: str,
+    male: bool = False,
 ) -> list[dict[str, Any]]:
     """Образы для отчёта: стрижки по кругу, к каждому оттенку своя техника и нейтральная одежда."""
     out = []
+    wardrobe = MEN_OUTFITS if male else OUTFITS
     for i, (s, t) in enumerate(combos(shades)):
         cut = cuts[i % len(cuts)]
-        style, color = OUTFITS[i % len(OUTFITS)]
-        out.append(
-            {
+        style, color = wardrobe[i % len(wardrobe)]
+        look: dict[str, Any] = {
                 "key": f"studio_{i + 1}",
                 "cut": {
                     "id": cut["id"],
@@ -108,17 +189,41 @@ def looks(
                 },
                 "technique": {"id": t["id"], "name": t["name_ru"], "note": t["note"]},
                 "outfit": {"style": style, "hex": navy if color == "navy" else color},
+                "gender": "male" if male else "female",
             }
-        )
+        out.append(look)
     return out
 
 
 def _words(slug: str) -> str:
-    return slug.replace("_", " ")
+    return slug.removeprefix("m_").replace("_", " ")
 
 
 def prompt(look: dict[str, Any]) -> str:
     cut, shade, tech, outfit = look["cut"], look["shade"], look["technique"], look["outfit"]
+    hair = (
+        f"Hairstyle: {_words(cut['id'])}, {cut['length']} length. "
+        f"{cut['description']} Base hair colour at the root: {_words(shade['id'])} "
+        f"({shade['hex']}). Colouring: {STRONG.get(tech['id'], tech['id'])}. "
+    )
+    if look.get("gender") == "male":
+        return (
+            "Create a professional studio portrait of the same man from the photo. "
+            "Keep his identity exactly: same face shape, facial features, eyes, nose, lips, skin "
+            "tone, age and natural skin texture. No beautifying, no face slimming, no plastic "
+            "skin. "
+            "Clean natural skin, no makeup. Do not add a beard; keep only the facial hair already "
+            "visible in the photo. Relaxed confident expression, slight closed-mouth smile. "
+            + hair
+            + "Make the haircut clearly different from the photo when the described length is "
+            "medium or long: show that length and shape, not a buzz cut. Salon finish: healthy "
+            "hair, natural texture, no wig look, no frizz. "
+            f"Outfit: {outfit['style']}, colour {outfit['hex']}, plain men's clothing, no logos, "
+            "no patterns. No earrings, no necklace. Keep his body shape and proportions. "
+            "Replace the room: light warm grey seamless studio background, no wallpaper, no sofa, "
+            "warm soft diffused light, chest-up framing, facing the camera. "
+            "Photorealistic, real photo shoot, not AI art."
+        )
     return (
         "Create a professional studio beauty portrait of the same woman from the photo. "
         "Keep her identity exactly: same face shape, facial features, eyes, nose, lips, skin "

@@ -162,23 +162,14 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         "hair_level": res.get("hair_level"),
         "clothing": a["clothing"],
     }
-    if not male:
-        looks = _studio_looks(res, ctype, picked, [cuts[h["id"]] for h in a["haircuts"]])
-        report["looks"] = looks
-        jobs = [DrawJob(lk["key"], studio.prompt(lk)) for lk in looks]
-        return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
-    jobs = [DrawJob(f"cut_{h['id']}", cut_prompt(cuts[h["id"]], male)) for h in a["haircuts"]]
-    jobs += [DrawJob(f"beard_{b['id']}", beard_prompt(beards[b["id"]])) for b in beard_list]
-    jobs += [
-        DrawJob(
-            look_key(h["id"], c["id"]),
-            recolor_prompt(colors[c["id"]], male, t),
-            base=f"cut_{h['id']}",
-            fallback=look_prompt(cuts[h["id"]], colors[c["id"]], male, t),
-        )
-        for c, t in zip(a["hair_colors"], techs, strict=True)
-        for h in a["haircuts"]
-    ]
+    model_cuts = [cuts[h["id"]] for h in a["haircuts"]]
+    if male:
+        shape_id = str(a["face_shape"].get("id", ""))
+        men = _catalog("haircuts-men.json")
+        model_cuts = studio.mix_men_cuts(model_cuts, men, shape_id)
+    looks = _studio_looks(res, ctype, picked, model_cuts, male=male)
+    report["looks"] = looks
+    jobs = [DrawJob(lk["key"], studio.prompt(lk)) for lk in looks]
     return Analysis(report=report, jobs=jobs, cost_kopecks=cost_kopecks)
 
 
@@ -187,6 +178,7 @@ def _studio_looks(
     ctype: dict[str, Any],
     picked: list[dict[str, Any]],
     cuts: list[dict[str, Any]],
+    male: bool = False,
 ) -> list[dict[str, Any]]:
     """Восемь образов: три оттенка от модели, остальные из списка подходящих по уровню."""
     level = res.get("hair_level")
@@ -196,7 +188,7 @@ def _studio_looks(
         have = {c["id"] for c in picked}
         rest = [c for c in sorted(listed, key=lambda c: -c["level"]) if c["id"] not in have]
     navy = next((c["hex"] for c in ctype["palette"] if "сини" in c["name_ru"].lower()), "#1F2E4A")
-    return studio.looks(picked + rest, cuts, navy)
+    return studio.looks(picked + rest, cuts, navy, male=male)
 
 
 def _who(male: bool) -> str:

@@ -2,7 +2,7 @@
 import { razborImageUrl, razborPdfUrl, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
 import { Looks } from "@/features/order/Looks";
-import { Makeup, Outfits } from "@/features/order/StyleBlocks";
+import { Care, Makeup, Outfits } from "@/features/order/StyleBlocks";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
@@ -62,7 +62,9 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
   const avoidCuts = list(r.haircuts_avoid);
   const necklines = strings(clothing.necklines);
   const earrings = strings(clothing.earrings);
+  const accessories = strings(clothing.accessories);
   const glasses = strings(clothing.glasses);
+  const male = text(r.gender) === "male";
 
   return (
     <article className="mt-5 razbor-print">
@@ -100,7 +102,7 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
           <p className="mt-3 text-sm text-muted">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
         )}
         {text(color.metals) && <p className="mt-2 text-sm">Металлы: {text(color.metals)}</p>}
-        {text(color.makeup) && <p className="mt-2 text-sm">Макияж: {text(color.makeup)}</p>}
+        {!male && text(color.makeup) && <p className="mt-2 text-sm">Макияж: {text(color.makeup)}</p>}
       </Section>
 
       {studio && (
@@ -182,8 +184,9 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
 
       {!studio && <Outfits outfits={r.outfits} />}
       <Makeup makeup={r.makeup} faceShape={r.face_shape} />
+      <Care care={r.care} faceShape={r.face_shape} />
 
-      {(necklines.length > 0 || earrings.length > 0 || glasses.length > 0) && (
+      {(necklines.length > 0 || earrings.length > 0 || accessories.length > 0 || glasses.length > 0) && (
         <Section title="Одежда и аксессуары">
           <dl className="mt-3 space-y-2 text-sm">
             {necklines.length > 0 && (
@@ -191,6 +194,9 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
             )}
             {earrings.length > 0 && (
               <div><dt className="inline font-semibold">Серьги: </dt><dd className="inline">{earrings.join(", ")}</dd></div>
+            )}
+            {accessories.length > 0 && (
+              <div><dt className="inline font-semibold">Аксессуары: </dt><dd className="inline">{accessories.join(", ")}</dd></div>
             )}
             {glasses.length > 0 && (
               <div><dt className="inline font-semibold">Очки: </dt><dd className="inline">{glasses.join(", ")}</dd></div>

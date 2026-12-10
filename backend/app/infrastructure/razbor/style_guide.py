@@ -4,6 +4,8 @@
 """
 
 import json
+import re
+from copy import deepcopy
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -146,6 +148,170 @@ def makeup(type_id: str, shape_id: str) -> dict[str, Any] | None:
     return {"shades": shades, "goal": shape["goal"], "placement": place, "looks": looks}
 
 
+
+SHAPE_IN_TEXT = {
+    "oval": "для овального лица",
+    "round": "для круглого лица",
+    "square": "для квадратного лица",
+    "heart": "для сердцевидного лица",
+    "diamond": "для ромбовидного лица",
+    "oblong": "для вытянутого лица",
+}
+COLOR_IN_TEXT = {
+    "light_spring": "светлой весны",
+    "warm_spring": "тёплой весны",
+    "bright_spring": "яркой весны",
+    "light_summer": "светлого лета",
+    "cool_summer": "холодного лета",
+    "soft_summer": "мягкого лета",
+    "soft_autumn": "мягкой осени",
+    "warm_autumn": "тёплой осени",
+    "deep_autumn": "тёмной осени",
+    "deep_winter": "тёмной зимы",
+    "cool_winter": "холодной зимы",
+    "bright_winter": "яркой зимы",
+}
+CLOTHING_RU = {
+    "v_neck": "V-образный вырез",
+    "collared_shirt": "рубашка с воротником",
+    "aviator": "авиаторы",
+    "round": "круглые очки",
+    "leather_watch": "часы на кожаном ремешке",
+    "scarf": "шарф",
+    "crew_neck": "круглый вырез",
+    "turtleneck": "водолазка",
+    "square_neck": "квадратный вырез",
+    "boat_neck": "вырез «лодочка»",
+}
+
+CARE_GOALS = {
+    "oval": "Чистая линия роста и аккуратная челюсть собирают лицо.",
+    "round": "Короткие виски и чёткая линия челюсти вытягивают лицо.",
+    "square": "Мягкий уход без жёсткого контура, челюсть не подчёркиваем.",
+    "heart": "Аккуратные виски и спокойная линия у подбородка уравновешивают лоб.",
+    "diamond": "Мягкая линия роста и ухоженные скулы, без резких углов.",
+    "oblong": "Не удлиняй лицо бородой: короткая щетина по челюсти.",
+}
+
+
+def _replace_ids(text: str, mapping: dict[str, str]) -> str:
+    for key, ru in sorted(mapping.items(), key=lambda kv: -len(kv[0])):
+        text = re.sub(rf"\b{re.escape(key)}\b", ru, text)
+    return text
+
+
+def _ru_reason(text: object) -> str:
+    if not isinstance(text, str):
+        return ""
+    return _replace_ids(_replace_ids(text, COLOR_IN_TEXT), SHAPE_IN_TEXT)
+
+
+def _ru_clothing(values: object) -> list[str]:
+    if not isinstance(values, list):
+        return []
+    out = []
+    for item in values:
+        if not isinstance(item, str):
+            continue
+        out.append(CLOTHING_RU.get(item, item))
+    return out
+
+
+def care(type_id: str, shape_id: str, color_name: str) -> dict[str, Any]:
+    """Уход за лицом вместо гайда по макияжу: шаги, зоны на схеме лица, утро, вечер, неделя."""
+    undertone = ""
+    if "осен" in color_name.lower() or "весн" in color_name.lower():
+        undertone = "тёплая"
+    elif "лет" in color_name.lower() or "зим" in color_name.lower():
+        undertone = "прохладная"
+    moist = "Лёгкий крем."
+    if undertone == "тёплая":
+        moist = f"Лёгкий крем. Кожа {color_name.lower()} тёплая, пересушенная выглядит тускло."
+    elif undertone == "прохладная":
+        moist = f"Лёгкий крем. У {color_name.lower()} кожа спокойная, пересушенная выглядит серой."
+    steps = [
+        {
+            "id": "cleanse",
+            "name": "Очищение",
+            "note": "Мягкий гель без сульфатов, утром и вечером. Не до скрипа.",
+        },
+        {"id": "moist", "name": "Увлажнение", "note": moist},
+        {"id": "spf", "name": "Защита", "note": "SPF 30 каждый день, даже если пасмурно."},
+        {
+            "id": "shave",
+            "name": "После бритья",
+            "note": "Бальзам без спирта. Спиртовой лосьон сушит кожу.",
+        },
+        {
+            "id": "brows",
+            "name": "Брови и виски",
+            "note": "Убери лишнее между бровями и подровняй виски.",
+        },
+    ]
+    placement = [
+        {"name": "Линия роста", "text": "Ровный край волос и аккуратные виски."},
+        {"name": "Щёки", "text": "Увлажняющий крем, без ежедневного скраба."},
+        {"name": "Зона бритья", "text": "После бритья бальзам без спирта."},
+        {"name": "Челюсть", "text": "Если носишь бороду, короткая щетина по контуру."},
+    ]
+    routines = [
+        {
+            "id": "morning",
+            "title": "Утро",
+            "steps": [
+                "Умойся мягким гелем.",
+                "Лёгкий увлажняющий крем.",
+                "SPF 30.",
+                "Причеши брови.",
+            ],
+        },
+        {
+            "id": "evening",
+            "title": "Вечер",
+            "steps": [
+                "Смой SPF и пыль.",
+                "Крем чуть плотнее утреннего.",
+                "Если брился, бальзам без спирта.",
+            ],
+        },
+        {
+            "id": "week",
+            "title": "Раз в неделю",
+            "steps": [
+                "Мягкий пилинг один раз.",
+                "Подровняй виски и линию роста.",
+                "Проверь, не сушит ли кожу текущее средство.",
+            ],
+        },
+    ]
+    return {
+        "steps": steps,
+        "goal": CARE_GOALS.get(shape_id, CARE_GOALS["oval"]),
+        "placement": placement,
+        "routines": routines,
+    }
+
+
+def russianize(report: dict[str, Any]) -> dict[str, Any]:
+    """Английские id в причинах и одежде заменяем русскими словами. Старые отчёты тоже."""
+    out = deepcopy(report)
+    for key in ("haircuts", "haircuts_avoid", "hair_colors", "beards"):
+        items = out.get(key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if isinstance(item, dict) and isinstance(item.get("reason"), str):
+                item["reason"] = _ru_reason(item["reason"])
+    clothing = out.get("clothing")
+    if isinstance(clothing, dict):
+        clothing = dict(clothing)
+        for key in ("necklines", "glasses", "earrings", "accessories"):
+            if key in clothing:
+                clothing[key] = _ru_clothing(clothing.get(key))
+        out["clothing"] = clothing
+    return out
+
+
 def with_style_guide(report: dict[str, Any]) -> dict[str, Any]:
     """Копия отчёта с образами и макияжем. Если цветотип неизвестен, отчёт не меняется."""
     color = report.get("color_type")
@@ -153,12 +319,15 @@ def with_style_guide(report: dict[str, Any]) -> dict[str, Any]:
     type_id = color.get("id") if isinstance(color, dict) else None
     types = {c["id"]: c for c in _json("color-types.json")}
     if not isinstance(type_id, str) or type_id not in types:
-        return report
+        return russianize(report)
     shape_id = face.get("id") if isinstance(face, dict) else ""
-    out = dict(report)
+    out = russianize(report)
     out["outfits"] = outfits(types[type_id])
-    if report.get("gender") != "male":
-        mk = makeup(type_id, shape_id if isinstance(shape_id, str) else "")
+    shape = shape_id if isinstance(shape_id, str) else ""
+    if report.get("gender") == "male":
+        out["care"] = care(type_id, shape, str(types[type_id].get("name_ru", "")))
+    else:
+        mk = makeup(type_id, shape)
         if mk:
             out["makeup"] = mk
     return out
