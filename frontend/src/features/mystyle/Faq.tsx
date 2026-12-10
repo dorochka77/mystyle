@@ -63,7 +63,6 @@ export function StructuredData() {
       url: SITE_URL,
       provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
       areaServed: "RU",
-      offers: { "@type": "Offer", price: "199", priceCurrency: "RUB", url: SITE_URL },
     },
     {
       "@context": "https://schema.org",

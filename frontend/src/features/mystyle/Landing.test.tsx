@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { Landing, RAZBOR_PATH } from "@/features/mystyle/Landing";
 
-test("лендинг временно показывает 199 ₽ для модерации Robokassa и ведёт на загрузку фото", () => {
+test("лендинг ведёт на загрузку фото, а цена есть только в ответе FAQ", () => {
   render(<Landing />);
   const title = screen.getByRole("heading", { level: 1 });
   expect(title).toHaveTextContent(/какие стрижки/i);
@@ -13,7 +13,9 @@ test("лендинг временно показывает 199 ₽ для мод
   expect(title.closest("section")?.className).toMatch(/lg:grid-cols-hero/);
   const cta = screen.getByRole("link", { name: /Сделать разбор/ });
   expect(cta.getAttribute("href")).toBe(RAZBOR_PATH);
-  expect(screen.getAllByText(/199/).length).toBeGreaterThanOrEqual(1);
+  const prices = screen.getAllByText(/199/);
+  expect(prices).toHaveLength(1);
+  expect(prices[0]?.closest("details")).toBeTruthy();
   expect(screen.getByRole("heading", { name: /Так выглядит разбор/ })).toBeTruthy();
   expect(document.querySelectorAll("img").length).toBeGreaterThanOrEqual(10);
   expect(screen.getByLabelText("Сетка образов").querySelectorAll("img")).toHaveLength(9);
