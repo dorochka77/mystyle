@@ -152,8 +152,8 @@ bash verify/run.sh
 - На `213.139.209.180` (там бот прачки, слабый сервер) MyStyle не деплоить.
 
 **Режим:**
-- `FREE_RAZBOR` включён: разбор без почты и без оплаты, лимит 10 в сутки. После подключения Robokassa этот режим выключаем.
-- ЮKassa не используем. Оплата через Robokassa (ООО «РОБОКАССА»). В коде — провайдер Robokassa и ResultURL `/api/payments/robokassa/result`. Ключи `ROBOKASSA_*` в `.env` пока пустые (магазин заводится у Jaja); до ключей и выключения `FREE_RAZBOR` оплата не живая.
+- `FREE_RAZBOR` на стенде выключен 10.12, чтобы можно было пройти тестовую оплату Robokassa. Тестовые Пароль#1 и Пароль#2 записаны в `.env` стенда, `ROBOKASSA_TEST_MODE=true`, идентификатор магазина `myfacestyle`. Боевые пароли не ставили.
+- ЮKassa не используем. Оплата через Robokassa (ООО «РОБОКАССА»). В коде — провайдер Robokassa и ResultURL `/api/payments/robokassa/result`. 10.12 тестовая оплата упала: ссылка Robokassa с чеком длиннее `confirmation_url varchar(500)`, `POST /api/orders` отвечает 500. Исправление: колонка `confirmation_url` становится `text` (миграция 0045).
 - HTTPS на `myfacestyle.ru` включён (Caddy 80/443). `PUBLIC_URL=https://myfacestyle.ru`, `S3_PUBLIC_URL=https://myfacestyle.ru`.
 - Исходящий SMTP с VPS открыт Aeza. Почта — Yandex Cloud Postbox (`postbox.cloud.yandex.net:465` ssl). После успеха разбора уходит письмо с PDF. Ключ API в vault; в `.env` на стенде — `SMTP_*` / `MAIL_FROM`.
 - В `.env` `GENERATION_PROVIDER=routerai`, ключ на месте: анализ, картинки и нейронка пожеланий боевые. Один тестовый разбор стоит около 16 ₽. Модуль чеков «Мой налог» в коде не подключаем: чеки НПД идут через Robokassa автоматически.
@@ -226,7 +226,7 @@ git archive HEAD | ssh -i <ключ> -o BatchMode=yes root@82.148.240.151 \
 
 ## 11. Что дальше (открыто)
 
-1. **Robokassa**: код в ветке `robokassa-pay` (тест-режим). На лендинге временно видна цена 199 ₽ для модерации — снять после подтверждения магазина. Нужны магазин, ключи в `.env`, ResultURL в кабинете на `https://myfacestyle.ru/api/payments/robokassa/result`, потом выключить `FREE_RAZBOR`.
+1. **Robokassa**: тестовый магазин подключён на стенде 10.12 (`myfacestyle`, тестовые пароли, `IsTest=1`). Оплата не открывается из-за длины `confirmation_url`. Миграция 0045 расширяет колонку до `text`. После успешного теста боевые пароли — отдельно, тоже после «да». На лендинге временно видна цена 199 ₽ для модерации.
 2. **Почта**: Postbox + письмо с PDF. Шаблоны в теме «Поп v2» (`mail.py`, логотип `frontend/public/mail/logo.png`). Письмо «разбор готов» — PDF во вложении главный, сайт запасной. Обращения: `hello@myfacestyle.ru`. SMTP на стенде заполнен. FREE_RAZBOR без user_id письмо не шлёт.
 3. **РКН**: два уведомления, отправляет Jaja.
 4. Решить, добавлять ли 1-2 смелых окрашивания среди 8 образов.

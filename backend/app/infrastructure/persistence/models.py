@@ -255,7 +255,7 @@ class PaymentAttempt(Base, entities_payments.PaymentAttempt):
     amount_kopecks: Mapped[int] = mapped_column(Integer, nullable=False)
     # created → pending → succeeded | canceled; unknown — сеть оборвалась, нужна сверка
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="created")
-    confirmation_url: Mapped[str | None] = mapped_column(String(500))
+    confirmation_url: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
