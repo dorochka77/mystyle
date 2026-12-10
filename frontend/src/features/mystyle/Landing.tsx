@@ -1,4 +1,5 @@
 import { SiteFooter, SiteHeader } from "@/features/site/SiteMenu";
+import { Faq, StructuredData } from "@/features/mystyle/Faq";
 import { HeroCollage, SampleReport } from "@/features/mystyle/Sample";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
@@ -85,9 +86,12 @@ export function Landing() {
             </a>
           </div>
         </section>
+
+        <Faq />
       </main>
 
       <SiteFooter />
+      <StructuredData />
     </div>
   );
 }

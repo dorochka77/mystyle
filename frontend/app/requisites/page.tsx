@@ -3,6 +3,7 @@ import { LegalPage, Req } from "@/features/legal/LegalPage";
 import { OPERATOR } from "@/features/legal/legal";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/requisites" },
   title: "Реквизиты — MyFace Style",
 };
 

@@ -5,6 +5,7 @@ import { YM_ID } from "@/features/analytics/metrika";
 import { strongLink } from "@/shared/ui/styles";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/cookies" },
   title: "Политика cookie — MyFace Style",
 };
 

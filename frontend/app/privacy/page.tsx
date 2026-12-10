@@ -4,6 +4,7 @@ import { LegalPage, OperatorLine, Req } from "@/features/legal/LegalPage";
 import { OPERATOR } from "@/features/legal/legal";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Политика конфиденциальности — MyFace Style",
 };
 

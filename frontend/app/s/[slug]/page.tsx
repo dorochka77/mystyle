@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductFlow } from "@/features/order/ProductFlow";
 import { fetchProduct } from "@/features/catalog/api";
 import { Logo } from "@/shared/ui/Logo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Загрузить фото для разбора — MyFace Style",
+  robots: { index: false, follow: true },
+};
 
 export default async function ProductPage({
   params,

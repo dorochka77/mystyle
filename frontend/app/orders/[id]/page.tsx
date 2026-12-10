@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { OrderStatus } from "@/features/order/OrderStatus";
+
+export const metadata: Metadata = { title: "Заказ — MyFace Style", robots: { index: false, follow: false } };
 
 export const dynamic = "force-dynamic";
 

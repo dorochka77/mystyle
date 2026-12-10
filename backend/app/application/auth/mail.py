@@ -1,7 +1,8 @@
 """Mail values, templates and sending port.
 
-Письма тёмные, с розовым акцентом и Montserrat, цвета инлайном:
-почтовые клиенты не знают наших CSS-переменных.
+Письма в цветах сайта (frontend/app/globals.css): светлый paper, белая карточка,
+ink-текст, розовый акцент, жёлтая плашка кода. Тонкие рамки без теней, чтобы
+тёмная тема почты не ломала вёрстку. Цвета инлайном: почта не знает CSS-переменных.
 """
 
 from dataclasses import dataclass
@@ -11,14 +12,12 @@ from typing import Protocol
 BRAND = "MyFace Style"
 SITE = "https://myfacestyle.ru"
 
-# Письма тёмные намеренно: почта в тёмной теме не перекрашивает их и не ломает рамки.
-_BG = "#1a0a14"
-_CARD = "#2a1520"
-_RAISED = "#3a1e2c"
-_TEXT = "#ffffff"
-_MUTED = "#d9c4cd"
-_FAINT = "#9c8590"
+_PAPER = "#fff6ee"
+_CARD = "#ffffff"
+_INK = "#1a0a14"
+_MUTED = "#5c3d4a"
 _ACCENT = "#ff3d7f"
+_YELLOW = "#ffe566"
 _FONT = "Montserrat,Arial,Helvetica,sans-serif"
 
 
@@ -54,24 +53,24 @@ def _shell(site: str, title: str, body_html: str, footer_note: str) -> str:
     return (
         '<!doctype html><html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<meta name="color-scheme" content="dark light">'
-        '<meta name="supported-color-schemes" content="dark light">'
-        f'</head><body style="margin:0;padding:0;background:{_BG}">'
+        '<meta name="color-scheme" content="light">'
+        '<meta name="supported-color-schemes" content="light">'
+        f'</head><body style="margin:0;padding:0;background:{_PAPER}">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-        f'bgcolor="{_BG}" style="background:{_BG};padding:28px 12px"><tr><td align="center">'
+        f'bgcolor="{_PAPER}" style="background:{_PAPER};padding:28px 12px"><tr><td align="center">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         'style="max-width:460px">'
-        f'<tr><td style="padding:0 4px 22px"><img src="{site_e}/mail/logo-light.png" '
+        f'<tr><td style="padding:0 4px 22px"><img src="{site_e}/mail/logo.png" '
         f'width="150" height="26" alt="{BRAND}" style="display:block;border:0"></td></tr>'
-        f'<tr><td bgcolor="{_CARD}" style="background:{_CARD};border-radius:20px;'
-        'padding:30px 26px">'
+        f'<tr><td bgcolor="{_CARD}" style="background:{_CARD};border-radius:22px;'
+        f'border:2px solid {_INK};padding:30px 26px">'
         f'<div style="width:36px;height:4px;background:{_ACCENT};border-radius:2px"></div>'
-        f'<div style="font:800 24px/1.2 {_FONT};color:{_TEXT};margin-top:16px">'
+        f'<div style="font:800 24px/1.2 {_FONT};color:{_INK};margin-top:16px">'
         f"{escape(title)}</div>"
         f"{body_html}"
-        f'<div style="font:400 13px/1.5 {_FONT};color:{_FAINT};margin-top:26px">'
+        f'<div style="font:400 13px/1.5 {_FONT};color:{_MUTED};margin-top:26px">'
         f"{footer_note}</div></td></tr>"
-        f'<tr><td style="padding:18px 4px;font:400 12px/1.6 {_FONT};color:{_FAINT}">'
+        f'<tr><td style="padding:18px 4px;font:400 12px/1.6 {_FONT};color:{_MUTED}">'
         "Разбор лица и стиля по одной фотографии<br>"
         f'<a href="{site_e}" style="color:{_ACCENT};text-decoration:none;font-weight:700">'
         f"{host}</a>"
@@ -83,8 +82,9 @@ def login_code_html(code: str, site: str = SITE) -> str:
     body = (
         f'<div style="font:400 15px/1.55 {_FONT};color:{_MUTED};margin-top:10px">'
         "Введите его на сайте. Код действует 10 минут.</div>"
-        f'<div style="margin-top:24px;background:{_RAISED};border-radius:16px;'
-        f"padding:20px 10px;text-align:center;font:800 38px/1 {_FONT};color:{_TEXT};"
+        f'<div style="margin-top:24px;background:{_YELLOW};border-radius:16px;'
+        f"border:2px solid {_INK};"
+        f"padding:20px 10px;text-align:center;font:800 38px/1 {_FONT};color:{_INK};"
         f'letter-spacing:12px">{escape(code)}</div>'
     )
     return _shell(
@@ -120,14 +120,14 @@ def razbor_ready_mail(
     host = site.split("//")[-1].rstrip("/")
     body = (
         f'<div style="font:400 15px/1.55 {_FONT};color:{_MUTED};margin-top:10px">'
-        "Ваш персональный разбор лица и стиля готов. "
-        f'Полный разбор в файле <strong style="color:{_TEXT};white-space:nowrap">'
+        f'Полный разбор лица и стиля в файле <strong style="color:{_INK};white-space:nowrap">'
         "myfacestyle-razbor.pdf</strong> "
         "во вложении: сохраните его или покажите мастеру.</div>"
         f'<div style="margin-top:24px"><a href="{escape(url)}" '
-        f'style="display:inline-block;background:{_ACCENT};color:{_BG};font:800 15px {_FONT};'
+        f'style="display:inline-block;background:{_ACCENT};color:{_INK};'
+        f"border:2px solid {_INK};font:800 15px {_FONT};"
         'text-decoration:none;padding:14px 24px;border-radius:999px">Открыть на сайте</a></div>'
-        f'<div style="font:400 13px/1.5 {_FONT};color:{_FAINT};margin-top:14px">'
+        f'<div style="font:400 13px/1.5 {_FONT};color:{_MUTED};margin-top:14px">'
         "На сайте нужно войти по этой почте.</div>"
     )
     return Mail(
