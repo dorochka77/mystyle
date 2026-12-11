@@ -61,6 +61,10 @@ class AppConfig(BaseModel):
     smtp_password: SecretStr | None = None
     mail_from: str = "MyFace Style <noreply@myfacestyle.ru>"
 
+    # Уведомления владельцу в Telegram: новые оплаты и сбои. Без токена молчат.
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+
     # «Мой налог»: ИНН и пароль ЛК ФЛ (не пароль Госуслуг). Токены сессии хранятся в БД.
     npd_inn: str | None = None
     npd_password: SecretStr | None = None

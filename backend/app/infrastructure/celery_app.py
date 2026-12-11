@@ -270,8 +270,18 @@ def process_razbor(report_id: str) -> bool:
     with job_lock("razbor", str(rid), timeout=660) as acquired:
         if not acquired:
             return False
-        with get_sessionmaker()() as session:
-            process_report(RazborRepository(session), build_deps(session), rid)
+        try:
+            with get_sessionmaker()() as session:
+                process_report(RazborRepository(session), build_deps(session), rid)
+        except Exception as exc:
+            from app.infrastructure.alerts import safe_alert
+
+            safe_alert(
+                f"⚠️ Разбор споткнулся, воркер попробует ещё раз\nОтчёт {rid}\n"
+                f"Код: {type(exc).__name__}",
+                dedupe=f"razbor_crash:{rid}",
+            )
+            raise
     return True
 
 

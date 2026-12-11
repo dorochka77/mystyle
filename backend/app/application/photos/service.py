@@ -187,6 +187,9 @@ def face_refusal(jpeg: bytes) -> str | None:
         reason = RazborEngine("").check(jpeg)
     except Exception:
         log.exception("face check failed")
+        from app.infrastructure.alerts import safe_alert
+
+        safe_alert("⚠️ Проверка фото на загрузке упала\nКод: check_failed", dedupe="check_failed")
         return "check_failed"
     if reason is not None:
         return reason
@@ -196,9 +199,24 @@ def face_refusal(jpeg: bytes) -> str | None:
         log.warning("gender check skipped: no routerai key")
         return None
     try:
-        return RazborEngine(key).male_refusal(jpeg)
+        verdict = RazborEngine(key).male_refusal(jpeg)
+        if verdict == "gender_unknown":
+            from app.infrastructure.alerts import safe_alert
+
+            safe_alert(
+                "⚠️ Нейронка не определила пол, фото клиентки отклонено\nКод: gender_unknown",
+                dedupe="gender_unknown_answer",
+            )
+        return verdict
     except Exception:
         log.exception("gender check failed")
+        from app.infrastructure.alerts import safe_alert
+
+        safe_alert(
+            "⚠️ Нейронка пола не ответила, фото клиентки отклонено. Проверь баланс RouterAI\n"
+            "Код: gender_unknown",
+            dedupe="gender_unknown",
+        )
         return "gender_unknown"
 
 
