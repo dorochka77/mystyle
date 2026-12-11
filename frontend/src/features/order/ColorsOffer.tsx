@@ -130,7 +130,7 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
                   aria-checked={on}
                   onClick={() => setPick(key)}
                   className={cx(
-                    "flex items-center gap-3 rounded-media border-2 p-1.5 text-left transition",
+                    "flex items-center gap-4 rounded-media border-2 p-2 text-left transition",
                     on ? "border-ink bg-pop shadow-pop" : "border-line bg-card",
                   )}
                 >
@@ -138,9 +138,9 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
                   <img
                     src={razborImageUrl(orderId, key, versions[key])}
                     alt={titleOf(key)}
-                    className="aspect-portrait w-10 shrink-0 rounded-media bg-media object-cover"
+                    className="aspect-portrait w-16 shrink-0 rounded-media bg-media object-cover"
                   />
-                  <span className="min-w-0 pr-2 text-sm font-bold leading-tight">{cutName(l)}</span>
+                  <span className="min-w-0 pr-2 text-base font-bold leading-tight">{cutName(l)}</span>
                 </button>
               );
             })}
