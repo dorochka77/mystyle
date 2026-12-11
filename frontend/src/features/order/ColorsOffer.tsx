@@ -118,7 +118,7 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
               ? "Можно перекрасить и другой образ: выбери его, и мы нарисуем ещё 4 оттенка."
               : "Нравится стрижка, но хочется попробовать другой цвет? Выбери образ, и мы нарисуем его на тебе в 4 других оттенках, которые идут твоему цветотипу. Лицо, стрижка и одежда останутся те же."}
           </p>
-          <div role="radiogroup" aria-label="Какой образ перекрасить" className="mt-4 grid grid-cols-3 gap-3">
+          <div role="radiogroup" aria-label="Какой образ перекрасить" className="-mx-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-3 pt-1">
             {free.map((l) => {
               const key = text(l.key);
               const on = key === chosen;
@@ -130,7 +130,7 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
                   aria-checked={on}
                   onClick={() => setPick(key)}
                   className={cx(
-                    "rounded-media border-2 p-1 text-left transition",
+                    "flex w-3/10 shrink-0 snap-start flex-col rounded-media border-2 p-1.5 text-center transition",
                     on ? "border-ink bg-pop shadow-pop" : "border-line bg-card",
                   )}
                 >
@@ -140,11 +140,12 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
                     alt={titleOf(key)}
                     className="aspect-portrait w-full rounded-media bg-media object-cover"
                   />
-                  <span className="mt-1 block text-xs font-bold leading-tight">{cutName(l)}</span>
+                  <span className="flex min-h-8 items-center justify-center px-1 pt-1.5 pb-0.5 text-xs font-bold leading-tight">{cutName(l)}</span>
                 </button>
               );
             })}
           </div>
+          {free.length > 3 && <p className="text-center text-xs text-muted">Листай вбок, тут все {free.length} {obrazov(free.length)}</p>}
           <button
             type="button"
             onClick={() => void buy()}
@@ -166,4 +167,12 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
       )}
     </section>
   );
+}
+
+function obrazov(n: number): string {
+  const d = n % 10;
+  const dd = n % 100;
+  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return "образа";
+  if (d === 1 && dd !== 11) return "образ";
+  return "образов";
 }
