@@ -186,10 +186,18 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         "clothing": a["clothing"],
     }
     model_cuts = [cuts[h["id"]] for h in a["haircuts"]]
+    shape_id = str(a["face_shape"].get("id", ""))
     if male:
-        shape_id = str(a["face_shape"].get("id", ""))
         men = _catalog("haircuts-men.json")
         model_cuts = studio.mix_men_cuts(model_cuts, men, shape_id)
+    else:
+        model_cuts = studio.mix_women_cuts(
+            model_cuts,
+            _catalog("haircuts.json"),
+            shape_id,
+            res.get("hair_length_now"),
+            {str(h["id"]) for h in avoid},
+        )
     looks = _studio_looks(res, ctype, picked, model_cuts, male=male)
     report["looks"] = looks
     jobs = [DrawJob(lk["key"], studio.prompt(lk)) for lk in looks]

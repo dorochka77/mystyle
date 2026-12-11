@@ -231,6 +231,87 @@ def mix_men_cuts(
     return out[:LOOKS] or picked
 
 
+# Женские образы: сколько стрижек каждой длины при нынешней длине волос. Длиннее нынешней
+# не предлагаем, а внутри этого раскладываем от короткой до нынешней, чтобы образы были
+# разные по стрижке, а не одна стрижка в двух цветах.
+_WOMEN_QUOTA = {
+    "long": {"short": 2, "medium": 3, "long": 3},
+    "medium": {"short": 3, "medium": 5},
+    "short": {"short": 8},
+}
+_RANK = {"short": 0, "medium": 1, "long": 2}
+# Из коротких сначала каре: тем, кто носит длину, пикси в первом же добранном образе слишком резко.
+_SHORT_FIRST = (
+    "italian_bob",
+    "bob_chin_blunt",
+    "bob_graduated",
+    "bob_french",
+    "bob_asym",
+    "curly_short",
+    "short_shag",
+    "crop_textured",
+    "pixie_long_top",
+    "pixie_classic",
+)
+
+
+def mix_women_cuts(
+    picked: list[dict[str, Any]],
+    catalog: list[dict[str, Any]],
+    shape_id: str,
+    now: str | None,
+    avoid: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Восемь разных женских стрижек: выбранные моделью плюс добор из каталога под форму лица.
+
+    Не длиннее волос сейчас (без hair_length_now не длиннее самой длинной стрижки модели).
+    Порядок по кругу от нынешней длины к короткой, внутри длины сначала стрижки модели.
+    """
+    if now not in _RANK:
+        ranks = [_RANK[str(c.get("length"))] for c in picked if c.get("length") in _RANK]
+        now = ("short", "medium", "long")[max(ranks, default=2)]
+    quota = _WOMEN_QUOTA[str(now)]
+    limit = _RANK[str(now)]
+    avoid = avoid or set()
+    buckets: dict[str, list[dict[str, Any]]] = {length: [] for length in quota}
+    seen: set[str] = set()
+
+    def fits(cut: dict[str, Any]) -> bool:
+        return (
+            shape_id in (cut.get("fits_face_shapes") or [])
+            and shape_id not in (cut.get("avoid_face_shapes") or [])
+            and str(cut.get("id")) not in avoid
+        )
+
+    def push(cut: dict[str, Any]) -> None:
+        cid, length = str(cut.get("id", "")), str(cut.get("length"))
+        if cid and cid not in seen and length in buckets and _RANK[length] <= limit:
+            seen.add(cid)
+            buckets[length].append(cut)
+
+    for cut in picked:
+        push(cut)
+    rank = {cid: i for i, cid in enumerate(_SHORT_FIRST)}
+    for cut in sorted(catalog, key=lambda c: rank.get(str(c.get("id")), -1)):
+        if fits(cut):
+            push(cut)
+    # Квота по длинам; если какой-то длины в каталоге не хватает, добираем соседними.
+    take = {length: min(n, len(buckets[length])) for length, n in quota.items()}
+    spare = LOOKS - sum(take.values())
+    for length in sorted(quota, key=lambda x: -_RANK[x]):
+        extra = min(spare, len(buckets[length]) - take[length])
+        take[length] += extra
+        spare -= extra
+    groups = {length: buckets[length][: take[length]] for length in quota}
+    order = sorted(quota, key=lambda x: -_RANK[x])
+    out: list[dict[str, Any]] = []
+    while len(out) < sum(take.values()):
+        for length in order:
+            if groups[length]:
+                out.append(groups[length].pop(0))
+    return out or picked
+
+
 def looks(
     shades: list[dict[str, Any]],
     cuts: list[dict[str, Any]],
