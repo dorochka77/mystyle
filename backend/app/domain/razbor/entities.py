@@ -30,6 +30,30 @@ DRAW_SOURCE = "draw_source"
 # Бесплатных перегенераций одной картинки на заказ (решение Jaja 11.12.2026).
 REGEN_FREE = 3
 
+# Доплата «Образ в других цветах»: одна стрижка из разбора в четырёх других оттенках.
+# Отдельный заказ со своей оплатой; картинки ложатся в разбор родительского заказа.
+COLORS_KEY = "colors"
+COLORS_SLUG = "razbor-colors"
+COLORS_TITLE = "Образ в других цветах"
+COLORS_PRICE_KOPECKS = 9900
+COLORS_SHADES = 4
+# Состояние набора: ждёт оплату → оплачен и ждёт очередь → рисуется → готов | сбой.
+COLORS_AWAITING = "awaiting_payment"
+COLORS_QUEUED = "queued"
+COLORS_RUNNING = "running"
+COLORS_DONE = "done"
+COLORS_FAILED = "failed"
+
+
+def colors_marker(snapshot: dict[str, object] | None) -> dict[str, object] | None:
+    """Заказ-доплата: в снимке id родительского заказа и ключ образа."""
+    marker = (snapshot or {}).get(COLORS_KEY)
+    return marker if isinstance(marker, dict) else None
+
+
+def colors_variant(look: str, index: int) -> str:
+    return f"{look}_c{index + 1}"
+
 
 def razbor_marker(example_snapshot: dict[str, object] | None) -> dict[str, object] | None:
     """Товар «разбор» отмечен в снимке примера; видео-рецепт у него формальный."""
@@ -58,5 +82,7 @@ class OrderReport(Entity):
     # Перегенерации: сколько уже потрачено из REGEN_FREE и какие картинки ждут перерисовки.
     regenerations_used: int = 0
     regen_queue: list[str] | None = None
+    # Купленные доплаты «Образ в других цветах»: [{look, order_id, status, looks: [...]}].
+    color_sets: list[dict[str, object]] | None = None
     created_at: datetime
     updated_at: datetime

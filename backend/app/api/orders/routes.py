@@ -15,6 +15,7 @@ from app.api.deps import (
     RazborPdfRenderer,
     SettingsDep,
     StyleGuide,
+    get_color_picker,
     get_orders_reopener,
     get_payment_provider,
     get_razbor_pdf,
@@ -33,13 +34,16 @@ from app.application.orders.payments import Reopener
 from app.application.orders.service import (
     GiftText,
     OrderView,
+    ShadePicker,
     Viewer,
+    colors_parent,
     my_order_views,
     order_razbor,
     order_video,
     place_order,
     razbor_image_key,
     razbor_pdf_source,
+    request_colors,
     request_regeneration,
     resume_order_payment,
     shared_video_file,
@@ -105,6 +109,8 @@ class OrderOut(BaseModel):
     gift_message: str | None = None
     details: list[tuple[str, str]] = []
     kind: Literal["video", "photo"] = "video"
+    # Доплата «образ в других цветах» живёт внутри разбора: страница ведёт туда.
+    parent_order_id: uuid.UUID | None = None
 
     @classmethod
     def of(cls, o: Order, a: PaymentAttempt | None, test_mode: bool) -> "OrderOut":
@@ -127,6 +133,7 @@ class OrderOut(BaseModel):
             payment=payment,
             test_mode=test_mode,
             kind="photo" if is_photo(o.recipe_snapshot) else "video",
+            parent_order_id=colors_parent(o),
         )
 
 
@@ -193,6 +200,7 @@ class OrderListItem(BaseModel):
     video_ready: bool = False
     video_expires_at: datetime | None = None
     share_url: str
+    parent_order_id: uuid.UUID | None = None
 
 
 class OrderPage(BaseModel):
@@ -223,6 +231,7 @@ def list_orders(
                 video_ready=v.video_ready,
                 video_expires_at=v.video_expires_at,
                 share_url=f"/g/{v.order.share_token}",
+                parent_order_id=colors_parent(v.order),
             )
             for v in views
         ],
@@ -326,6 +335,19 @@ def get_shared_video_file(
     )
 
 
+class ColorSetOut(BaseModel):
+    look: str
+    status: Literal["awaiting_payment", "queued", "running", "done", "failed"]
+    order_id: uuid.UUID
+    looks: list[dict[str, object]]
+
+
+class ColorsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    look: str = Field(pattern=r"^[a-z0-9_-]{1,64}$")
+
+
 class RazborOut(BaseModel):
     status: Literal["queued", "running", "succeeded", "failed"]
     step: Literal["check", "analysis", "draw", "done"]
@@ -342,6 +364,9 @@ class RazborOut(BaseModel):
     regenerations_left: int = 0
     regenerating: list[str] = []
     image_versions: dict[str, str] = {}
+    # Доплата «Образ в других цветах»: цена и купленные наборы с их образами.
+    colors_price_rub: int = 0
+    color_sets: list[ColorSetOut] = []
 
 
 class RegenerateOut(BaseModel):
@@ -371,7 +396,43 @@ def get_order_razbor(
         regenerations_left=view.regenerations_left,
         regenerating=list(view.regenerating),
         image_versions=view.image_versions or {},
+        colors_price_rub=view.colors_price_rub,
+        color_sets=[ColorSetOut.model_validate(e) for e in view.color_sets],
     )
+
+
+@router.post(
+    "/orders/{order_id}/razbor/colors",
+    dependencies=[Depends(ORDER_CREATE)],
+    openapi_extra=BUYER_ONLY,
+)
+def buy_razbor_colors(
+    order_id: uuid.UUID,
+    body: ColorsIn,
+    session: DB,
+    settings: SettingsDep,
+    provider: Provider,
+    receipts: Receipts,
+    user_id: UserId,
+    pick: Annotated[ShadePicker, Depends(get_color_picker)],
+    reopen: Reopen = None,
+    draft: DraftCookie = None,
+) -> OrderOut:
+    """Доплата 99 ₽ «Образ в других цветах»: стрижка из разбора в четырёх других оттенках.
+
+    Создаёт отдельный заказ и платёж; после оплаты клиент возвращается в свой разбор.
+    """
+    view = request_colors(
+        session,
+        provider,
+        order_id,
+        body.look,
+        Viewer(user_id, draft),
+        pick,
+        receipts,
+        reopen=reopen,
+    )
+    return _out(view, settings)
 
 
 @router.post("/orders/{order_id}/razbor/images/{variant}/regenerate", status_code=202)

@@ -21,6 +21,7 @@ from app.application.config import AppConfig
 from app.application.limits import Limiter
 from app.application.orders.payments import Reopener
 from app.application.orders.ports import Repository as OrdersRepository
+from app.application.orders.service import ShadePicker
 from app.application.payments.ports import RefundRepository
 from app.application.photos.ports import PhotoRepo
 from app.application.photos.processor import PhotoProcessor
@@ -108,6 +109,11 @@ StyleGuide = Callable[[dict[str, Any]], dict[str, Any]]
 def get_style_guide() -> StyleGuide:
     """Дополняет отчёт образами и макияжем. Без подключения отчёт отдаётся как есть."""
     return lambda report: report
+
+
+def get_color_picker() -> ShadePicker:
+    """Оттенки для доплаты «Образ в других цветах». Без подключения предложить нечего."""
+    return lambda report, look, n: []
 
 
 def get_storage() -> ObjectStorage:

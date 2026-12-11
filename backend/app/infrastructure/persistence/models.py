@@ -325,6 +325,7 @@ class OrderReport(Base, entities_razbor.OrderReport):
         Integer, nullable=False, default=0, server_default="0"
     )
     regen_queue: Mapped[list[str] | None] = mapped_column(JSON)
+    color_sets: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

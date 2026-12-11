@@ -69,6 +69,12 @@ class FakeRepo:
     def get_photo(self, identifier: uuid.UUID) -> Photo | None:
         return self.photo
 
+    def colors_report_ids(self) -> list[uuid.UUID]:
+        return [self.report.id]
+
+    def get_order(self, identifier: uuid.UUID) -> Order | None:
+        return self.orders.get(identifier) if hasattr(self, "orders") else None
+
 
 def _deps(**kw: object) -> Deps:
     saved: dict[str, bytes] = {}
@@ -374,3 +380,119 @@ def test_old_razbor_without_frame_prepares_it_from_portrait() -> None:
     assert regenerate_images(repo, deps, repo.report.id) == 1
     assert deps.saved[f"{base}/draw_source.jpg"] == b"framed-portrait"  # type: ignore[attr-defined]
     assert repo.report.cost_kopecks == 97 + 194
+
+
+def _colors_report(order: Order, child: Order) -> OrderReport:
+    r = _done_report(order, [])
+    r.regen_queue = None
+    r.color_sets = [
+        {
+            "look": "studio_1",
+            "order_id": str(child.id),
+            "status": "queued",
+            "looks": [{"key": f"studio_1_c{i}", "shade": {"id": f"s{i}"}} for i in (1, 2)],
+        }
+    ]
+    return r
+
+
+def test_colors_recolor_the_ready_look_and_fulfil_the_upsell() -> None:
+    from app.application.razbor.service import draw_color_sets
+
+    order, child = _order(None), _order(None)
+    repo = FakeRepo(_colors_report(order, child), order, None)
+    repo.orders = {child.id: child}  # type: ignore[attr-defined]
+    base = f"orders/{order.id}/razbor"
+    loaded: list[str] = []
+
+    def load(key: str) -> bytes:
+        loaded.append(key)
+        return b"look" if key.endswith("studio_1.jpg") else b"frame"
+
+    def recolor(img: bytes, prompt: str) -> Drawn:
+        return Drawn(img + b"-" + prompt.encode(), 97)
+
+    deps = _deps(
+        load_photo=load,
+        recolor=recolor,
+        colors_prompts=lambda look: (f"tint {look['key']}", f"full {look['key']}"),
+    )
+    result = draw_color_sets(repo, deps, repo.report.id)
+    r = repo.report
+    assert (result.drawn, result.failed_orders) == (2, ())
+    assert loaded == [f"{base}/studio_1.jpg", f"{base}/draw_source.jpg"]
+    keys = r.image_keys or {}
+    assert deps.saved[keys["studio_1_c1"]] == b"look-tint studio_1_c1"  # type: ignore[attr-defined]
+    assert deps.saved[keys["studio_1_c2"]] == b"look-tint studio_1_c2"  # type: ignore[attr-defined]
+    assert keys["studio_1"] == f"{base}/studio_1.jpg"
+    assert (r.color_sets or [])[0]["status"] == "done"
+    assert (child.status, r.cost_kopecks) == ("fulfilled", 2 * 97)
+
+
+def test_colors_failure_marks_upsell_for_refund_and_keeps_drawn() -> None:
+    from app.application.razbor.service import draw_color_sets
+
+    order, child = _order(None), _order(None)
+    repo = FakeRepo(_colors_report(order, child), order, None)
+    repo.orders = {child.id: child}  # type: ignore[attr-defined]
+
+    def recolor(img: bytes, prompt: str) -> Drawn:
+        if prompt.endswith("c2"):
+            raise RuntimeError("model down")
+        return Drawn(b"ok", 97)
+
+    def draw(photo: bytes, prompt: str) -> Drawn:
+        raise RuntimeError("model down")
+
+    deps = _deps(
+        recolor=recolor,
+        draw=draw,
+        colors_prompts=lambda look: (f"tint {look['key']}", f"full {look['key']}"),
+    )
+    result = draw_color_sets(repo, deps, repo.report.id)
+    r = repo.report
+    assert (result.drawn, result.failed_orders) == (1, (child.id,))
+    assert "studio_1_c1" in (r.image_keys or {})
+    assert "studio_1_c2" not in (r.image_keys or {})
+    assert (r.color_sets or [])[0]["status"] == "failed"
+    assert child.status == "failed"
+    # Повторный запуск не трогает закрытый набор.
+    assert draw_color_sets(repo, deps, repo.report.id).drawn == 0
+
+
+def test_color_shades_are_other_shades_of_the_color_type() -> None:
+    from app.infrastructure.razbor.engine import pipeline
+    from app.infrastructure.razbor.engine_adapter import colors_prompts, pick_color_shades
+
+    listed = pipeline.shade_list("deep_winter", 2)
+    own, other = listed[0], listed[1]
+
+    def look(key: str, shade: dict[str, object]) -> dict[str, object]:
+        return {
+            "key": key,
+            "cut": {"id": "lob", "name": "Лоб", "length": "medium", "description": "d"},
+            "shade": {"id": shade["id"], "level": shade["level"]},
+            "technique": {"id": "color_drenching", "name": "", "note": ""},
+            "outfit": {"style": "top", "hex": "#000000"},
+            "gender": "female",
+        }
+
+    report = {
+        "color_type": {"id": "deep_winter"},
+        "hair_level": 2,
+        "looks": [look("studio_1", own), look("studio_2", other)],
+    }
+    picked = pick_color_shades(report, "studio_1", 4)
+    ids = [p["shade"]["id"] for p in picked]
+    assert len(ids) == 4
+    assert len(set(ids)) == 4
+    assert own["id"] not in ids
+    allowed = {c["id"] for c in pipeline.shade_list("deep_winter")}
+    assert set(ids) <= allowed
+    # Оттенки, которых ещё нет в разборе, идут раньше уже показанных.
+    assert other["id"] not in ids[:-1]
+    assert pick_color_shades(report, "studio_9", 4) == []
+    tint, full = colors_prompts({**report["looks"][0], **picked[0]})  # type: ignore[dict-item]
+    assert picked[0]["shade"]["hex"] in tint
+    assert "exact same hairstyle" in tint
+    assert "studio" in full

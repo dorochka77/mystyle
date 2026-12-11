@@ -18,6 +18,7 @@ from app.application.receipts.ports import (
 from app.application.receipts.readiness import ReceiptsReadiness
 from app.domain.orders.entities import Order
 from app.domain.payments.entities import PaymentAttempt
+from app.domain.razbor.entities import colors_marker
 from app.domain.receipts.entities import NpdReceipt
 
 RECEIPT_PENDING = "pending"
@@ -50,7 +51,9 @@ ACTIVE_RECEIPT = (
 SESSION_KEY = "default"
 
 
-def service_name(order_id: uuid.UUID) -> str:
+def service_name(order_id: uuid.UUID, colors: bool = False) -> str:
+    if colors:
+        return f"MyFace Style: образ в других цветах, заказ {order_id}"
     return f"MyFace Style: разбор лица и стиля, заказ {order_id}"
 
 
@@ -71,7 +74,7 @@ def ensure_for_succeeded_payment(
         payment_id=attempt.id,
         order_id=order.id,
         amount_kopecks=attempt.amount_kopecks,
-        service_name=service_name(order.id),
+        service_name=service_name(order.id, colors_marker(order.recipe_snapshot) is not None),
         operation_time=order.paid_at or now or datetime.now(UTC),
         email=email,
     )

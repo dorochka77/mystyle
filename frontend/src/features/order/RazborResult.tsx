@@ -4,6 +4,7 @@ import { razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/fe
 import { PdfButton } from "@/features/order/PdfButton";
 import { Looks } from "@/features/order/Looks";
 import { Gallery, type Slide } from "@/features/order/Gallery";
+import { ColorsOffer } from "@/features/order/ColorsOffer";
 import { Palette } from "@/features/order/Palette";
 import { Care, Makeup, Outfits } from "@/features/order/StyleBlocks";
 
@@ -125,6 +126,17 @@ export function RazborResult({ orderId, razbor, onChanged }: {
       {!studio && <PdfButton href={razborPdfUrl(orderId)} />}
 
       {studio && <Gallery slides={slides} extra={{ key: "portrait", src: razborImageUrl(orderId, "portrait"), title: "Сейчас" }} />}
+      {studio && (
+        <ColorsOffer
+          orderId={orderId}
+          looks={looks}
+          variants={v}
+          versions={versions}
+          sets={razbor.color_sets ?? []}
+          price={razbor.colors_price_rub ?? 0}
+          onChanged={onChanged}
+        />
+      )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <section className="break-inside-avoid rounded-card border-heavy border-ink bg-card p-5 shadow-pop">

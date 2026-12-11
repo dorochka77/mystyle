@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getRazbor, isRazbor, type Razbor } from "@/features/order/razbor";
+import { colorsPending, getRazbor, isRazbor, type Razbor } from "@/features/order/razbor";
 
 const POLL_MS = 2500;
 const POLL_LIMIT = 480;
@@ -37,10 +37,13 @@ export function useRazbor(orderId: string, paid: boolean, orderStatus?: string |
     return () => clearTimeout(t);
   }, [paid, razbor, misses, load]);
 
-  // После готовности опрос идёт ещё, пока перерисовывается картинка по кнопке.
+  // После готовности опрос идёт ещё, пока перерисовывается картинка или рисуются оттенки доплаты.
   const running =
     razbor !== null &&
-    (razbor.status === "queued" || razbor.status === "running" || (razbor.regenerating?.length ?? 0) > 0);
+    (razbor.status === "queued" ||
+      razbor.status === "running" ||
+      (razbor.regenerating?.length ?? 0) > 0 ||
+      colorsPending(razbor.color_sets));
   useEffect(() => {
     if (!running || polls >= POLL_LIMIT) return;
     const t = setTimeout(() => {

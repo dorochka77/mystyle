@@ -947,6 +947,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/razbor/colors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy Razbor Colors
+         * @description Доплата 99 ₽ «Образ в других цветах»: стрижка из разбора в четырёх других оттенках.
+         *
+         *     Создаёт отдельный заказ и платёж; после оплаты клиент возвращается в свой разбор.
+         */
+        post: operations["orders_buy_razbor_colors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/razbor/images/{variant}": {
         parameters: {
             query?: never;
@@ -1424,6 +1446,30 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** ColorSetOut */
+        ColorSetOut: {
+            /** Look */
+            look: string;
+            /** Looks */
+            looks: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "awaiting_payment" | "queued" | "running" | "done" | "failed";
+        };
+        /** ColorsIn */
+        ColorsIn: {
+            /** Look */
+            look: string;
+        };
         /** ContractIn */
         ContractIn: {
             /**
@@ -1815,6 +1861,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Parent Order Id */
+            parent_order_id?: string | null;
             /** Product Title */
             product_title: string;
             /** Share Url */
@@ -1857,6 +1905,8 @@ export interface components {
              * @enum {string}
              */
             kind: "video" | "photo";
+            /** Parent Order Id */
+            parent_order_id?: string | null;
             payment: components["schemas"]["PaymentOut"] | null;
             /** Photo Id */
             photo_id: string | null;
@@ -2172,6 +2222,16 @@ export interface components {
         };
         /** RazborOut */
         RazborOut: {
+            /**
+             * Color Sets
+             * @default []
+             */
+            color_sets: components["schemas"]["ColorSetOut"][];
+            /**
+             * Colors Price Rub
+             * @default 0
+             */
+            colors_price_rub: number;
             /**
              * Expired
              * @default false
@@ -5217,6 +5277,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RazborOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_buy_razbor_colors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColorsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
                 };
             };
             /** @description validation_failed или бизнес-отказ */

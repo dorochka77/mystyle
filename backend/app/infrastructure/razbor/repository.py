@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.photos.entities import Photo as PhotoRecord
+from app.domain.razbor.entities import COLORS_QUEUED, COLORS_RUNNING
 from app.domain.razbor.entities import OrderReport as OrderReportRecord
 from app.infrastructure.persistence.models import Order, OrderReport, Photo
 from app.infrastructure.persistence.transactions import SqlTransaction
@@ -32,6 +33,24 @@ class SqlRepository(SqlTransaction):
             )
         ).all()
         return [rid for rid, queue in rows if queue]
+
+    def colors_report_ids(self) -> list[uuid.UUID]:
+        """Разборы с оплаченной доплатой «в других цветах», которую ещё не дорисовали."""
+        rows = self.session.execute(
+            select(OrderReport.id, OrderReport.color_sets).where(
+                OrderReport.status == "succeeded",
+                OrderReport.purged_at.is_(None),
+                OrderReport.color_sets.is_not(None),
+            )
+        ).all()
+        return [
+            rid
+            for rid, sets in rows
+            if any(e.get("status") in (COLORS_QUEUED, COLORS_RUNNING) for e in sets or [])
+        ]
+
+    def get_order(self, identifier: uuid.UUID) -> OrderRecord | None:
+        return self.session.get(Order, identifier, with_for_update=True)
 
     def claim_report(self, report_id: uuid.UUID) -> uuid.UUID | None:
         return self.session.scalar(

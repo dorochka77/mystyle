@@ -30,6 +30,7 @@ celery_app.conf.update(
     task_routes={
         "videograph.process_razbor": {"queue": "razbor"},
         "videograph.regenerate_razbor": {"queue": "razbor"},
+        "videograph.draw_razbor_colors": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -263,11 +264,15 @@ def process_razbor_queue() -> int:
         repo.commit()
         ids = repo.queued_report_ids()
         regen = repo.regen_report_ids()
+        colors = repo.colors_report_ids()
     for rid in ids:
         process_razbor.delay(str(rid))
     # Перегенерация, потерянная при падении воркера, подхватывается здесь же.
     for rid in regen:
         regenerate_razbor.delay(str(rid))
+    # Оплаченная доплата «в других цветах» и набор, брошенный упавшим воркером.
+    for rid in colors:
+        draw_razbor_colors.delay(str(rid))
     return len(ids)
 
 
@@ -325,6 +330,31 @@ def regenerate_razbor(report_id: str) -> bool:
             return False
         with get_sessionmaker()() as session:
             regenerate_images(RazborRepository(session), build_deps(session), rid)
+    return True
+
+
+@celery_app.task(name="videograph.draw_razbor_colors", time_limit=300, soft_time_limit=270)
+def draw_razbor_colors(report_id: str) -> bool:
+    """Доплата «Образ в других цветах»: перекраска выбранного образа в оттенки набора."""
+    from app.application.razbor.service import draw_color_sets
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.repository import SqlRepository as RazborRepository
+    from app.infrastructure.razbor.runner import build_deps
+
+    rid = uuid.UUID(report_id)
+    with job_lock("razbor_colors", str(rid), timeout=330) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            result = draw_color_sets(RazborRepository(session), build_deps(session), rid)
+    if result.failed_orders:
+        from app.infrastructure.alerts import safe_alert
+
+        for oid in result.failed_orders:
+            safe_alert(
+                f"⚠️ Доплата «в других цветах» не дорисовалась, нужен возврат 99 ₽\nЗаказ {oid}",
+                dedupe=f"razbor_colors_failed:{oid}",
+            )
     return True
 
 

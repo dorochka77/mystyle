@@ -13,6 +13,8 @@ const razbor: Razbor = {
   regenerations_left: 0,
   regenerating: [],
   image_versions: {},
+  color_sets: [],
+  colors_price_rub: 0,
   report: {
     summary: "Мягкий светлый образ",
     face_shape: { name: "Овал", signs: "Лоб и челюсть почти равны" },

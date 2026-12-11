@@ -31,7 +31,7 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider, ProviderError, ProviderPayment
 from app.domain.photos.entities import Photo
 from app.domain.photos.status import is_ready
-from app.domain.razbor.entities import razbor_marker
+from app.domain.razbor.entities import colors_marker, razbor_marker
 
 log = logging.getLogger(__name__)
 
@@ -97,7 +97,19 @@ def _apply(
 
 def _description(order: Order) -> str:
     # Не зависит от последующих правок названия шаблона: повтор POST идентичен.
+    if colors_marker(order.recipe_snapshot):
+        return f"MyFace Style: образ в других цветах, заказ {order.id}"
     return f"MyFace Style: разбор лица и стиля, заказ {order.id}"
+
+
+def _return_url(order: Order) -> str:
+    """После оплаты доплаты клиент возвращается в свой разбор, а не в пустой заказ."""
+    marker = colors_marker(order.recipe_snapshot)
+    parent = marker.get("parent") if marker else None
+    try:
+        return f"/orders/{uuid.UUID(str(parent))}" if parent else f"/orders/{order.id}"
+    except ValueError:
+        return f"/orders/{order.id}"
 
 
 def _create_payment(
@@ -110,7 +122,7 @@ def _create_payment(
         idempotence_key=attempt.idempotence_key,
         amount_kopecks=attempt.amount_kopecks,
         description=_description(order),
-        return_url=f"/orders/{order.id}",
+        return_url=_return_url(order),
         customer_email=customer_email,
         attempt_id=str(attempt.id),
     )

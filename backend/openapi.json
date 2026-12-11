@@ -347,6 +347,61 @@
         "title": "ChoiceOption",
         "type": "object"
       },
+      "ColorSetOut": {
+        "properties": {
+          "look": {
+            "title": "Look",
+            "type": "string"
+          },
+          "looks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Looks",
+            "type": "array"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "awaiting_payment",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "look",
+          "status",
+          "order_id",
+          "looks"
+        ],
+        "title": "ColorSetOut",
+        "type": "object"
+      },
+      "ColorsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "pattern": "^[a-z0-9_-]{1,64}$",
+            "title": "Look",
+            "type": "string"
+          }
+        },
+        "required": [
+          "look"
+        ],
+        "title": "ColorsIn",
+        "type": "object"
+      },
       "ContractIn": {
         "properties": {
           "audio": {
@@ -1222,6 +1277,18 @@
             "title": "Id",
             "type": "string"
           },
+          "parent_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Order Id"
+          },
           "product_title": {
             "title": "Product Title",
             "type": "string"
@@ -1326,6 +1393,18 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "parent_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Order Id"
           },
           "payment": {
             "anyOf": [
@@ -2240,6 +2319,19 @@
       },
       "RazborOut": {
         "properties": {
+          "color_sets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ColorSetOut"
+            },
+            "title": "Color Sets",
+            "type": "array"
+          },
+          "colors_price_rub": {
+            "default": 0,
+            "title": "Colors Price Rub",
+            "type": "integer"
+          },
           "expired": {
             "default": false,
             "title": "Expired",
@@ -8350,6 +8442,111 @@
         ],
         "x-roles": [
           "guest",
+          "buyer"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/razbor/colors": {
+      "post": {
+        "description": "Доплата 99 ₽ «Образ в других цветах»: стрижка из разбора в четырёх других оттенках.\n\nСоздаёт отдельный заказ и платёж; после оплаты клиент возвращается в свой разбор.",
+        "operationId": "orders_buy_razbor_colors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColorsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Buy Razbor Colors",
+        "tags": [
+          "orders"
+        ],
+        "x-roles": [
           "buyer"
         ]
       }

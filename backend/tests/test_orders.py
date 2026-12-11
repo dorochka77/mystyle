@@ -588,6 +588,81 @@ def test_razbor_regeneration_is_limited_to_three_per_order(
     assert client.post(url + "/images/studio_2/regenerate").status_code == 404
 
 
+def test_razbor_colors_upsell_is_own_paid_order_that_queues_the_set(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    from types import SimpleNamespace
+
+    from app.api.deps import get_color_picker
+    from app.application.generation.service import enqueue_paid
+    from app.infrastructure.generation.repository import SqlRepository as GenerationRepository
+    from app.infrastructure.persistence.models import OrderReport
+
+    client, provider, s = env
+    options = [
+        {"shade": {"id": f"s{i}", "name": f"Оттенок {i}", "hex": "#123456", "level": 5}}
+        for i in range(4)
+    ]
+    client.app.dependency_overrides[get_color_picker] = lambda: lambda r, look, n: options[:n]  # type: ignore[attr-defined]
+    photo = add_photo(s)
+    oid = client.post("/api/orders", json=order_body(photo)).json()["id"]
+    url = f"/api/orders/{oid}/razbor"
+    order = s.get(Order, uuid.UUID(oid))
+    assert order is not None
+    order.paid_at = datetime.now(UTC)
+    base_look = {"key": "studio_1", "cut": {"id": "lob"}, "shade": {"id": "own"}}
+    report = OrderReport(
+        id=uuid.uuid4(),
+        order_id=order.id,
+        status="succeeded",
+        step="done",
+        images_done=1,
+        images_total=1,
+        report={"looks": [base_look]},
+        image_keys={"studio_1": f"orders/{oid}/razbor/studio_1.jpg"},
+        cost_kopecks=0,
+        finished_at=datetime.now(UTC),
+    )
+    s.add(report)
+    s.commit()
+    assert client.post(url + "/colors", json={"look": "studio_9"}).status_code == 404
+    r = client.post(url + "/colors", json={"look": "studio_1"})
+    assert r.status_code == 200
+    child = r.json()
+    assert (child["amount_rub"], child["product_slug"]) == (99, "razbor-colors")
+    assert child["parent_order_id"] == oid
+    assert client.get(f"/api/orders/{oid}").json()["parent_order_id"] is None
+    listed = {i["id"]: i["parent_order_id"] for i in client.get("/api/orders").json()["items"]}
+    assert listed[child["id"]] == oid
+    assert child["payment"]["confirmation_url"]
+    # Повторное нажатие до оплаты: тот же заказ и тот же платёж.
+    assert client.post(url + "/colors", json={"look": "studio_1"}).json()["id"] == child["id"]
+    paid = [p for p in provider.payments.values() if p.amount_kopecks == 9900]
+    assert len(paid) == 1
+    # После оплаты клиент возвращается в свой разбор, в чеке своя услуга.
+    assert paid[0].return_url == f"/orders/{oid}"
+    assert "в других цветах" in paid[0].description
+    body = client.get(url).json()
+    assert body["colors_price_rub"] == 99
+    [entry] = body["color_sets"]
+    assert (entry["look"], entry["status"]) == ("studio_1", "awaiting_payment")
+    assert [lk["key"] for lk in entry["looks"]] == [f"studio_1_c{i}" for i in range(1, 5)]
+    assert [lk["shade"]["id"] for lk in entry["looks"]] == ["s0", "s1", "s2", "s3"]
+    assert all(lk["cut"] == {"id": "lob"} for lk in entry["looks"])
+    pay(client, s, child["id"], "succeed")
+    enqueue_paid(GenerationRepository(s), SimpleNamespace(video=None))  # type: ignore[arg-type]
+    s.expire_all()
+    child_order = s.get(Order, uuid.UUID(child["id"]))
+    assert child_order is not None
+    assert child_order.status == "generating"
+    assert client.get(url).json()["color_sets"][0]["status"] == "queued"
+    r = client.post(url + "/colors", json={"look": "studio_1"})
+    assert (r.status_code, r.json()["detail"]) == (409, "colors_bought")
+    who["id"] = OTHER
+    client.cookies.set(DRAFT_COOKIE, "x" * 40)
+    assert client.post(url + "/colors", json={"look": "studio_1"}).status_code == 404
+
+
 def test_generic_order_snapshots_rendered_prompt(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:

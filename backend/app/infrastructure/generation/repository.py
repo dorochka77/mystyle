@@ -197,6 +197,11 @@ class SqlRepository(SqlPhotoSources):
     def add_order_report(self, record: OrderReportRecord) -> OrderReportRecord:
         return self._persist(record, OrderReport)
 
+    def lock_report_for_order(self, order_id: uuid.UUID) -> OrderReportRecord | None:
+        return self.session.scalars(
+            select(OrderReport).where(OrderReport.order_id == order_id).with_for_update()
+        ).first()
+
     def delete_template(self, template_id: int) -> None:
         self.session.execute(
             update(TemplateRun)

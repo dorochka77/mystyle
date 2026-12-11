@@ -1,5 +1,6 @@
 "use client";
-import { orderVideoUrl } from "@/features/order/orders";
+import { useEffect } from "react";
+import { nav, orderVideoUrl } from "@/features/order/orders";
 import { useOrder, type View } from "@/features/order/useOrder";
 import { RazborProgress } from "@/features/order/RazborProgress";
 import { RazborResult } from "@/features/order/RazborResult";
@@ -48,6 +49,11 @@ const SPINNER: View[] = ["making", "waiting", "unknown", "refunding"];
  */
 export function OrderStatus({ id }: { id: string }) {
   const { order, error, busy, view, done, stalled, recheck, retry } = useOrder(id);
+  // Доплата «другие цвета» живёт внутри разбора: её страница сразу ведёт в разбор.
+  const parent = order?.parent_order_id;
+  useEffect(() => {
+    if (parent) nav.go(`/orders/${encodeURIComponent(parent)}`);
+  }, [parent]);
   const w = wordsFor(order?.kind);
   const paid = Boolean(order && order.status !== "awaiting_payment" && order.status !== "canceled");
   const {
@@ -55,7 +61,7 @@ export function OrderStatus({ id }: { id: string }) {
     stalled: razborStalled,
     recheck: razborRecheck,
     refresh: razborRefresh,
-  } = useRazbor(id, paid, order?.status);
+  } = useRazbor(id, paid && !parent, order?.status);
 
   const waiting = Boolean(order && razbor && razbor.status !== "succeeded");
   return (

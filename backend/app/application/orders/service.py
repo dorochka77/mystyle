@@ -1,6 +1,9 @@
 """Сценарии заказа: оформить, показать владельцу, отдать ролик, открытка для получателя."""
 
+import secrets
 import uuid
+from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -36,7 +39,21 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
 from app.domain.photos.drafts import owns
 from app.domain.photos.status import is_ready
-from app.domain.razbor.entities import PORTRAIT, REGEN_FREE, OrderReport, razbor_marker
+from app.domain.razbor.entities import (
+    COLORS_AWAITING,
+    COLORS_FAILED,
+    COLORS_KEY,
+    COLORS_PRICE_KOPECKS,
+    COLORS_SHADES,
+    COLORS_SLUG,
+    COLORS_TITLE,
+    PORTRAIT,
+    REGEN_FREE,
+    OrderReport,
+    colors_marker,
+    colors_variant,
+    razbor_marker,
+)
 from app.domain.retention.policy import razbor_deadline, video_deadline
 from app.domain.statuses import ShareState
 
@@ -265,6 +282,24 @@ class RazborView:
     regenerating: tuple[str, ...] = ()
     # Версия каждой картинки (имя файла): после перерисовки ссылка меняется, кэш не мешает.
     image_versions: dict[str, str] | None = None
+    # Доплата «Образ в других цветах»: купленные наборы, без служебных полей.
+    color_sets: tuple[dict[str, object], ...] = ()
+    colors_price_rub: int = COLORS_PRICE_KOPECKS // 100
+
+
+def _public_sets(report: OrderReport) -> tuple[dict[str, object], ...]:
+    out = []
+    for entry in report.color_sets or []:
+        looks = entry.get("looks")
+        out.append(
+            {
+                "look": entry.get("look"),
+                "status": entry.get("status"),
+                "order_id": entry.get("order_id"),
+                "looks": looks if isinstance(looks, list) else [],
+            }
+        )
+    return tuple(out)
 
 
 def _razbor_deadline(report: OrderReport) -> datetime | None:
@@ -301,6 +336,7 @@ def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Ra
         regenerations_left=_regenerations_left(report) if done else 0,
         regenerating=tuple(report.regen_queue or ()) if done else (),
         image_versions=_image_versions(report) if done else None,
+        color_sets=_public_sets(report) if done else (),
     )
 
 
@@ -346,6 +382,122 @@ def request_regeneration(
     report.regenerations_used += 1
     session.commit()
     return report.id, _regenerations_left(report)
+
+
+# По готовому отчёту и ключу образа: до n замен {"shade": ..., "technique": ...}.
+ShadePicker = Callable[[dict[str, object], str, int], list[dict[str, object]]]
+
+
+def request_colors(
+    session: Repository,
+    provider: PaymentProvider,
+    order_id: uuid.UUID,
+    look: str,
+    viewer: Viewer,
+    pick: ShadePicker,
+    receipts: ReceiptsOutbox | None = None,
+    reopen: Reopener | None = None,
+) -> OrderView:
+    """Доплата «Образ в других цветах»: отдельный заказ на 99 ₽ к готовому разбору.
+
+    Клиент выбирает одну стрижку из своих образов; оттенки подбираются сразу и
+    запечатываются в наборе, чтобы оплаченное совпало с нарисованным. Повторное нажатие
+    по неоплаченному набору возобновляет ту же оплату, оплаченный второй раз не продаём.
+    """
+    if viewer.user_id is None:
+        raise LoginRequiredError("login_required")
+    parent = _owned_order(session, order_id, viewer)
+    report = (
+        session.report_for_order(parent.id, with_for_update=True)
+        if parent.paid_at is not None
+        else None
+    )
+    if (
+        report is None
+        or report.status != "succeeded"
+        or _razbor_expired(report)
+        or not isinstance(report.report, dict)
+        or look not in (report.image_keys or {})
+        or _look(report.report, look) is None
+    ):
+        raise NotFoundError("not_found")
+    sets = [dict(e) for e in report.color_sets or []]
+    entry = next((e for e in sets if e.get("look") == look), None)
+    if entry is not None and entry.get("status") != COLORS_FAILED:
+        child = session.get_order(uuid.UUID(str(entry["order_id"])))
+        if entry.get("status") != COLORS_AWAITING or child is None:
+            raise ConflictError("colors_bought")
+        if child.status != "awaiting_payment":
+            # Оплата уже прошла, набор встанет в очередь вместе с заказом.
+            session.commit()
+            return _view(session, child, None)
+        return _pay(session, provider, child, receipts, reopen)
+    base = _look(report.report, look)
+    assert base is not None
+    shades = pick(report.report, look, COLORS_SHADES)
+    if not shades:
+        raise NotFoundError("no_shades")
+    child = session.add_order(
+        Order(
+            id=uuid.uuid4(),
+            draft_token_hash=parent.draft_token_hash,
+            user_id=parent.user_id,
+            product_title=COLORS_TITLE,
+            product_slug=COLORS_SLUG,
+            duration_s=0,
+            prompt="",
+            recipe_snapshot={COLORS_KEY: {"parent": str(parent.id), "look": look}},
+            amount_kopecks=COLORS_PRICE_KOPECKS,
+            currency="RUB",
+            status="awaiting_payment",
+            share_token=secrets.token_urlsafe(24),
+        )
+    )
+    session.flush()
+    fresh: dict[str, object] = {
+        "look": look,
+        "order_id": str(child.id),
+        "status": COLORS_AWAITING,
+        "looks": [
+            {**deepcopy(base), **option, "key": colors_variant(look, i)}
+            for i, option in enumerate(shades)
+        ],
+    }
+    report.color_sets = [e for e in sets if e.get("look") != look] + [fresh]
+    session.flush()
+    return _pay(session, provider, child, receipts, reopen)
+
+
+def _pay(
+    session: Repository,
+    provider: PaymentProvider,
+    order: Order,
+    receipts: ReceiptsOutbox | None,
+    reopen: Reopener | None,
+) -> OrderView:
+    try:
+        order, attempt = ensure_payment(session, provider, order, receipts, reopen=reopen)
+    except PaymentUnavailableError as error:
+        raise UnavailableError("payment_unavailable") from error
+    session.commit()
+    return _view(session, order, attempt)
+
+
+def _look(report: dict[str, object], key: str) -> dict[str, object] | None:
+    looks = report.get("looks")
+    for item in looks if isinstance(looks, list) else []:
+        if isinstance(item, dict) and item.get("key") == key:
+            return item
+    return None
+
+
+def colors_parent(order: Order) -> uuid.UUID | None:
+    """Куда вернуть клиента после оплаты доплаты: в его разбор."""
+    marker = colors_marker(order.recipe_snapshot)
+    try:
+        return uuid.UUID(str(marker["parent"])) if marker else None
+    except (KeyError, ValueError):
+        return None
 
 
 def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, viewer: Viewer) -> str:

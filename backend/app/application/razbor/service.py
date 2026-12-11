@@ -10,6 +10,10 @@ from datetime import UTC, datetime
 from app.application.razbor.ports import Repository
 from app.domain.orders.entities import Order
 from app.domain.razbor.entities import (
+    COLORS_DONE,
+    COLORS_FAILED,
+    COLORS_QUEUED,
+    COLORS_RUNNING,
     DRAW_SOURCE,
     PDF_CACHE,
     PORTRAIT,
@@ -72,6 +76,8 @@ class Deps:
     # Перегенерация образа: запрос по сохранённому образу из report["looks"] и удаление
     # старого файла. Без них перегенерация не работает, основной разбор от них не зависит.
     look_prompt: Callable[[dict[str, object], str], str | None] | None = None
+    # Доплата «в других цветах»: по образу запрос дешёвой перекраски и запасной полной отрисовки.
+    colors_prompts: Callable[[dict[str, object]], tuple[str, str]] | None = None
     delete_image: Callable[[str], None] | None = None
 
 
@@ -429,3 +435,121 @@ def _regenerate_one(
         log.exception("razbor regen draw failed order=%s variant=%s", order_id, variant)
         return None
     return drawn.data, cost + drawn.cost_kopecks
+
+
+@dataclass(frozen=True)
+class ColorsResult:
+    drawn: int
+    failed_orders: tuple[uuid.UUID, ...] = ()
+
+
+def draw_color_sets(session: Repository, deps: Deps, report_id: uuid.UUID) -> ColorsResult:
+    """Доплата «Образ в других цветах»: готовая картинка образа перекрашивается в оттенки набора.
+
+    Перекраска идёт дешёвой моделью поверх уже нарисованной стрижки, поэтому стрижка, одежда
+    и фон остаются те же. Каждая готовая картинка сохраняется сразу: после падения воркера
+    набор продолжится с недорисованных. Если оттенок не получился, набор помечается сбоем,
+    заказ-доплата уходит в failed, возврат решает человек.
+    """
+    drawn = 0
+    failed: list[uuid.UUID] = []
+    while True:
+        row = session.report_order(report_id)
+        if row is None:
+            break
+        r, order = row
+        sets = [dict(e) for e in r.color_sets or []]
+        entry = next((e for e in sets if e.get("status") in (COLORS_QUEUED, COLORS_RUNNING)), None)
+        if entry is None or r.status != "succeeded" or r.purged_at is not None:
+            session.commit()
+            break
+        entry["status"] = COLORS_RUNNING
+        r.color_sets = sets
+        base_key = (r.image_keys or {}).get(str(entry.get("look")))
+        have = dict(r.image_keys or {})
+        session.commit()
+        raw = entry.get("looks")
+        looks = [lk for lk in raw if isinstance(lk, dict)] if isinstance(raw, list) else []
+        todo = [lk for lk in looks if str(lk.get("key")) not in have]
+        ok = base_key is not None and deps.colors_prompts is not None and bool(looks)
+        sources = _colors_sources(deps, order.id, base_key) if ok and todo else None
+        if todo and sources is None:
+            ok = False
+        made: dict[str, str] = {}
+        cost = 0
+        for look in todo if ok and sources else []:
+            pic = _color_one(deps, sources, look) if sources else None
+            if pic is None:
+                ok = False
+                continue
+            data, price = pic
+            key = f"orders/{order.id}/razbor/{look['key']}-{uuid.uuid4().hex[:8]}.jpg"
+            try:
+                deps.save_image(key, data)
+            except Exception:
+                log.exception("razbor colors save failed order=%s", order.id)
+                ok = False
+                cost += price
+                continue
+            made[str(look["key"])] = key
+            cost += price
+        drawn += len(made)
+        row = session.report_order(report_id)
+        if row is None:
+            break
+        r, order = row
+        sets = [dict(e) for e in r.color_sets or []]
+        for e in sets:
+            if e.get("order_id") == entry.get("order_id"):
+                e["status"] = COLORS_DONE if ok else COLORS_FAILED
+        r.color_sets = sets
+        r.image_keys = {**(r.image_keys or {}), **made}
+        r.cost_kopecks += cost
+        child = _colors_order(session, entry)
+        if child is not None:
+            child.status = "fulfilled" if ok else "failed"
+            if not ok:
+                failed.append(child.id)
+        session.commit()
+    return ColorsResult(drawn, tuple(failed))
+
+
+def _colors_order(session: Repository, entry: dict[str, object]) -> Order | None:
+    try:
+        return session.get_order(uuid.UUID(str(entry.get("order_id"))))
+    except ValueError:
+        return None
+
+
+def _colors_sources(
+    deps: Deps, order_id: uuid.UUID, base_key: str | None
+) -> tuple[bytes, bytes] | None:
+    """Готовая картинка образа и кадр для проверки похожести (или копия лица)."""
+    if base_key is None:
+        return None
+    try:
+        base = deps.load_photo(base_key)
+    except Exception:
+        log.exception("razbor colors base failed order=%s", order_id)
+        return None
+    for variant in (DRAW_SOURCE, PORTRAIT):
+        try:
+            return base, deps.load_photo(image_key(order_id, variant))
+        except Exception:
+            log.warning("razbor colors source missing order=%s variant=%s", order_id, variant)
+    return None
+
+
+def _color_one(
+    deps: Deps, sources: tuple[bytes, bytes], look: dict[str, object]
+) -> tuple[bytes, int] | None:
+    base, photo = sources
+    assert deps.colors_prompts is not None
+    try:
+        recolor, fallback = deps.colors_prompts(look)
+        job = DrawJob(str(look["key"]), recolor, fallback=fallback)
+        pic = _recolor_checked(deps, photo, base, job)
+    except Exception:
+        log.exception("razbor colors draw failed variant=%s", look.get("key"))
+        return None
+    return pic.data, pic.cost_kopecks

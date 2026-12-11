@@ -114,7 +114,7 @@ def build_deps(session: Session) -> Deps:
     if s.generation_provider == "routerai":
         assert s.routerai_api_key is not None
         from app.infrastructure.razbor.drawing import RECOLOR_MODEL, SeedreamDrawer
-        from app.infrastructure.razbor.engine_adapter import RazborEngine
+        from app.infrastructure.razbor.engine_adapter import RazborEngine, colors_prompts
         from app.infrastructure.razbor.framing import prepare_for_draw
         from app.infrastructure.razbor.likeness import likeness
 
@@ -134,6 +134,7 @@ def build_deps(session: Session) -> Deps:
             prepare_for_draw=lambda jpeg: prepare_for_draw(jpeg, matte),
             likeness=likeness,
             look_prompt=look_prompt,
+            colors_prompts=colors_prompts,
             **common,
         )
     return Deps(
@@ -142,5 +143,6 @@ def build_deps(session: Session) -> Deps:
         draw=mock.draw,
         max_parallel=2,
         look_prompt=lambda report, variant: f"mock {variant}",
+        colors_prompts=lambda look: (f"mock {look.get('key')}", f"mock {look.get('key')}"),
         **common,
     )

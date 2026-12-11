@@ -116,7 +116,7 @@ export function AccountView() {
                     <ul className="mt-3 divide-y divide-line border-y border-line">
                       {items.map((o) => (
                         <li key={o.id}>
-                          <a href={`/orders/${o.id}`} className="flex items-center justify-between gap-3 py-3">
+                          <a href={`/orders/${o.parent_order_id ?? o.id}`} className="flex items-center justify-between gap-3 py-3">
                             <span className="min-w-0">
                               <b className="block truncate">{o.product_title}</b>
                               <span className="text-sm text-muted">

@@ -60,3 +60,19 @@ export const isRazbor = (r: unknown): r is Razbor =>
   typeof (r as { step?: unknown }).step === "string" &&
   STEP_IDS.includes((r as { step: string }).step) &&
   Array.isArray((r as { image_variants?: unknown }).image_variants);
+
+export type ColorSet = Razbor["color_sets"][number];
+
+/** «Образ в других цветах»: отдельный заказ на 99 ₽, в ответе ссылка на оплату. */
+export const buyColors = (id: string, look: string) =>
+  api("post", "/api/orders/{order_id}/razbor/colors", {
+    path: { order_id: id },
+    body: { look },
+  });
+
+/**
+ * Набор рисуется: страница опрашивает сервер. Неоплаченный набор не опрашиваем, брошенная
+ * оплата висела бы вечно; после возврата с оплаты страница грузится заново.
+ */
+export const colorsPending = (sets: readonly ColorSet[] | undefined) =>
+  (sets ?? []).some((s) => s.status === "queued" || s.status === "running");

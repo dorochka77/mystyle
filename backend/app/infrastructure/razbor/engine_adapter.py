@@ -286,3 +286,68 @@ def color_prompt(color: dict[str, Any], male: bool) -> str:
         f"colour to {_words(color['id'])} ({color['hex']}), natural looking, not saturated, "
         "with slightly darker roots blended in."
     )
+
+
+def _shade_out(s: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": s["id"],
+        "name": s["name_ru"],
+        "hex": s["hex"],
+        "level": int(s["level"]),
+        "note": s.get("note", ""),
+    }
+
+
+def pick_color_shades(report: dict[str, Any], look_key: str, n: int) -> list[dict[str, Any]]:
+    """Доплата «Образ в других цветах»: n других оттенков цветотипа для стрижки образа.
+
+    Сначала оттенки, которых нет ни в одном образе разбора, потом уже показанные в других
+    образах; свой оттенок образа не повторяем. Ближе к родному уровню волос идут первыми.
+    Техника остаётся та же, если подходит оттенку, иначе подбирается по каталогу.
+    """
+    looks = [lk for lk in report.get("looks") or [] if isinstance(lk, dict)]
+    base = next((lk for lk in looks if lk.get("key") == look_key), None)
+    ctype = (report.get("color_type") or {}).get("id")
+    if base is None or not ctype:
+        return []
+    own = base["shade"]["id"]
+    used = {lk["shade"]["id"] for lk in looks}
+    level = report.get("hair_level")
+    native = level if isinstance(level, int) else int(base["shade"]["level"])
+    near = _pipeline().shade_list(ctype, level if isinstance(level, int) else None)
+    wide = _pipeline().shade_list(ctype)
+
+    def rank(c: dict[str, Any]) -> tuple[int, int, str]:
+        return (abs(int(c["level"]) - native), -int(c["level"]), c["id"])
+
+    picked: list[dict[str, Any]] = []
+    for pool in (near, wide):
+        for fresh in (True, False):
+            for c in sorted(pool, key=rank):
+                if len(picked) >= n:
+                    break
+                if c["id"] == own or any(p["id"] == c["id"] for p in picked):
+                    continue
+                if (c["id"] not in used) == fresh:
+                    picked.append(c)
+    tech_id = base["technique"]["id"]
+    out = []
+    for c in picked:
+        tech = techniques.BY_ID.get(tech_id)
+        if tech is None or not techniques._fits(tech, c):
+            tech = techniques.pick([c])[0]
+        out.append(
+            {
+                "shade": _shade_out(c),
+                "technique": {"id": tech["id"], "name": tech["name_ru"], "note": tech["note"]},
+            }
+        )
+    return out
+
+
+def colors_prompts(look: dict[str, Any]) -> tuple[str, str]:
+    """Перекраска готовой картинки образа и запасной запрос полной отрисовки."""
+    male = look.get("gender") == "male"
+    tech_id = look["technique"]["id"]
+    tech = {"prompt": studio.STRONG.get(tech_id, tech_id)}
+    return recolor_prompt(look["shade"], male, tech), studio.prompt(look)

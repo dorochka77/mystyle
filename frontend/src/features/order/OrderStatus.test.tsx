@@ -272,3 +272,17 @@ test("фото слишком тёмное: просим другое, а не �
   );
   expect(screen.queryByText(/почта для обращений/)).not.toBeInTheDocument();
 });
+
+test("страница доплаты «другие цвета» сразу ведёт в сам разбор", async () => {
+  const { nav } = await import("@/features/order/orders");
+  const go = vi.spyOn(nav, "go").mockImplementation(() => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      reply({ ...ORDER, id: "c1", status: "generating", parent_order_id: "o1", payment: { status: "succeeded", confirmation_url: null } }),
+    ),
+  );
+  render(<OrderStatus id="c1" />);
+  await vi.waitFor(() => expect(go).toHaveBeenCalledWith("/orders/o1"));
+  go.mockRestore();
+});

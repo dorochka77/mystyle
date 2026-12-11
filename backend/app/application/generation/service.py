@@ -29,7 +29,7 @@ from app.domain.generation.execution import (
 from app.domain.generation.photo import extension, image_type
 from app.domain.orders.entities import Order
 from app.domain.photos.entities import Photo
-from app.domain.razbor.entities import OrderReport
+from app.domain.razbor.entities import COLORS_AWAITING, COLORS_QUEUED, OrderReport, colors_marker
 
 log = logging.getLogger(__name__)
 
@@ -109,6 +109,9 @@ def enqueue_paid(session: Repository, deps: Deps) -> int:
                 # Заказ без запечатанного рецепта генерировать нечем — решает человек.
                 log.warning("paid order without template snapshot order=%s", o.id)
                 continue
+            if colors_marker(o.recipe_snapshot):
+                _queue_colors(session, o)
+                continue
             if is_razbor(o.recipe_snapshot):
                 # Разбор идёт своей задачей с шагами; видео-генерации у него нет.
                 session.add_order_report(
@@ -138,6 +141,32 @@ def enqueue_paid(session: Repository, deps: Deps) -> int:
         o.status = "generating"
     session.commit()
     return len(orders)
+
+
+def _queue_colors(session: Repository, order: Order) -> None:
+    """Оплачена доплата «Образ в других цветах»: набор в разборе встаёт в очередь рисования.
+
+    Видео и отдельного отчёта у такого заказа нет; картинки рисует конвейер разбора.
+    """
+    marker = colors_marker(order.recipe_snapshot) or {}
+    try:
+        parent = uuid.UUID(str(marker.get("parent")))
+    except ValueError:
+        parent = None
+    report = session.lock_report_for_order(parent) if parent else None
+    sets = [dict(e) for e in (report.color_sets or [])] if report else []
+    hit = False
+    for entry in sets:
+        if entry.get("order_id") == str(order.id) and entry.get("status") == COLORS_AWAITING:
+            entry["status"] = COLORS_QUEUED
+            hit = True
+    if report is None or not hit:
+        # Набор потерян или уже обработан: деньги взяты, решает человек.
+        log.warning("paid colors order without set order=%s", order.id)
+        order.status = "needs_review"
+        return
+    report.color_sets = sets
+    order.status = "generating"
 
 
 def _fail(session: Repository, g: OrderVideo, order: Order, error: str) -> None:
