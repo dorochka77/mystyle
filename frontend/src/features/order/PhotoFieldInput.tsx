@@ -1,12 +1,11 @@
 "use client";
 import { ErrorText } from "@/shared/ui/ErrorText";
 /* eslint-disable @next/next/no-img-element -- private normalized source, cookie authorized */
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { uploadPhoto, precheck, ACCEPTED_TYPES } from "@/features/order/photos";
 import { compressPhoto } from "@/features/order/compress";
 import type { PhotoVariable } from "@/features/order/product-fields";
 import { FileUpload } from "@/shared/ui/FileUpload";
-import { checkFace, FACE_MESSAGES, warmFaceDetector } from "@/features/order/face";
 import { PhotoSilhouette } from "@/features/order/PhotoSilhouette";
 import { cx } from "@/shared/ui/styles";
 
@@ -29,7 +28,6 @@ export function PhotoFieldInput({
   const errorId = `${id}-error`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => warmFaceDetector(), []);
   async function add(files: File[], replace = false) {
     if (!files.length || busy || disabled) return;
     if (!replace && files.length + value.length > field.count)
@@ -44,15 +42,6 @@ export function PhotoFieldInput({
       const result = await uploadPhoto(await compressPhoto(file));
       if (!result.ok) {
         setError(result.message);
-        break;
-      }
-      const checked = await checkFace(`/api/photos/${result.photo.id}/image`);
-      // Фото для нескольких людей (семья, пара): несколько и мелкие лица — норма.
-      const verdict =
-        field.group && (checked === "many" || checked === "small") ? "ok" : checked;
-      const faceProblem = FACE_MESSAGES[verdict as keyof typeof FACE_MESSAGES];
-      if (faceProblem) {
-        setError(faceProblem);
         break;
       }
       next.push(result.photo.id);

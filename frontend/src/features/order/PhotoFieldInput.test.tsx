@@ -3,7 +3,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest";
 import { PhotoFieldInput } from "@/features/order/PhotoFieldInput";
 import { uploadPhoto } from "@/features/order/photos";
-import { checkFace } from "@/features/order/face";
 vi.mock("@/features/order/photos", async (original) => ({
   ...(await original<typeof import("@/features/order/photos")>()),
   uploadPhoto: vi.fn(),
@@ -116,17 +115,16 @@ it("single-photo fields do not show irrelevant ordering instructions or enable m
   expect(screen.queryByText(/Меняйте порядок/)).not.toBeInTheDocument();
 });
 
-it("фото без одного чёткого лица не принимается, причина понятна", async () => {
+it("фото, которое принял сервер, браузер больше не перепроверяет и принимает", async () => {
   const onChange = vi.fn();
   vi.mocked(uploadPhoto).mockResolvedValueOnce({
     ok: true,
-    photo: { id: "crowd", status: "checked", width: 800, height: 600, crop: null },
+    photo: { id: "face", status: "checked", width: 800, height: 600, crop: null },
   });
-  vi.mocked(checkFace).mockResolvedValueOnce("many");
   render(<PhotoFieldInput field={field} value={[]} onChange={onChange} />);
   fireEvent.change(screen.getByLabelText("Выбрать фото: Материалы"), {
     target: { files: [image] },
   });
-  expect(await screen.findByRole("alert")).toHaveTextContent("несколько лиц");
-  expect(onChange).toHaveBeenCalledWith([]);
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith(["face"]));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
