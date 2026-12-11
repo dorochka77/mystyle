@@ -1,7 +1,8 @@
 # Прод MyFace Style на Aeza: HTTPS myfacestyle.ru (Caddy 80/443), локальное SeaweedFS.
 # Оплата Robokassa подключается отдельно. FREE_RAZBOR выключаем после оплаты.
 # Если в .env нет GENERATION_PROVIDER, запасной default — mock. На стенде в .env уже routerai.
-# Запуск: docker compose -p stylist -f infra/compose.stylist.yaml --env-file /opt/stylist/.env up -d --build
+# Выкатка: GitHub Actions (deploy-stylist.yml) собирает образы и запускает infra/deploy/stylist-pull.sh.
+# Ручной запуск: docker compose -p stylist -f infra/compose.stylist.yaml --env-file /opt/stylist/.env up -d
 name: stylist
 
 x-env: &env

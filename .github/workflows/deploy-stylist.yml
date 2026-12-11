@@ -1,0 +1,101 @@
+name: Deploy My Face Style
+
+# Образы собираются здесь, а не на сервере: у сервера 2 ГБ памяти, сборка Next.js
+# там уводила его в своп, и сайт отдавал 502 (решение Jaja 11.12.2026).
+# Запуск: каждый пуш в main (это и есть «выкатывай») или вручную во вкладке Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stylist-production
+  cancel-in-progress: false
+
+env:
+  API_IMAGE: ghcr.io/dorochka77/mystyle-api:${{ github.sha }}
+  WEB_IMAGE: ghcr.io/dorochka77/mystyle-web:${{ github.sha }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Образ API и воркеров
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./infra/docker/api.Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.API_IMAGE }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Образ сайта
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./infra/docker/web.Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.WEB_IMAGE }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      HOST: root@82.148.240.151
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH-ключ и закреплённый ключ сервера
+        env:
+          SSH_KEY: ${{ secrets.STYLIST_DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_KEY"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo '82.148.240.151 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC1T+ntk8/Y9rue0YGl3QQqm+3gUtTPEz9ZrZnwOvIp6' > ~/.ssh/known_hosts
+      - name: Код на сервер (Caddyfile, compose, скрипт выкатки)
+        run: git archive HEAD | ssh -o BatchMode=yes "$HOST" 'cd /opt/stylist/src && tar -x'
+      - name: Скачать образы и перезапустить
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$TOKEN" | ssh -o BatchMode=yes "$HOST" \
+            bash /opt/stylist/src/infra/deploy/stylist-pull.sh "$API_IMAGE" "$WEB_IMAGE"
+      - name: Сайт отвечает
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null https://myfacestyle.ru/ && curl -fsS -o /dev/null https://myfacestyle.ru/api/health; then echo ok; exit 0; fi
+            sleep 5
+          done
+          echo "сайт не ответил 200 за 150 секунд"; exit 1
+      - name: Убрать ключ
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
