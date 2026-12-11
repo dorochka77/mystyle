@@ -75,9 +75,10 @@
   --text-title: 1.875rem;
   --text-display: 2.125rem;
   --text-feature: 2.5rem;
-  /* Заголовок первого экрана: на телефоне сжимается, чтобы «окрашивания» и «идут именно вам» не рвались;
+  /* Заголовок первого экрана: на телефоне сжимается по ширине экрана без полей, чтобы «идут именно вам»
+     (самая длинная строка, около 11 em) влезала целиком и на узких Android, а «окрашивания» не рвались;
      на компьютере тоже масштабируется, чтобы строка рядом с фото не вылезала из колонки. */
-  --text-hero-mobile: clamp(1.75rem, 9vw, 2.35rem);
+  --text-hero-mobile: clamp(1.5rem, calc((100vw - 2.5rem) / 11.2), 2.35rem);
   --text-hero: clamp(2.15rem, 4vw, 3.25rem);
   --text-legal-title: clamp(1rem, calc((100vw - 2 * var(--spacing-page-gutter)) / 17), var(--text-display));
   --leading-heading: 1.12;
@@ -101,6 +102,8 @@
 }
 
 html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   background:
     radial-gradient(ellipse 70% 40% at 0% 0%, #ffb3d9 0%, transparent 55%),
     radial-gradient(ellipse 55% 38% at 100% 6%, #ffe566 0%, transparent 52%),
