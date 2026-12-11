@@ -3,6 +3,7 @@ import { useState } from "react";
 import { razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
 import { Looks } from "@/features/order/Looks";
+import { Gallery, type Slide } from "@/features/order/Gallery";
 import { Care, Makeup, Outfits } from "@/features/order/StyleBlocks";
 
 type Obj = Record<string, unknown>;
@@ -33,6 +34,18 @@ function Picture({ orderId, variant, variants, alt }: {
 
 /** Картинка «стрижка в оттенке»: ключ как у бэкенда, look_{стрижка}__{оттенок}. */
 const lookVariant = (cut: Obj, shade: Obj) => `look_${text(cut.id)}__${text(shade.id)}`;
+
+/** Теория под спойлером: на телефоне сначала вывод, объяснение по желанию. */
+function Why({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="group mt-3 text-sm">
+      <summary className="cursor-pointer list-none font-bold underline decoration-2 underline-offset-4 print:hidden">
+        Почему так
+      </summary>
+      <div className="mt-2 space-y-2 text-muted">{children}</div>
+    </details>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -82,45 +95,72 @@ export function RazborResult({ orderId, razbor, onChanged }: {
   const accessories = strings(clothing.accessories);
   const glasses = strings(clothing.glasses);
   const male = text(r.gender) === "male";
+  const versions = razbor.image_versions ?? {};
+  const busy = [...(razbor.regenerating ?? []), ...(asking ? [asking] : [])];
+  const slides: Slide[] = looks
+    .filter((l) => v.includes(text(l.key)))
+    .map((l, i) => ({
+      key: text(l.key),
+      alt: `Образ ${i + 1}`,
+      badge: l.requested === true ? "запрос" : undefined,
+      src: razborImageUrl(orderId, text(l.key), versions[text(l.key)]),
+      title: `${text(obj(l.shade).name)} · ${text(obj(l.cut).name)}`,
+      note: text(obj(l.technique).name),
+      busy: busy.includes(text(l.key)),
+    }));
 
   return (
     <article className="mt-5 razbor-print">
-      <h2 className="font-display text-title uppercase leading-heading">Ваш разбор <span className="rounded-media bg-pop px-2 box-decoration-clone">готов</span></h2>
+      <h2 className="font-display text-title uppercase leading-heading">Твой разбор <span className="rounded-media bg-pop px-2 box-decoration-clone">готов</span></h2>
       {text(r.summary) && <p className="mt-2 text-base text-muted">{text(r.summary)}</p>}
-      <PdfButton href={razborPdfUrl(orderId)} />
+      {!studio && <PdfButton href={razborPdfUrl(orderId)} />}
 
-      <Section title={`Форма лица: ${text(face.name)}`}>
-        {text(face.signs) && <p className="mt-2 text-sm">{text(face.signs)}</p>}
-        {text(face.note) && <p className="mt-2 text-sm text-muted">{text(face.note)}</p>}
-        {text(face.hair_rule) && <p className="mt-2 text-sm">{text(face.hair_rule)}</p>}
-      </Section>
+      {studio && <Gallery slides={slides} extra={{ key: "portrait", src: razborImageUrl(orderId, "portrait"), title: "Сейчас" }} />}
 
-      <Section title={`Цветотип: ${text(color.name)}`}>
-        {color.light_warning === true && (
-          <p className="mt-2 rounded-media border-2 border-ink bg-yellow px-3 py-2 text-sm">
-            Свет на фото цветной, поэтому цветотип может быть неточным.
-          </p>
-        )}
-        {text(color.signs) && <p className="mt-2 text-sm">{text(color.signs)}</p>}
-        {palette.length > 0 && (
-          <ul className="mx-auto mt-4 grid max-w-md grid-cols-3 justify-items-center gap-x-2 gap-y-4 sm:grid-cols-4" aria-label="Ваша палитра">
-            {palette.map((c, i) => (
-              <li key={i} className="flex w-24 flex-col items-center gap-1 text-center text-xs leading-tight">
-                <span
-                  className="size-14 rounded-pill border-heavy border-ink"
-                  style={{ backgroundColor: text(c.hex) }}
-                />
-                {text(c.name_ru)}
-              </li>
-            ))}
-          </ul>
-        )}
-        {avoidColors.length > 0 && (
-          <p className="mt-3 text-sm text-muted">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
-        )}
-        {text(color.metals) && <p className="mt-2 text-sm">Металлы: {text(color.metals)}</p>}
-        {!male && text(color.makeup) && <p className="mt-2 text-sm">Макияж: {text(color.makeup)}</p>}
-      </Section>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <section className="break-inside-avoid rounded-card border-heavy border-ink bg-card p-5 shadow-pop">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Форма лица</p>
+          <h2 className="mt-1 font-display text-section uppercase leading-heading">{text(face.name)}</h2>
+          {text(face.hair_rule) && <p className="mt-2 text-sm">{text(face.hair_rule)}</p>}
+          {(text(face.signs) || text(face.note)) && (
+            <Why>
+              {text(face.signs) && <p>{text(face.signs)}</p>}
+              {text(face.note) && <p>{text(face.note)}</p>}
+            </Why>
+          )}
+        </section>
+
+        <section className="break-inside-avoid rounded-card border-heavy border-ink bg-card p-5 shadow-pop">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Твои цвета</p>
+          <h2 className="mt-1 font-display text-section uppercase leading-heading">{text(color.name)}</h2>
+          {color.light_warning === true && (
+            <p className="mt-2 rounded-media border-2 border-ink bg-yellow px-3 py-2 text-sm">
+              Свет на фото цветной, поэтому цветотип может быть неточным.
+            </p>
+          )}
+          {palette.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Ваша палитра">
+              {palette.map((c, i) => (
+                <li key={i} title={text(c.name_ru)}>
+                  <span className="block size-9 rounded-pill border-2 border-ink" style={{ backgroundColor: text(c.hex) }} />
+                  <span className="sr-only">{text(c.name_ru)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {avoidColors.length > 0 && (
+            <p className="mt-3 text-sm">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
+          )}
+          {(text(color.signs) || palette.length > 0 || text(color.metals) || (!male && text(color.makeup))) && (
+            <Why>
+              {text(color.signs) && <p>{text(color.signs)}</p>}
+              {palette.length > 0 && <p>Палитра: {palette.map((c) => text(c.name_ru)).filter(Boolean).join(", ").toLowerCase()}.</p>}
+              {text(color.metals) && <p>Металлы: {text(color.metals)}</p>}
+              {!male && text(color.makeup) && <p>Макияж: {text(color.makeup)}</p>}
+            </Why>
+          )}
+        </section>
+      </div>
 
       {studio && (
         <Looks
@@ -129,10 +169,10 @@ export function RazborResult({ orderId, razbor, onChanged }: {
           variants={v}
           native={r.hair_level}
           reasons={reasons}
-          versions={razbor.image_versions ?? {}}
+          versions={versions}
           regen={{
             left: razbor.regenerations_left ?? 0,
-            busy: [...(razbor.regenerating ?? []), ...(asking ? [asking] : [])],
+            busy,
             error: regenError,
             onRegenerate: (variant) => void regenerate(variant),
           }}
@@ -233,6 +273,14 @@ export function RazborResult({ orderId, razbor, onChanged }: {
             )}
           </dl>
         </Section>
+      )}
+
+      {studio && (
+        <section className="mt-8 rounded-card border-heavy border-ink bg-raised p-5 text-center shadow-pop print:hidden">
+          <h2 className="font-display text-section uppercase leading-heading">Всё в одном файле</h2>
+          <p className="mt-2 text-sm text-muted">PDF на A4: образы, фразы для мастера и твои цвета. Удобно показать в салоне.</p>
+          <PdfButton href={razborPdfUrl(orderId)} />
+        </section>
       )}
     </article>
   );

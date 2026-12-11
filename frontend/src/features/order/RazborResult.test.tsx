@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RazborResult } from "@/features/order/RazborResult";
 import type { Razbor } from "@/features/order/razbor";
@@ -26,8 +26,8 @@ const razbor: Razbor = {
 describe("RazborResult", () => {
   it("показывает форму лица, цветотип, стрижки с картинками и одежду", () => {
     render(<RazborResult orderId="o1" razbor={razbor} />);
-    expect(screen.getByText("Форма лица: Овал")).toBeTruthy();
-    expect(screen.getByText("Цветотип: Светлая весна")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Овал" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Светлая весна" })).toBeTruthy();
     expect(screen.getByAltText("Боб").getAttribute("src")).toBe("/api/orders/o1/razbor/images/cut_bob");
     expect(screen.getByAltText("Мёд")).toBeTruthy();
     expect(screen.getByText("Эйртач")).toBeTruthy();
@@ -50,6 +50,28 @@ describe("RazborResult", () => {
     expect(screen.queryByText("Стрижки, которые вам подойдут")).toBeNull();
   });
 
+  it("галерея: тап по образу открывает его во весь экран, Esc закрывает", () => {
+    const studio: Razbor = {
+      ...razbor,
+      image_variants: ["studio_1", "studio_2"],
+      report: {
+        ...razbor.report,
+        looks: [1, 2].map((i) => ({
+          key: `studio_${i}`,
+          cut: { id: "bob", name: "Боб" },
+          shade: { id: "honey", name: "Мёд", hex: "#C99A4E" },
+          technique: { id: "airtouch", name: "Эйртач" },
+        })),
+      },
+    };
+    render(<RazborResult orderId="o1" razbor={studio} />);
+    fireEvent.click(screen.getAllByRole("button", { name: /Открыть во весь экран/ })[1]!);
+    const dialog = screen.getByRole("dialog", { name: "Образы во весь экран" });
+    expect(dialog.textContent).toContain("2 / 2");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("новый отчёт: восемь образов с фразой для мастера, без старых сеток и нарядов", () => {
     const studio: Razbor = {
       ...razbor,
@@ -67,7 +89,7 @@ describe("RazborResult", () => {
       },
     };
     render(<RazborResult orderId="o1" razbor={studio} />);
-    expect(screen.getByText("2 образов под тебя")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Галерея образов" })).toBeTruthy();
     expect(screen.getAllByText(/Скажи мастеру/)).toHaveLength(2);
     expect(screen.getByAltText("Образ 1").getAttribute("src")).toBe("/api/orders/o1/razbor/images/studio_1");
     expect(screen.getByAltText("Сейчас").getAttribute("src")).toBe("/api/orders/o1/razbor/images/portrait");
@@ -76,6 +98,9 @@ describe("RazborResult", () => {
     expect(screen.getAllByText(/Ровный срез\. Подчёркивает скулы\./, { selector: "p" })).toHaveLength(2);
     expect(screen.queryByText("Стрижки в ваших оттенках")).toBeNull();
     expect(screen.queryByText("Стрижки, которые вам подойдут")).toBeNull();
+    // Сверху галерея, PDF в самом низу страницы.
+    const article = screen.getByRole("region", { name: "Галерея образов" }).closest("article")!;
+    expect(article.lastElementChild?.textContent).toContain("Скачать PDF");
   });
 
   it("помечает образ по запросу клиента", () => {

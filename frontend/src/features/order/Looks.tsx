@@ -108,7 +108,7 @@ function RegenControl({ variant, regen }: { variant: string; regen: Regen }) {
   );
 }
 
-/** Восемь образов: сетка превью и карточка на каждый со стрижкой, цветом и фразой для мастера. */
+/** Восемь образов: карточка на каждый со стрижкой, цветом и фразой для мастера. */
 export function Looks({ orderId, looks, variants, native, reasons, versions = {}, regen }: {
   orderId: string;
   looks: Obj[];
@@ -121,43 +121,8 @@ export function Looks({ orderId, looks, variants, native, reasons, versions = {}
   const ready = looks.filter((l) => variants.includes(text(l.key)));
   if (ready.length === 0) return null;
   return (
-    <section className="mt-6" aria-label="Твои образы">
-      <h2 className="font-display text-section uppercase leading-heading">{ready.length} образов под тебя</h2>
-      <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-        <li className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
-          <img
-            src={razborImageUrl(orderId, "portrait")}
-            alt="Сейчас"
-            onError={retryOnce}
-            className="aspect-portrait w-full rounded-media bg-media object-cover"
-          />
-          <span className="absolute left-1.5 top-1.5 rounded-pill border-2 border-ink bg-card px-2 text-xs font-bold">
-            сейчас
-          </span>
-        </li>
-        {ready.map((l, i) => (
-          <li key={text(l.key)} className="relative">
-            <a href={`#look-${i + 1}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
-              <img
-                src={razborImageUrl(orderId, text(l.key), versions[text(l.key)])}
-                alt={`Образ ${i + 1}`}
-                onError={retryOnce}
-                className="aspect-portrait w-full rounded-media bg-media object-cover"
-              />
-              <span className="absolute left-1.5 top-1.5 rounded-pill border-2 border-ink bg-pop px-2 text-xs font-bold">
-                {i + 1}
-              </span>
-              {l.requested === true && (
-                <span className="absolute bottom-1.5 left-1.5 rounded-pill border-2 border-ink bg-card px-2 text-xs font-bold">
-                  запрос
-                </span>
-              )}
-            </a>
-          </li>
-        ))}
-      </ul>
+    <section className="mt-8" aria-label="Твои образы">
+      <h2 className="font-display text-section uppercase leading-heading">Подробно про каждый образ</h2>
       {ready.map((l, i) => {
         const cut = obj(l.cut);
         const shade = obj(l.shade);
