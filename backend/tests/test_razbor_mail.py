@@ -22,3 +22,12 @@ def test_razbor_ready_mail_has_pdf_attachment() -> None:
 def test_ready_mail_html_has_no_unformatted_placeholders() -> None:
     mail = razbor_ready_mail("client@example.com", "order-1", b"%PDF")
     assert "{_" not in mail.html
+
+
+def test_colors_mail_says_report_was_updated() -> None:
+    mail = razbor_ready_mail("a@b.ru", "order-1", b"%PDF", update=True)
+    assert "обновлён" in mail.subject
+    assert "других оттенках" in mail.text
+    assert mail.html is not None
+    assert "других оттенках" in mail.html
+    assert mail.attachments[0].filename == "myfacestyle-razbor.pdf"

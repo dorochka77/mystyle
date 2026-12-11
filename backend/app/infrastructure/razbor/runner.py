@@ -13,7 +13,7 @@ from app.application.photos.storage import ObjectNotFoundError
 from app.application.razbor.service import Deps
 from app.application.retention.service import purge_order_sources
 from app.domain.orders.entities import Order
-from app.domain.razbor.entities import PDF_CACHE, PORTRAIT
+from app.domain.razbor.entities import COLORS_DONE, PORTRAIT, pdf_cache_name
 from app.infrastructure.auth.mailer import get_smtp_mailer
 from app.infrastructure.config import get_settings
 from app.infrastructure.persistence.models import OrderReport, User
@@ -34,6 +34,7 @@ class _Common(TypedDict):
     cleanup_sources: Callable[[Order], None]
     make_portrait: Callable[[bytes], bytes]
     notify: Callable[[Order], None]
+    notify_colors: Callable[[Order], None]
     delete_image: Callable[[str], None]
 
 
@@ -77,8 +78,11 @@ def build_deps(session: Session) -> Deps:
         # Исходное фото удаляем сразу после разбора, удачного или нет.
         purge_order_sources(RetentionRepository(session), order, storage.delete)
 
-    def notify(order: Order) -> None:
-        """Письмо с PDF: портрет и картинки уже в S3, исходник к этому моменту удалён."""
+    def send_pdf(order: Order, *, update: bool) -> None:
+        """Письмо с PDF: портрет и картинки уже в S3, исходник к этому моменту удалён.
+
+        В PDF идут готовые наборы оттенков, поэтому письмо после доплаты несёт их страницы.
+        """
         if order.user_id is None:
             return
         user = session.get(User, order.user_id)
@@ -100,10 +104,23 @@ def build_deps(session: Session) -> Deps:
             except ObjectNotFoundError:
                 log.error("razbor ready mail: missing image %s order=%s", name, order.id)
                 return
-        pdf = render_pdf(with_style_guide(dict(report.report)), photo, images)
-        cache_key = f"orders/{order.id}/razbor/{PDF_CACHE}"
+        sets = [
+            e
+            for e in (report.color_sets or [])
+            if isinstance(e, dict) and e.get("status") == COLORS_DONE
+        ]
+        data = {**dict(report.report), "color_sets": sets}
+        pdf = render_pdf(with_style_guide(data), photo, images)
+        cache_key = f"orders/{order.id}/razbor/{pdf_cache_name(sets)}"
         storage.put(cache_key, pdf, "application/pdf")
-        get_smtp_mailer().send(razbor_ready_mail(user.email, str(order.id), pdf, site=s.public_url))
+        mail = razbor_ready_mail(user.email, str(order.id), pdf, site=s.public_url, update=update)
+        get_smtp_mailer().send(mail)
+
+    def notify(order: Order) -> None:
+        send_pdf(order, update=False)
+
+    def notify_colors(order: Order) -> None:
+        send_pdf(order, update=True)
 
     common: _Common = {
         "load_photo": load_photo,
@@ -111,6 +128,7 @@ def build_deps(session: Session) -> Deps:
         "cleanup_sources": cleanup_sources,
         "make_portrait": make_portrait,
         "notify": notify,
+        "notify_colors": notify_colors,
         "delete_image": storage.delete,
     }
 
