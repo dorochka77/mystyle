@@ -155,8 +155,8 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
           </button>
           {error && <ErrorText className="mt-2">{error}</ErrorText>}
           <p className="mt-3 text-xs text-muted">
-            Отдельная оплата, свой чек. Картинки появятся здесь же через пару минут и в PDF не
-            войдут. Условия в{" "}
+            Отдельная оплата, свой чек. Картинки появятся здесь же через пару минут и отдельной
+            страницей в PDF. Условия в{" "}
             <a href="/offer" className={strongLink}>
               оферте
             </a>

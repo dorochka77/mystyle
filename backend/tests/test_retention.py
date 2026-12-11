@@ -266,6 +266,7 @@ def test_purges_razbor_after_30_days(db: Session) -> None:
         f"{base}/razbor.pdf",
         f"{base}/razbor-v5.pdf",
         f"{base}/razbor-v6.pdf",
+        *(f"{base}/razbor-v7-c{n}.pdf" for n in range(1, 13)),
     ]
     db.refresh(old)
     assert (old.report, old.image_keys, old.purged_at is not None) == (None, None, True)

@@ -58,7 +58,7 @@ from app.domain.errors import LimitError, NotFoundError
 from app.domain.orders.entities import Order
 from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
-from app.domain.razbor.entities import PDF_CACHE, RAZBOR_SLUG
+from app.domain.razbor.entities import RAZBOR_SLUG
 from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
 
@@ -493,8 +493,7 @@ def get_order_razbor_pdf(
 ) -> Response:
     """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
     src = razbor_pdf_source(session, order_id, Viewer(user_id, draft))
-    # v5: новый отчёт из восьми образов, старые копии не подходят.
-    cache_key = f"orders/{order_id}/razbor/{PDF_CACHE}"
+    cache_key = f"orders/{order_id}/razbor/{src.cache_name}"
     try:
         pdf = storage.get(cache_key)
     except ObjectNotFoundError:

@@ -120,3 +120,49 @@ def test_новый_отчёт_цвета_полосами() -> None:
     assert len(HTML(string=html).render().pages) == 6
     rep["color_type"]["avoid"] = ["чёрный", "холодный серый"]
     assert "чёрный, холодный серый." in build_html(rep, _jpeg(), images)
+
+
+def test_новый_отчёт_набор_оттенков_отдельной_страницей() -> None:
+    rep = _studio_report()
+    base = rep["looks"][1]
+    rep["color_sets"] = [
+        {
+            "look": "studio_2",
+            "status": "done",
+            "looks": [
+                {
+                    **base,
+                    "key": f"studio_2_c{k}",
+                    "shade": {"name": f"Медь <{k}>", "hex": "#9a4a2a"},
+                }
+                for k in range(1, 5)
+            ],
+        }
+    ]
+    images = {f"studio_{i}": _jpeg() for i in range(1, 9)}
+    images |= {f"studio_2_c{k}": _jpeg() for k in range(1, 5)}
+    html = build_html(rep, _jpeg(), images)
+    assert "Образ 2 в других оттенках" in html
+    assert "Медь &lt;3&gt;" in html
+    assert html.count("Скажи мастеру") == 8
+    doc = HTML(string=html).render()
+    assert len(doc.pages) == 7
+    assert "Страница 7 из 7" in html
+
+
+def test_набор_без_картинок_не_даёт_страницы() -> None:
+    rep = _studio_report()
+    rep["color_sets"] = [{"look": "studio_2", "status": "done", "looks": [{"key": "studio_2_c1"}]}]
+    images = {f"studio_{i}": _jpeg() for i in range(1, 9)}
+    html = build_html(rep, _jpeg(), images)
+    assert "в других оттенках" not in html
+    assert len(HTML(string=html).render().pages) == 6
+
+
+def test_кэш_pdf_меняется_с_готовым_набором() -> None:
+    from app.domain.razbor.entities import pdf_cache_name
+
+    assert pdf_cache_name(None) == "razbor-v7.pdf"
+    assert pdf_cache_name([{"status": "running"}]) == "razbor-v7.pdf"
+    assert pdf_cache_name([{"status": "done"}, {"status": "failed"}]) == "razbor-v7-c1.pdf"
+    assert pdf_cache_name([{"status": "done"}, {"status": "done"}]) == "razbor-v7-c2.pdf"

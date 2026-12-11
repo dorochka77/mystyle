@@ -37,6 +37,10 @@ CSS = """
 .dt{display:inline-block;width:8mm;height:8mm;border-radius:99px;border:1.5px solid #1b1320;margin-right:2mm}
 .say{border:2px solid #1b1320;border-radius:3mm;background:#ffd84d;padding:2.5mm 3mm;margin-top:3mm}
 .warn{color:#9a3b2c;font-size:8.5pt}
+.g4{width:100%;border-collapse:separate;border-spacing:4mm 1mm;margin:0 -4mm;page-break-inside:avoid}
+.g4 td{width:50%;padding:0;vertical-align:top}
+.g4 img{width:74mm;height:98mm;object-fit:cover;border:2px solid #1b1320;border-radius:3mm;display:block}
+.g4 .cap{font-size:9pt;margin:1.5mm 0 2mm;line-height:1.25}
 """
 
 
@@ -166,6 +170,38 @@ def _light_warning(color: dict[str, Any]) -> str:
     return "<br><br><b>Свет на фото цветной, поэтому цветотип может быть неточным.</b>"
 
 
+def _colors_pages(
+    report: dict[str, Any],
+    looks: list[dict[str, Any]],
+    images: dict[str, bytes],
+    first: int,
+    total: int,
+) -> list[str]:
+    """Доплата «Образ в других цветах»: страница на каждый готовый набор, четыре картинки 2×2."""
+    logo = '<div class="logo">MyFace<i>/</i>Style</div>'
+    number = {str(lk.get("key")): i for i, lk in enumerate(looks, 1)}
+    pages: list[str] = []
+    for e in _items(report.get("color_sets")):
+        shown = [lk for lk in _items(e.get("looks")) if lk.get("key") in images]
+        if not shown:
+            continue
+        n = number.get(str(e.get("look")))
+        cut = _d(shown[0].get("cut")).get("name", "")
+        title = f"Образ {n} в других оттенках" if n else "Образ в других оттенках"
+        cells = [
+            f'<td><img src="{_fit(images[lk["key"]], 600, 800)}"><p class="cap"><b>{_e(_d(lk.get("shade")).get("name"))}</b> · {_e(_d(lk.get("technique")).get("name"))}<br>Мастеру: {_e(master(lk))}</p></td>'
+            for lk in shown
+        ]
+        rows = "".join(
+            "<tr>" + "".join(cells[k : k + 2]) + "</tr>" for k in range(0, len(cells), 2)
+        )
+        pages.append(
+            f'<section class="page">{logo}<h1>{title}</h1><p class="sub2">Стрижка «{_e(cut)}», меняется только цвет волос.</p>'
+            f'<table class="g4">{rows}</table><p class="note">Страница {first + len(pages)} из {total}.</p></section>'
+        )
+    return pages
+
+
 def build_looks_html(
     report: dict[str, Any], photo: bytes, images: dict[str, bytes], head: str
 ) -> str:
@@ -188,7 +224,12 @@ def build_looks_html(
     )
     pairs = [looks[k : k + 2] for k in range(0, len(looks), 2)]
     mk = makeup_page(report, 0, 0) or care_page(report, 0, 0)
-    total = 2 + len(pairs) + (1 if mk else 0)
+    colors = sum(
+        1
+        for e in _items(report.get("color_sets"))
+        if any(lk.get("key") in images for lk in _items(e.get("looks")))
+    )
+    total = 2 + len(pairs) + colors + (1 if mk else 0)
     logo = '<div class="logo">MyFace<i>/</i>Style</div>'
     foot = "Рекомендации по фото, не гарантия и не услуга салона. Картинки созданы нейросетью."
     look_pages = "".join(
@@ -214,6 +255,7 @@ def build_looks_html(
         ("Оправы", ", ".join(x for x in cl.get("glasses") or [] if isinstance(x, str))),
     ]
     det = " ".join(f"<b>{n}:</b> {_e(v)}." for n, v in details if v)
+    color_pages = "".join(_colors_pages(report, looks, images, 3 + len(pairs), total))
     mk_html = (makeup_page(report, total, total) or care_page(report, total, total)) if mk else ""
     n = len(looks)
     count = f"{n} образов, подобранных под тебя" if n >= 5 else "образы, подобранные под тебя"
@@ -229,4 +271,4 @@ def build_looks_html(
 <h2 style="margin-top:3mm">Не у лица</h2>{_strip(_items(color.get("avoid"))[:6], small=True) or _avoid_text(color.get("avoid"))}
 <p class="sub" style="font-size:9pt">{"Это не запрет: носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры." if male else "Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры."}</p>
 <p style="margin-top:4mm">{det}</p><p class="note">Страница 2 из {total}.</p></section>
-{look_pages}{mk_html}</body></html>"""
+{look_pages}{color_pages}{mk_html}</body></html>"""

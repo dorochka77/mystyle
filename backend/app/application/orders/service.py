@@ -41,6 +41,7 @@ from app.domain.photos.drafts import owns
 from app.domain.photos.status import is_ready
 from app.domain.razbor.entities import (
     COLORS_AWAITING,
+    COLORS_DONE,
     COLORS_FAILED,
     COLORS_KEY,
     COLORS_PRICE_KOPECKS,
@@ -52,6 +53,7 @@ from app.domain.razbor.entities import (
     OrderReport,
     colors_marker,
     colors_variant,
+    pdf_cache_name,
     razbor_marker,
 )
 from app.domain.retention.policy import razbor_deadline, video_deadline
@@ -518,6 +520,8 @@ class RazborPdfSource:
     # Копия лица из разбора; у разборов до копии — исходник, если он ещё не удалён.
     photo_keys: list[str]
     image_keys: dict[str, str]
+    # Имя кэша PDF: меняется, когда дорисован набор оттенков.
+    cache_name: str
 
 
 def razbor_pdf_source(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> RazborPdfSource:
@@ -536,7 +540,13 @@ def razbor_pdf_source(session: Repository, order_id: uuid.UUID, viewer: Viewer) 
     photo = session.lock_photos([bindings[0][1]]).get(bindings[0][1]) if bindings else None
     if photo is not None and photo.s3_key is not None and photo.status != "purged":
         keys.append(photo.s3_key)
-    return RazborPdfSource(report.report, keys, dict(report.image_keys or {}))
+    done = [
+        e for e in report.color_sets or [] if isinstance(e, dict) and e.get("status") == COLORS_DONE
+    ]
+    data = {**report.report, "color_sets": done} if done else report.report
+    return RazborPdfSource(
+        data, keys, dict(report.image_keys or {}), pdf_cache_name(report.color_sets)
+    )
 
 
 def _shared_order(session: Repository, token: str) -> Order:

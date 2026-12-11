@@ -51,6 +51,16 @@ def colors_marker(snapshot: dict[str, object] | None) -> dict[str, object] | Non
     return marker if isinstance(marker, dict) else None
 
 
+def pdf_cache_name(color_sets: object) -> str:
+    """Имя кэша PDF. Готовый набор оттенков меняет файл, поэтому число наборов входит в имя."""
+    done = sum(
+        1
+        for e in (color_sets if isinstance(color_sets, list) else [])
+        if isinstance(e, dict) and e.get("status") == COLORS_DONE
+    )
+    return PDF_CACHE if done == 0 else PDF_CACHE.replace(".pdf", f"-c{done}.pdf")
+
+
 def colors_variant(look: str, index: int) -> str:
     return f"{look}_c{index + 1}"
 
