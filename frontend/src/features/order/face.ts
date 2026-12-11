@@ -15,7 +15,7 @@ export const FACE_MESSAGES: Record<Exclude<FaceVerdict, "ok" | "unchecked">, str
 };
 
 // Лицо уже этой доли короткой стороны кадра модели почти не разглядеть.
-const MIN_FACE_SHARE = 0.12;
+const MIN_FACE_SHARE = 0.15;
 const MIN_SCORE = 0.6;
 // Порог резкости (дисперсия лапласиана на лице 128×128). Мягкий: режем только явный смаз.
 const MIN_SHARPNESS = 12;

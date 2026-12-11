@@ -61,6 +61,10 @@ class Deps:
     cleanup_sources: Callable[[Order], None] | None = None
     # Уменьшенная копия лица для PDF; без неё кладём исходные байты.
     make_portrait: Callable[[bytes], bytes] | None = None
+    # Кадр для нейронки картинок: голова-плечи на ровном фоне; без него шлём исходник.
+    prepare_for_draw: Callable[[bytes], Drawn] | None = None
+    # Похожесть лица на картинке к исходнику (косинус), None если лицо не нашли.
+    likeness: Callable[[bytes, bytes], float | None] | None = None
     # Текстовый JSON-разбор пожелания; без него только словарь с опечатками.
     wish_complete: Callable[[str], tuple[dict[str, object] | None, int]] | None = None
 
@@ -72,6 +76,41 @@ def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
     except Exception:
         log.warning("razbor draw retry variant=%s", job.key, exc_info=True)
         return deps.draw(photo, job.prompt)
+
+
+# Ниже этого картинку молча перерисовываем один раз. Та же женщина даёт 0.84-0.88, чужая 0.3.
+LIKENESS_MIN = 0.5
+
+
+def _alike(deps: Deps, photo: bytes, job: DrawJob, draw: Callable[[], Drawn]) -> Drawn:
+    """Непохожую картинку рисуем ещё раз и оставляем ту, где человек больше похож на себя."""
+    first = draw()
+    if deps.likeness is None:
+        return first
+    try:
+        score = deps.likeness(photo, first.data)
+    except Exception:
+        log.warning("razbor likeness failed variant=%s", job.key, exc_info=True)
+        return first
+    if score is None or score >= LIKENESS_MIN:
+        return first
+    log.warning("razbor unlike variant=%s score=%.2f, redrawing", job.key, score)
+    try:
+        second = draw()
+        score2 = deps.likeness(photo, second.data)
+    except Exception:
+        log.warning("razbor redraw failed variant=%s", job.key, exc_info=True)
+        return first
+    best = second if score2 is not None and score2 > score else first
+    return Drawn(data=best.data, cost_kopecks=first.cost_kopecks + second.cost_kopecks)
+
+
+def _draw_checked(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
+    return _alike(deps, photo, job, lambda: _draw_once_more(deps, photo, job))
+
+
+def _recolor_checked(deps: Deps, photo: bytes, base: bytes, job: DrawJob) -> Drawn:
+    return _alike(deps, photo, job, lambda: _recolor(deps, photo, base, job))
 
 
 def _recolor(deps: Deps, photo: bytes, base: bytes, job: DrawJob) -> Drawn:
@@ -211,6 +250,16 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     r.image_keys = {}
     r.step = STEP_DRAW
     session.commit()
+    draw_src = data
+    if deps.prepare_for_draw is not None:
+        try:
+            prepared = deps.prepare_for_draw(data)
+            draw_src = prepared.data
+            r.cost_kopecks += prepared.cost_kopecks
+        except Exception:
+            log.warning(
+                "razbor framing failed order=%s, drawing from original", order.id, exc_info=True
+            )
     keys: dict[str, str] = {}
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
@@ -220,7 +269,9 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
             waiting.setdefault(j.base, []).append(j)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures: dict[Future[Drawn], DrawJob] = {
-            pool.submit(_draw_once_more, deps, data, j): j for j in analysis.jobs if j.base is None
+            pool.submit(_draw_checked, deps, draw_src, j): j
+            for j in analysis.jobs
+            if j.base is None
         }
         while futures:
             done, _ = wait(futures, return_when=FIRST_COMPLETED)
@@ -236,7 +287,9 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
                     failed.extend(k.key for k in waiting.pop(job.key, []))
                     continue
                 for child in waiting.pop(job.key, []):
-                    futures[pool.submit(_recolor, deps, data, drawn.data, child)] = child
+                    futures[pool.submit(_recolor_checked, deps, draw_src, drawn.data, child)] = (
+                        child
+                    )
                 keys[job.key] = key
                 r.images_done = len(keys)
                 r.image_keys = dict(keys)

@@ -250,3 +250,40 @@ def test_failed_cut_fails_its_recolors_too() -> None:
     process_report(repo, _deps(analyze=lambda d: _looks(), draw=draw), repo.report.id)
     assert repo.report.status == "failed"
     assert (repo.report.error or "") == "draw_failed:cut_lob,look_lob__honey"
+
+
+def test_unlike_image_is_redrawn_once_and_best_kept() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+    calls: dict[str, int] = {}
+
+    def draw(d: bytes, prompt: str) -> Drawn:
+        calls[prompt] = calls.get(prompt, 0) + 1
+        return Drawn(f"img-{prompt}-{calls[prompt]}".encode(), 194)
+
+    # «a» сначала непохожа, потом похожа; «b» непохожа оба раза; «c» сразу похожа.
+    scores = {b"img-a-1": 0.2, b"img-a-2": 0.8, b"img-b-1": 0.3, b"img-b-2": 0.1, b"img-c-1": 0.9}
+    deps = _deps(draw=draw, likeness=lambda src, img: scores[img])
+    process_report(repo, deps, repo.report.id)
+    r = repo.report
+    assert r.status == "succeeded"
+    assert calls == {"a": 2, "b": 2, "c": 1}
+    assert r.cost_kopecks == 10 + 5 * 194
+    saved = deps.saved  # type: ignore[attr-defined]
+    keys = r.image_keys or {}
+    assert saved[keys["lob"]] == b"img-a-2"
+    assert saved[keys["bob"]] == b"img-b-1"
+
+
+def test_broken_likeness_never_breaks_razbor() -> None:
+    photo = _photo()
+    order = _order(photo.id)
+    repo = FakeRepo(_report(order), order, photo)
+
+    def boom(src: bytes, img: bytes) -> float:
+        raise RuntimeError("opencv")
+
+    process_report(repo, _deps(likeness=boom), repo.report.id)
+    assert repo.report.status == "succeeded"
+    assert repo.report.cost_kopecks == 10 + 3 * 194

@@ -75,7 +75,7 @@ def measure(path):
     fh = np.ptp(P[:, 1])
     out["face_w_px"] = int(fw)
     out["face_w_frac"] = round(fw / w, 3)
-    if fw < 160 or fw / w < 0.12:
+    if fw < 200 or fw / w < 0.15:
         out["problems"].append("face_small")
     crop = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)[
         max(0, int(P[:, 1].min())) : int(P[:, 1].max()),
