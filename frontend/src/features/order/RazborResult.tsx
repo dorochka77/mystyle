@@ -125,7 +125,7 @@ export function RazborResult({ orderId, razbor, onChanged }: {
       {text(r.summary) && <p className="mt-2 text-base text-muted">{text(r.summary)}</p>}
       {!studio && <PdfButton href={razborPdfUrl(orderId)} />}
 
-      {studio && <Gallery slides={slides} extra={{ key: "portrait", src: razborImageUrl(orderId, "portrait"), title: "Сейчас" }} />}
+      {studio && <Gallery slides={slides} />}
       {studio && (
         <ColorsOffer
           orderId={orderId}

@@ -67,9 +67,11 @@ describe("ColorsOffer", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1);
   });
 
-  it("набор рисуется: статус, и страница опрашивает сервер", () => {
+  it("набор рисуется: блок становится экраном «Делаем», выбор образа спрятан, страница опрашивает сервер", () => {
     render(<ColorsOffer {...props([set("running")])} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Рисуем образ 1, боб в 4 оттенках");
+    expect(screen.getByRole("status")).toHaveTextContent("Делаем образ 1, боб в 4 оттенках");
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(colorsPending([set("running")])).toBe(true);
     expect(colorsPending([set("awaiting_payment"), set("done")])).toBe(false);
   });

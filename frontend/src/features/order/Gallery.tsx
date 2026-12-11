@@ -78,8 +78,8 @@ function Fullscreen({ slides, start, onClose }: { slides: Slide[]; start: number
   );
 }
 
-/** Галерея образов: лента со свайпом, превью снизу, по тапу во весь экран. */
-export function Gallery({ slides, extra }: { slides: Slide[]; extra?: Slide }) {
+/** Галерея образов: лента со свайпом, по тапу во весь экран. Ленты превью снизу нет: она дублировала главную. */
+export function Gallery({ slides }: { slides: Slide[] }) {
   const track = useRef<HTMLUListElement>(null);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState<{ list: Slide[]; start: number } | null>(null);
@@ -129,31 +129,6 @@ export function Gallery({ slides, extra }: { slides: Slide[]; extra?: Slide }) {
         {s?.note && <p className="mt-1 text-sm text-muted">{s.note}</p>}
         <p className="mt-1 text-xs text-muted">Листай вбок, тапни, чтобы открыть во весь экран</p>
       </div>
-      <ul className="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Все образы">
-        {extra && (
-          <li className="w-14 shrink-0">
-            <button type="button" onClick={() => setOpen({ list: [extra], start: 0 })} className="relative block w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
-              <img src={extra.src} alt={extra.title} onError={retryOnce} className="aspect-portrait w-full rounded-thumb border-2 border-ink bg-media object-cover" />
-              <span aria-hidden className="absolute inset-x-0 bottom-0.5 text-center text-xs font-bold text-paper text-shadow-cover">сейчас</span>
-            </button>
-          </li>
-        )}
-        {slides.map((sl, k) => (
-          <li key={sl.key} className="w-14 shrink-0">
-            <button
-              type="button"
-              onClick={() => scrollToSlide(track.current, k)}
-              aria-label={`Образ ${k + 1}`}
-              aria-current={k === i}
-              className={`block w-full rounded-thumb border-2 ${k === i ? "border-ink ring-2 ring-accent" : "border-transparent opacity-70"}`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
-              <img src={sl.src} alt="" onError={retryOnce} className="aspect-portrait w-full rounded-thumb bg-media object-cover" />
-            </button>
-          </li>
-        ))}
-      </ul>
       {open && <Fullscreen slides={open.list} start={open.start} onClose={() => setOpen(null)} />}
     </section>
   );

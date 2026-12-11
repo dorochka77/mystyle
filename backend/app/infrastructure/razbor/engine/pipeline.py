@@ -496,7 +496,13 @@ def build_prompt(gender="female", shape_ids=None, types=None, level=None):
             '"haircuts_avoid":[{"id":"...","reason":"мягко, почему стоит попробовать осторожно"}],'
         )
         wear = '"clothing":{"necklines":["...","..."],"earrings":["...","..."],"glasses":["...","..."]}'
-        rules = "haircuts ровно 4. haircuts_avoid от 2 до 3, только такие, где форма лица в «не подходит» (для овала допустим пустой массив)."
+        rules = (
+            "haircuts 4 (меньше только по правилу длины ниже). haircuts_avoid от 2 до 3, только такие, где форма лица в «не подходит» (для овала допустим пустой массив). "
+            "hair_length_now это длина волос сейчас по фото: short (выше подбородка), medium (от подбородка до плеч), long (ниже плеч). "
+            "Стрижки длиннее, чем сейчас, не предлагай: отрезать легко, отращивать годами. Длина any считается как medium. "
+            "При short только short, при medium только short и medium, при long любые. Если подходящих по форме лица и длине меньше 4, верни сколько есть. "
+            "При medium и long минимум 2 из 4 стрижек той же длины, что сейчас."
+        )
         keys = ("necklines", "earrings", "glasses")
     del keys
     return f"""Ты стилист. {who}Форму лица выбери по фото только из списка ниже (кандидатов один или два, их дал замер по точкам лица). Цветотип выбери по фото только из списка ниже (кандидатов один или два, их дал замер цвета). Остальные рекомендации бери ТОЛЬКО из каталогов ниже и только натуральные оттенки волос. {SYSTEM_RULES}
@@ -517,12 +523,47 @@ def build_prompt(gender="female", shape_ids=None, types=None, level=None):
 {{"face_shape":{{"id":"...","confidence":0.0,"note":"до 160 знаков"}},
 "color_type":{{"id":"...","confidence":0.0,"note":"до 160 знаков"}},
 "hair_level_now":1,
+"hair_length_now":"short",
 "haircuts":[{{"id":"...","reason":"до 160 знаков"}}],
 {extra_json}
 "hair_colors":[{{"id":"...","reason":"до 160 знаков"}}],
 {wear},
 "summary":"образ в трёх словах, до 60 знаков"}}
 Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. Один из трёх обязательно на 2 тона светлее родного, если такой есть в списке: светлый оттенок освежает лицо. Не бери все три темнее родного. Исключение: если родной уровень 9 или 10, это блондинка, светлее родного не предлагай. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
+
+
+# Длина стрижки по шагам. any (пучок, полураспущенные) требует хотя бы средней длины.
+LENGTH_RANK = {"short": 0, "medium": 1, "any": 1, "long": 2}
+
+
+def length_errors(now, picked):
+    """Не длиннее, чем человек носит сейчас: отрезать легко, отращивать годами.
+
+    При средних и длинных минимум две стрижки той же длины, что сейчас.
+    """
+    if now not in ("short", "medium", "long"):
+        return ["hair_length_now"]
+    rank = LENGTH_RANK[now]
+    ranks = [LENGTH_RANK.get(h["length"], 1) for h in picked]
+    if any(r > rank for r in ranks):
+        return ["haircuts_length"]
+    if now != "short" and sum(1 for r in ranks if r == rank) < 2:
+        return ["haircuts_length"]
+    return []
+
+
+def cuts_needed(gender, now, catalog, shape, beards):
+    """Сколько стрижек ждём: 4 (мужчине с бородой 3), но не больше, чем есть под форму лица и длину."""
+    if gender == "male":
+        return 3 if beards else 4
+    if now not in LENGTH_RANK or now == "any":
+        return 4
+    fit = [
+        h
+        for h in catalog
+        if shape in h["fits_face_shapes"] and LENGTH_RANK.get(h["length"], 1) <= LENGTH_RANK[now]
+    ]
+    return max(1, min(4, len(fit)))
 
 
 def validate(a, gender="female", shape_ids=None, types=None):
@@ -543,7 +584,7 @@ def validate(a, gender="female", shape_ids=None, types=None):
         if len(be) > 2 or any(b.get("id") not in bid for b in be):
             errs.append("beards")
     hs = a.get("haircuts") or []
-    need = 3 if (gender == "male" and be) else 4
+    need = cuts_needed(gender, a.get("hair_length_now"), cuts, shape, be)
     if (
         len(hs) != need
         or any(h.get("id") not in hid for h in hs)
@@ -554,6 +595,8 @@ def validate(a, gender="female", shape_ids=None, types=None):
         shape not in hid[h["id"]]["fits_face_shapes"] for h in hs
     ):
         errs.append("haircuts_fit")
+    elif gender == "female":
+        errs += length_errors(a.get("hair_length_now"), [hid[h["id"]] for h in hs])
     hc = a.get("hair_colors") or []
     if len(hc) != 3 or any(c.get("id") not in cid for c in hc):
         errs.append("hair_colors")
@@ -647,6 +690,7 @@ def analyze(path, m, lc, gender="female"):
     res["color_type"] = {"id": ctype, "confidence": conf if isinstance(conf, (int, float)) else 0.5}
     level = a.get("hair_level_now")
     res["hair_level"] = level
+    res["hair_length_now"] = a.get("hair_length_now")
     _tidy_avoid(a, gender)
     res["analysis"] = clean(
         ensure_lighter(diversify(fit_level(a, ctype, level), ctype, level), ctype, level)

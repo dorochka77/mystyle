@@ -109,7 +109,7 @@ describe("RazborResult", () => {
     expect(screen.getByRole("region", { name: "Галерея образов" })).toBeTruthy();
     expect(screen.getAllByText(/Скажи мастеру/)).toHaveLength(2);
     expect(screen.getByAltText("Образ 1").getAttribute("src")).toBe("/api/orders/o1/razbor/images/studio_1");
-    expect(screen.getByAltText("Сейчас").getAttribute("src")).toBe("/api/orders/o1/razbor/images/portrait");
+    expect(screen.queryByAltText("Сейчас")).toBeNull();
     expect(screen.getAllByText(/Эйртач на базе оттенка «Мёд» \(уровень 5\), стрижка боб\./)).toHaveLength(1);
     expect(screen.getAllByText(/2-3 визита/)).toHaveLength(2);
     expect(screen.getAllByText(/Ровный срез\. Подчёркивает скулы\./, { selector: "p" })).toHaveLength(2);
