@@ -408,10 +408,12 @@ def test_colors_recolor_the_ready_look_and_fulfil_the_upsell() -> None:
     from app.application.razbor.service import draw_color_sets
 
     order, child = _order(None), _order(None)
+    order.user_id = uuid.uuid4()
     repo = FakeRepo(_colors_report(order, child), order, None)
     repo.orders = {child.id: child}  # type: ignore[attr-defined]
     base = f"orders/{order.id}/razbor"
     loaded: list[str] = []
+    mailed: list[uuid.UUID] = []
 
     def load(key: str) -> bytes:
         loaded.append(key)
@@ -424,10 +426,13 @@ def test_colors_recolor_the_ready_look_and_fulfil_the_upsell() -> None:
         load_photo=load,
         recolor=recolor,
         colors_prompts=lambda look: (f"tint {look['key']}", f"full {look['key']}"),
+        notify_colors=lambda o: mailed.append(o.id),
     )
     result = draw_color_sets(repo, deps, repo.report.id)
     r = repo.report
     assert (result.drawn, result.failed_orders) == (2, ())
+    # Первое письмо ушло до покупки, поэтому свежий PDF с набором уходит ещё раз.
+    assert mailed == [order.id]
     assert loaded == [f"{base}/studio_1.jpg", f"{base}/draw_source.jpg"]
     keys = r.image_keys or {}
     assert deps.saved[keys["studio_1_c1"]] == b"look-tint studio_1_c1"  # type: ignore[attr-defined]
@@ -441,8 +446,10 @@ def test_colors_failure_marks_upsell_for_refund_and_keeps_drawn() -> None:
     from app.application.razbor.service import draw_color_sets
 
     order, child = _order(None), _order(None)
+    order.user_id = uuid.uuid4()
     repo = FakeRepo(_colors_report(order, child), order, None)
     repo.orders = {child.id: child}  # type: ignore[attr-defined]
+    mailed: list[uuid.UUID] = []
 
     def recolor(img: bytes, prompt: str) -> Drawn:
         if prompt.endswith("c2"):
@@ -456,10 +463,12 @@ def test_colors_failure_marks_upsell_for_refund_and_keeps_drawn() -> None:
         recolor=recolor,
         draw=draw,
         colors_prompts=lambda look: (f"tint {look['key']}", f"full {look['key']}"),
+        notify_colors=lambda o: mailed.append(o.id),
     )
     result = draw_color_sets(repo, deps, repo.report.id)
     r = repo.report
     assert (result.drawn, result.failed_orders) == (1, (child.id,))
+    assert mailed == []
     assert "studio_1_c1" in (r.image_keys or {})
     assert "studio_1_c2" not in (r.image_keys or {})
     assert (r.color_sets or [])[0]["status"] == "failed"

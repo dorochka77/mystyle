@@ -114,13 +114,28 @@ def razbor_ready_mail(
     pdf: bytes,
     *,
     site: str = SITE,
+    update: bool = False,
 ) -> Mail:
-    """Письмо клиентке: разбор готов, PDF во вложении и ссылка на заказ."""
+    """Письмо клиентке: разбор готов, PDF во вложении и ссылка на заказ.
+
+    update: письмо после доплаты, в PDF добавились образы в других оттенках.
+    """
     url = f"{site.rstrip('/')}/orders/{order_id}"
     host = site.split("//")[-1].rstrip("/")
+    lead = (
+        "Готовы образы в других оттенках. Обновлённый разбор с ними в файле "
+        if update
+        else "Полный разбор лица и стиля в файле "
+    )
+    title = "Разбор обновлён" if update else "Ваш разбор готов"
+    first = (
+        "Готовы образы в других оттенках, они уже в обновлённом разборе.\n\n"
+        if update
+        else "Ваш персональный разбор лица и стиля готов.\n\n"
+    )
     body = (
         f'<div style="font:400 15px/1.55 {_FONT};color:{_MUTED};margin-top:10px">'
-        f'Полный разбор лица и стиля в файле <strong style="color:{_INK};white-space:nowrap">'
+        f'{lead}<strong style="color:{_INK};white-space:nowrap">'
         "myfacestyle-razbor.pdf</strong> "
         "во вложении: сохраните его или покажите мастеру.</div>"
         f'<div style="margin-top:24px"><a href="{escape(url)}" '
@@ -132,17 +147,16 @@ def razbor_ready_mail(
     )
     return Mail(
         to=to,
-        subject=f"Ваш разбор готов — {BRAND}",
+        subject=f"{title} — {BRAND}",
         text=(
-            "Ваш персональный разбор лица и стиля готов.\n\n"
-            "Главное — файл PDF во вложении (myfacestyle-razbor.pdf): "
+            first + "Главное — файл PDF во вложении (myfacestyle-razbor.pdf): "
             "откройте его из письма, сохраните или покажите мастеру.\n\n"
             f"Тот же отчёт на сайте (нужен вход по этой почте):\n{url}\n\n"
             f"{BRAND} — {host}\n"
         ),
         html=_shell(
             site,
-            "Ваш разбор готов",
+            title,
             body,
             "Если письмо пришло по ошибке, просто удалите его.",
         ),

@@ -64,6 +64,8 @@ class Deps:
     # Дешёвая модель для перекрасок; без неё перекраски рисуются основной моделью.
     recolor: Callable[[bytes, str], Drawn] | None = None
     notify: Callable[[Order], None] | None = None
+    # Письмо с обновлённым PDF, когда готов купленный набор оттенков.
+    notify_colors: Callable[[Order], None] | None = None
     cleanup_sources: Callable[[Order], None] | None = None
     # Уменьшенная копия лица для PDF; без неё кладём исходные байты.
     make_portrait: Callable[[bytes], bytes] | None = None
@@ -529,7 +531,25 @@ def draw_color_sets(session: Repository, deps: Deps, report_id: uuid.UUID) -> Co
             if not ok:
                 failed.append(child.id)
         session.commit()
+        if ok:
+            _notify_colors(deps, order)
     return ColorsResult(drawn, tuple(failed))
+
+
+def _notify_colors(deps: Deps, order: Order) -> None:
+    """Готовый набор оттенков: клиенту уходит свежий PDF, первое письмо было до покупки."""
+    if deps.notify_colors is None or order.user_id is None:
+        return
+    try:
+        deps.notify_colors(order)
+    except Exception:
+        log.exception("razbor colors mail failed order=%s", order.id)
+        from app.infrastructure.alerts import client_email, safe_alert
+
+        safe_alert(
+            f"⚠️ Набор оттенков готов, но письмо с PDF не ушло\nЗаказ {order.id}\n"
+            f"Клиент: {client_email(order.user_id)}\nКод: colors_mail_failed"
+        )
 
 
 def _colors_order(session: Repository, entry: dict[str, object]) -> Order | None:
