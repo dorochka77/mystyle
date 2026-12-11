@@ -22,6 +22,7 @@ from app.domain.razbor.entities import (
     STEP_DONE,
     STEP_DRAW,
     OrderReport,
+    pdf_cache_name,
 )
 
 log = logging.getLogger(__name__)
@@ -401,7 +402,9 @@ def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> 
         done += 1
         # Старая картинка и собранный PDF больше не нужны: PDF соберётся заново с новой.
         if deps.delete_image is not None:
-            for stale in (old, f"orders/{order.id}/razbor/{PDF_CACHE}"):
+            # С готовым набором оттенков PDF лежит под другим именем, удаляем и его.
+            pdfs = dict.fromkeys((PDF_CACHE, pdf_cache_name(r.color_sets)))
+            for stale in (old, *(f"orders/{order.id}/razbor/{p}" for p in pdfs)):
                 if stale and stale != key:
                     try:
                         deps.delete_image(stale)

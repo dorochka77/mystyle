@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/features/order/razbor";
+import { pdfVersion, razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
 import { Looks } from "@/features/order/Looks";
 import { Gallery, type Slide } from "@/features/order/Gallery";
@@ -106,6 +106,7 @@ export function RazborResult({ orderId, razbor, onChanged }: {
   const glasses = strings(clothing.glasses);
   const male = text(r.gender) === "male";
   const versions = razbor.image_versions ?? {};
+  const pdfHref = razborPdfUrl(orderId, pdfVersion(versions));
   const busy = [...(razbor.regenerating ?? []), ...(asking ? [asking] : [])];
   const slides: Slide[] = looks
     .filter((l) => v.includes(text(l.key)))
@@ -123,7 +124,7 @@ export function RazborResult({ orderId, razbor, onChanged }: {
     <article className="mt-5 razbor-print">
       <h2 className="font-display text-title uppercase leading-heading">Твой разбор <span className="rounded-media bg-pop px-2 box-decoration-clone">готов</span></h2>
       {text(r.summary) && <p className="mt-2 text-base text-muted">{text(r.summary)}</p>}
-      {!studio && <PdfButton href={razborPdfUrl(orderId)} />}
+      {!studio && <PdfButton href={pdfHref} />}
 
       {studio && <Gallery slides={slides} />}
       {studio && (
@@ -295,7 +296,7 @@ export function RazborResult({ orderId, razbor, onChanged }: {
         <section className="mt-8 rounded-card border-heavy border-ink bg-raised p-5 text-center shadow-pop print:hidden">
           <h2 className="font-display text-section uppercase leading-heading">Всё в одном файле</h2>
           <p className="mt-2 text-sm text-muted">PDF на A4: образы, фразы для мастера и твои цвета. Удобно показать в салоне.</p>
-          <PdfButton href={razborPdfUrl(orderId)} />
+          <PdfButton href={pdfHref} />
         </section>
       )}
     </article>

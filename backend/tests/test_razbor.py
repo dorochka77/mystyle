@@ -312,6 +312,25 @@ def _done_report(order: Order, queue: list[str]) -> OrderReport:
     return r
 
 
+def test_regeneration_drops_pdf_with_bought_colors_too() -> None:
+    from app.application.razbor.service import regenerate_images
+
+    order = _order(None)
+    report = _done_report(order, ["studio_1"])
+    report.color_sets = [{"look": "studio_2", "status": "done", "order_id": "x", "looks": []}]
+    repo = FakeRepo(report, order, None)
+    deleted: list[str] = []
+    deps = _deps(
+        regen_look=lambda report, variant: ({"key": variant}, f"look {variant}"),
+        delete_image=deleted.append,
+    )
+    assert regenerate_images(repo, deps, repo.report.id) == 1
+    base = f"orders/{order.id}/razbor"
+    # С купленным набором PDF лежит как razbor-v7-c1.pdf, иначе отдался бы старый.
+    assert f"{base}/razbor-v7.pdf" in deleted
+    assert f"{base}/razbor-v7-c1.pdf" in deleted
+
+
 def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
     from app.application.razbor.service import regenerate_images
 

@@ -24,8 +24,20 @@ export const regenerateImage = (id: string, variant: string) =>
     path: { order_id: id, variant },
   });
 
-/** Готовый PDF на A4, собранный на сервере. */
-export const razborPdfUrl = (id: string) => `/api/orders/${encodeURIComponent(id)}/razbor/pdf`;
+/** Отпечаток картинок разбора: меняется после перерисовки и после готового набора оттенков. */
+export const pdfVersion = (versions: Record<string, string>) => {
+  const line = Object.keys(versions)
+    .sort()
+    .map((k) => `${k}:${versions[k]}`)
+    .join("|");
+  let h = 5381;
+  for (let i = 0; i < line.length; i++) h = ((h * 33) ^ line.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+
+/** Готовый PDF на A4, собранный на сервере. Версия в адресе не даёт браузеру отдать старый файл. */
+export const razborPdfUrl = (id: string, version?: string) =>
+  `/api/orders/${encodeURIComponent(id)}/razbor/pdf${version ? `?v=${encodeURIComponent(version)}` : ""}`;
 
 export const STEPS = [
   { id: "check", title: "Проверяем фото", note: "Лицо, свет и резкость" },

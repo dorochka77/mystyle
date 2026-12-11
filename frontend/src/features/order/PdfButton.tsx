@@ -40,6 +40,8 @@ export function PdfButton({ href }: { href: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Новый адрес значит новый PDF: старый файл больше не отдаём.
+    setFile(null);
     if (!isIOS()) return;
     let alive = true;
     void load(href).then((f) => alive && f && setFile(f));

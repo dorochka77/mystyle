@@ -503,5 +503,9 @@ def get_order_razbor_pdf(
     return Response(
         pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="myfacestyle-razbor.pdf"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="myfacestyle-razbor.pdf"',
+            # PDF меняется после перерисовки и доплаты, браузер не должен держать старый.
+            "Cache-Control": "no-store",
+        },
     )

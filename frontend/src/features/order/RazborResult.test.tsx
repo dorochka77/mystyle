@@ -34,7 +34,7 @@ describe("RazborResult", () => {
     expect(screen.getByAltText("Мёд")).toBeTruthy();
     expect(screen.getByText("Эйртач")).toBeTruthy();
     expect(screen.getByText(/V-образный/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toBe("/api/orders/o1/razbor/pdf");
+    expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toMatch(/^\/api\/orders\/o1\/razbor\/pdf\?v=/);
   });
 
   it("цвета полосами: «тебе идут» и «не у лица» с подписями", () => {
