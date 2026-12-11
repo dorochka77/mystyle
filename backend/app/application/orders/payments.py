@@ -88,11 +88,19 @@ def _apply(
     if not already_paid and attempt.status == "succeeded":
         from app.infrastructure.alerts import client_email, safe_alert
 
-        rub = attempt.amount_kopecks / 100
-        safe_alert(
-            f"💰 Новый заказ, оплачено {rub:g} ₽\nЗаказ {order.id}\n"
-            f"Клиент: {client_email(order.user_id)}"
+        safe_alert(paid_alert(order, attempt.amount_kopecks) + client_email(order.user_id))
+
+
+def paid_alert(order: Order, kopecks: int) -> str:
+    """Текст оплаты в Telegram без почты клиента; доплату видно сразу, с заказом разбора."""
+    rub = kopecks / 100
+    marker = colors_marker(order.recipe_snapshot)
+    if marker:
+        return (
+            f"🎨 Доплата «Образ в других цветах», оплачено {rub:g} ₽\nЗаказ {order.id}\n"
+            f"К разбору {marker.get('parent')}\nКлиент: "
         )
+    return f"💰 Новый заказ, оплачено {rub:g} ₽\nЗаказ {order.id}\nКлиент: "
 
 
 def _description(order: Order) -> str:
