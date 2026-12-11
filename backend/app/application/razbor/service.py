@@ -101,11 +101,11 @@ def _fail(session: Repository, deps: Deps, r: OrderReport, order: Order, error: 
     r.finished_at = _now()
     order.status = "failed"
     session.commit()
-    from app.infrastructure.alerts import safe_alert
+    from app.infrastructure.alerts import client_email, safe_alert
 
     safe_alert(
         f"❌ Разбор упал после оплаты, нужен возврат или повтор\nЗаказ {order.id}\n"
-        f"Код: {error[:300]}"
+        f"Клиент: {client_email(order.user_id)}\nКод: {error[:300]}"
     )
     # Исходное фото убираем и при неудаче: иначе оно ждёт фоновую уборку.
     _cleanup(deps, order)
@@ -261,10 +261,11 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
             deps.notify(order)
         except Exception:
             log.exception("razbor ready mail failed order=%s", order.id)
-            from app.infrastructure.alerts import safe_alert
+            from app.infrastructure.alerts import client_email, safe_alert
 
             safe_alert(
-                f"⚠️ Разбор готов, но письмо с PDF не ушло\nЗаказ {order.id}\nКод: mail_failed"
+                f"⚠️ Разбор готов, но письмо с PDF не ушло\nЗаказ {order.id}\n"
+                f"Клиент: {client_email(order.user_id)}\nКод: mail_failed"
             )
 
 

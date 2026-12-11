@@ -1,7 +1,7 @@
 """Уведомления владельцу в Telegram: оплаты и сбои.
 
 Отправка в фоне и без исключений наружу: Telegram не должен ронять оплату или разбор.
-В сообщениях только номер заказа, сумма и код ошибки, без почты и фото клиента.
+В сообщениях номер заказа, почта клиента (просьба Jaja 11.12), сумма и код ошибки. Фото не шлём.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+import uuid
 
 import httpx
 
@@ -60,6 +61,22 @@ def alert(text: str, *, dedupe: str | None = None, wait: bool = False) -> None:
     worker.start()
     if wait:
         worker.join(timeout=15)
+
+
+def client_email(user_id: uuid.UUID | None) -> str:
+    """Почта клиента для уведомления; отдельная сессия, чтобы не трогать транзакцию вызывающего."""
+    if user_id is None:
+        return "нет"
+    try:
+        from app.infrastructure.persistence.models import User
+        from app.infrastructure.persistence.session import get_sessionmaker
+
+        with get_sessionmaker()() as session:
+            user = session.get(User, user_id)
+            return (user.email if user else None) or "нет"
+    except Exception:
+        log.warning("alert client email lookup failed", exc_info=True)
+        return "не удалось узнать"
 
 
 def safe_alert(text: str, *, dedupe: str | None = None) -> None:

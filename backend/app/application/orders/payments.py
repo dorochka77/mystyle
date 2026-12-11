@@ -75,18 +75,24 @@ def _apply(
     already_paid = attempt.status == "succeeded"
     if apply_payment(order, attempt, p, datetime.now(UTC)):
         log.error("payment amount mismatch attempt=%s", attempt.id)
-        from app.infrastructure.alerts import safe_alert
+        from app.infrastructure.alerts import client_email, safe_alert
 
-        safe_alert(f"⚠️ Сумма оплаты не сошлась\nЗаказ {order.id}\nКод: amount_mismatch")
+        safe_alert(
+            f"⚠️ Сумма оплаты не сошлась\nЗаказ {order.id}\n"
+            f"Клиент: {client_email(order.user_id)}\nКод: amount_mismatch"
+        )
     if receipts is not None and not already_paid and attempt.status == "succeeded":
         user = session.get_user(order.user_id) if order.user_id else None
         ensure_for_succeeded_payment(receipts, order, attempt, user.email if user else None)
     session.commit()
     if not already_paid and attempt.status == "succeeded":
-        from app.infrastructure.alerts import safe_alert
+        from app.infrastructure.alerts import client_email, safe_alert
 
         rub = attempt.amount_kopecks / 100
-        safe_alert(f"💰 Новый заказ, оплачено {rub:g} ₽\nЗаказ {order.id}")
+        safe_alert(
+            f"💰 Новый заказ, оплачено {rub:g} ₽\nЗаказ {order.id}\n"
+            f"Клиент: {client_email(order.user_id)}"
+        )
 
 
 def _description(order: Order) -> str:

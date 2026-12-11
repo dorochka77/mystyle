@@ -70,3 +70,7 @@ def test_telegram_failure_does_not_raise_or_leak_token(
     monkeypatch.setattr(alerts.httpx, "post", boom)
     alerts.alert("x", wait=True)
     assert "secret-token" not in caplog.text
+
+
+def test_client_email_without_user() -> None:
+    assert alerts.client_email(None) == "нет"

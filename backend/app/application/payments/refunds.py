@@ -48,10 +48,11 @@ def _apply(order: Order, refund: Refund, observed: ProviderRefund) -> None:
     else:
         # Robokassa отказала в возврате: деньги у покупателя не вернулись, нужен разбор.
         order.status = "needs_review"
-        from app.infrastructure.alerts import safe_alert
+        from app.infrastructure.alerts import client_email, safe_alert
 
         safe_alert(
-            f"❌ Robokassa отказала в возврате\nЗаказ {order.id}\nКод: refund_{observed.status}"
+            f"❌ Robokassa отказала в возврате\nЗаказ {order.id}\n"
+            f"Клиент: {client_email(order.user_id)}\nКод: refund_{observed.status}"
         )
 
 
