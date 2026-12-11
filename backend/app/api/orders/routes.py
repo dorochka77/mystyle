@@ -444,7 +444,7 @@ def regenerate_order_razbor_image(
     dispatch: Annotated[Callable[[uuid.UUID], None] | None, Depends(get_regen_dispatch)],
     draft: DraftCookie = None,
 ) -> RegenerateOut:
-    """«Перегенерировать образ»: та же стрижка и цвет, новая картинка. Бесплатно три раза."""
+    """«Перегенерировать образ»: новый образ: другая стрижка и оттенок. Бесплатно три раза."""
     report_id, left = request_regeneration(session, order_id, variant, Viewer(user_id, draft))
     if dispatch is not None:
         try:

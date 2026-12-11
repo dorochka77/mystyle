@@ -8660,7 +8660,7 @@
     },
     "/api/orders/{order_id}/razbor/images/{variant}/regenerate": {
       "post": {
-        "description": "«Перегенерировать образ»: та же стрижка и цвет, новая картинка. Бесплатно три раза.",
+        "description": "«Перегенерировать образ»: новый образ: другая стрижка и оттенок. Бесплатно три раза.",
         "operationId": "orders_regenerate_order_razbor_image",
         "parameters": [
           {

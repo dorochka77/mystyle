@@ -37,16 +37,19 @@ class _Common(TypedDict):
     delete_image: Callable[[str], None]
 
 
-def look_prompt(report: dict[str, object], variant: str) -> str | None:
-    """Запрос для перегенерации: тот же образ из разбора (стрижка, оттенок, одежда)."""
-    from app.infrastructure.razbor import studio
+def regen_look(report: dict[str, object], variant: str) -> tuple[dict[str, object], str] | None:
+    """Перегенерация: новый образ вместо старого и запрос к нейронке по нему."""
+    from app.infrastructure.razbor import engine_adapter, studio
 
+    look = engine_adapter.new_look(report, variant)
+    return (look, studio.prompt(look)) if look is not None else None
+
+
+def _mock_regen(report: dict[str, object], variant: str) -> tuple[dict[str, object], str] | None:
     looks = report.get("looks")
-    if not isinstance(looks, list):
-        return None
-    for look in looks:
+    for look in looks if isinstance(looks, list) else []:
         if isinstance(look, dict) and look.get("key") == variant:
-            return studio.prompt(look)
+            return look, f"mock {variant}"
     return None
 
 
@@ -133,7 +136,7 @@ def build_deps(session: Session) -> Deps:
             wish_complete=make_complete(key),
             prepare_for_draw=lambda jpeg: prepare_for_draw(jpeg, matte),
             likeness=likeness,
-            look_prompt=look_prompt,
+            regen_look=regen_look,
             colors_prompts=colors_prompts,
             **common,
         )
@@ -142,7 +145,7 @@ def build_deps(session: Session) -> Deps:
         analyze=mock.analyze,
         draw=mock.draw,
         max_parallel=2,
-        look_prompt=lambda report, variant: f"mock {variant}",
+        regen_look=_mock_regen,
         colors_prompts=lambda look: (f"mock {look.get('key')}", f"mock {look.get('key')}"),
         **common,
     )

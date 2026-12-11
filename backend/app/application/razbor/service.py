@@ -73,9 +73,12 @@ class Deps:
     likeness: Callable[[bytes, bytes], float | None] | None = None
     # Текстовый JSON-разбор пожелания; без него только словарь с опечатками.
     wish_complete: Callable[[str], tuple[dict[str, object] | None, int]] | None = None
-    # Перегенерация образа: запрос по сохранённому образу из report["looks"] и удаление
-    # старого файла. Без них перегенерация не работает, основной разбор от них не зависит.
-    look_prompt: Callable[[dict[str, object], str], str | None] | None = None
+    # Перегенерация образа: по отчёту и ключу образа новый образ (другая стрижка не длиннее
+    # нынешних волос и другой оттенок) и запрос к нейронке; плюс удаление старого файла.
+    # Без них перегенерация не работает, основной разбор от них не зависит.
+    regen_look: Callable[[dict[str, object], str], tuple[dict[str, object], str] | None] | None = (
+        None
+    )
     # Доплата «в других цветах»: по образу запрос дешёвой перекраски и запасной полной отрисовки.
     colors_prompts: Callable[[dict[str, object]], tuple[str, str]] | None = None
     delete_image: Callable[[str], None] | None = None
@@ -367,17 +370,17 @@ def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> 
             return done
         variant = queue[0]
         session.commit()
-        drawn = _regenerate_one(deps, r, order.id, variant)
+        result = _regenerate_one(deps, r, order.id, variant)
         row = session.report_order(report_id)
         if row is None:
             return done
         r, order = row
         r.regen_queue = [v for v in (r.regen_queue or []) if v != variant] or None
-        if drawn is None:
+        if result is None:
             r.regenerations_used = max(0, r.regenerations_used - 1)
             session.commit()
             continue
-        data, cost = drawn
+        data, cost, look = result
         old = (r.image_keys or {}).get(variant)
         key = f"orders/{order.id}/razbor/{variant}-{uuid.uuid4().hex[:8]}.jpg"
         try:
@@ -389,6 +392,8 @@ def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> 
             session.commit()
             continue
         r.image_keys = {**(r.image_keys or {}), variant: key}
+        # Текст образа (стрижка, оттенок, «Скажи мастеру») меняется вместе с картинкой.
+        r.report = _with_look(r.report, look)
         r.cost_kopecks += cost
         session.commit()
         done += 1
@@ -402,19 +407,32 @@ def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> 
                         log.warning("razbor regen cleanup failed key=%s", stale, exc_info=True)
 
 
+def _with_look(
+    report: dict[str, object] | None, look: dict[str, object]
+) -> dict[str, object] | None:
+    old = report.get("looks") if report is not None else None
+    if report is None or not isinstance(old, list):
+        return report
+    looks = [
+        look if isinstance(lk, dict) and lk.get("key") == look.get("key") else lk for lk in old
+    ]
+    return {**report, "looks": looks}
+
+
 def _regenerate_one(
     deps: Deps, r: OrderReport, order_id: uuid.UUID, variant: str
-) -> tuple[bytes, int] | None:
-    """Та же стрижка и тот же цвет, новая картинка с той же проверкой похожести."""
-    if deps.look_prompt is None or not isinstance(r.report, dict):
+) -> tuple[bytes, int, dict[str, object]] | None:
+    """Новый образ на месте старого: другая стрижка и другой оттенок, та же проверка похожести."""
+    if deps.regen_look is None or not isinstance(r.report, dict):
         return None
     try:
-        prompt = deps.look_prompt(r.report, variant)
+        picked = deps.regen_look(r.report, variant)
     except Exception:
-        log.exception("razbor regen prompt failed order=%s variant=%s", order_id, variant)
+        log.exception("razbor regen look failed order=%s variant=%s", order_id, variant)
         return None
-    if prompt is None:
+    if picked is None:
         return None
+    look, prompt = picked
     cost = 0
     try:
         photo = deps.load_photo(image_key(order_id, DRAW_SOURCE))
@@ -434,7 +452,7 @@ def _regenerate_one(
     except Exception:
         log.exception("razbor regen draw failed order=%s variant=%s", order_id, variant)
         return None
-    return drawn.data, cost + drawn.cost_kopecks
+    return drawn.data, cost + drawn.cost_kopecks, look
 
 
 @dataclass(frozen=True)

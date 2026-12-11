@@ -1000,7 +1000,7 @@ export interface paths {
         put?: never;
         /**
          * Regenerate Order Razbor Image
-         * @description «Перегенерировать образ»: та же стрижка и цвет, новая картинка. Бесплатно три раза.
+         * @description «Перегенерировать образ»: новый образ: другая стрижка и оттенок. Бесплатно три раза.
          */
         post: operations["orders_regenerate_order_razbor_image"];
         delete?: never;

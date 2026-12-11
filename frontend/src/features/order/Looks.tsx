@@ -82,7 +82,7 @@ function RegenControl({ variant, regen }: { variant: string; regen: Regen }) {
   if (busy) {
     return (
       <p className="py-3 text-center text-sm font-bold" role="status">
-        Рисуем образ заново, это меньше минуты…
+        Рисуем новый образ, это меньше минуты…
       </p>
     );
   }
@@ -97,7 +97,7 @@ function RegenControl({ variant, regen }: { variant: string; regen: Regen }) {
         ↻ Перегенерировать образ
       </button>
       <p className="mt-4 text-center text-xs leading-relaxed text-muted">
-        Та же стрижка и цвет, новая картинка.
+        Другая стрижка и оттенок, волосы не длиннее твоих.
         <br />
         Бесплатно: осталось <b className="text-ink">{regen.left} из {REGEN_FREE}</b>
       </p>

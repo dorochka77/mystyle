@@ -191,7 +191,7 @@ describe("RazborResult", () => {
     const { unmount } = render(<RazborResult orderId="o1" razbor={studio} />);
     expect(screen.getAllByRole("button", { name: /Перегенерировать образ/ })).toHaveLength(1);
     expect(screen.getByText(/2 из 3/)).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toMatch(/Рисуем образ заново/);
+    expect(screen.getByRole("status").textContent).toMatch(/Рисуем новый образ/);
     expect(screen.getByAltText("Образ 1").getAttribute("src")).toBe(
       "/api/orders/o1/razbor/images/studio_1?v=studio_1-ab12cd34",
     );

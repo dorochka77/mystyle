@@ -18,7 +18,7 @@ export const razborImageUrl = (id: string, variant: string, version?: string) =>
 /** Бесплатных перерисовок на заказ; столько же считает сервер. */
 export const REGEN_FREE = 3;
 
-/** «Перегенерировать образ»: та же стрижка и цвет, новая картинка. */
+/** «Перегенерировать образ»: новый образ на месте старого: другая стрижка и оттенок. */
 export const regenerateImage = (id: string, variant: string) =>
   api("post", "/api/orders/{order_id}/razbor/images/{variant}/regenerate", {
     path: { order_id: id, variant },

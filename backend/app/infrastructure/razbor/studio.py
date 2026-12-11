@@ -272,10 +272,23 @@ def _words(slug: str) -> str:
     return slug.removeprefix("m_").replace("_", " ")
 
 
+# Одно слово «medium» нейронка понимала вольно и дорисовывала волосы ниже плеч.
+LENGTH_WORDS = {
+    "short": "Short hair: the ends stay above the chin, no hair reaches the shoulders.",
+    "medium": "Medium length: the ends stop between the chin and the shoulders, no hair "
+    "below the shoulders, do not make it long.",
+    "long": "Long hair: the ends fall below the shoulders.",
+}
+
+
+def length_words(length: str) -> str:
+    return LENGTH_WORDS.get(length, f"{length} length.")
+
+
 def prompt(look: dict[str, Any]) -> str:
     cut, shade, tech, outfit = look["cut"], look["shade"], look["technique"], look["outfit"]
     hair = (
-        f"Hairstyle: {_words(cut['id'])}, {cut['length']} length. "
+        f"Hairstyle: {_words(cut['id'])}. {length_words(cut['length'])} "
         f"{cut['description']} Base hair colour at the root: {_words(shade['id'])} "
         f"({shade['hex']}). Colouring: {STRONG.get(tech['id'], tech['id'])}. "
     )
@@ -305,7 +318,7 @@ def prompt(look: dict[str, Any]) -> str:
         "Fresh light daytime makeup: even luminous skin with natural glow, softly groomed brows, "
         "clean mascara, a hint of soft peach-rose blush, nude rosy lip tint. No eyeliner, no "
         "false lashes, no heavy contour, no evening makeup. Relaxed confident expression, soft "
-        f"slight smile. Hairstyle: {_words(cut['id'])}, {cut['length']} length. "
+        f"slight smile. Hairstyle: {_words(cut['id'])}. {length_words(cut['length'])} "
         f"{cut['description']} Base hair colour at the root: {_words(shade['id'])} "
         f"({shade['hex']}). Colouring: {STRONG.get(tech['id'], tech['id'])}. Trendy salon "
         "colour, eye-catching, expensive looking. Salon finish: glossy healthy hair, smooth "

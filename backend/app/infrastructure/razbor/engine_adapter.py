@@ -182,6 +182,7 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
         "beards": beard_list,
         "hair_colors": shades,
         "hair_level": res.get("hair_level"),
+        "hair_length_now": res.get("hair_length_now"),
         "clothing": a["clothing"],
     }
     model_cuts = [cuts[h["id"]] for h in a["haircuts"]]
@@ -365,6 +366,67 @@ def pick_color_shades(report: dict[str, Any], look_key: str, n: int) -> list[dic
             }
         )
     return out
+
+
+_RANK = {"short": 0, "medium": 1, "long": 2}
+
+
+def new_look(report: dict[str, Any], variant: str) -> dict[str, Any] | None:
+    """Перегенерация: новый образ на месте старого, с другой стрижкой и другим оттенком.
+
+    Стрижка берётся из каталога под форму лица и не длиннее волос сейчас: по
+    report["hair_length_now"], а в старых отчётах без него не длиннее самой длинной
+    стрижки разбора (их уже подбирали по длине). Сначала стрижки, которых нет ни в одном
+    образе, ближе по длине к прежней; потом уже показанные. Оттенок выбирается как в
+    доплате «в других цветах»: сначала не показанный, ближе к родному уровню. Одежда та же.
+    """
+    looks = [lk for lk in report.get("looks") or [] if isinstance(lk, dict)]
+    base = next((lk for lk in looks if lk.get("key") == variant), None)
+    if base is None:
+        return None
+    male = base.get("gender") == "male"
+    now = report.get("hair_length_now")
+    if now in _RANK:
+        limit = _RANK[str(now)]
+    else:
+        limit = max(_RANK.get(str(lk["cut"].get("length")), 1) for lk in looks)
+    shape = str((report.get("face_shape") or {}).get("id", ""))
+    avoid = {h.get("id") for h in report.get("haircuts_avoid") or [] if isinstance(h, dict)}
+    # Что уже было на месте этого образа, чтобы следующая попытка не вернула прежний вариант.
+    seen: dict[str, Any] = base["seen"] if isinstance(base.get("seen"), dict) else {}
+    seen_cuts = [*seen.get("cuts", []), base["cut"]["id"]]
+    seen_shades = [*seen.get("shades", []), base["shade"]["id"]]
+    used = {lk["cut"]["id"] for lk in looks} | set(seen_cuts)
+    own_rank = _RANK.get(str(base["cut"].get("length")), 1)
+    cuts = [
+        c
+        for c in _catalog("haircuts-men.json" if male else "haircuts.json")
+        if c.get("length") in _RANK
+        and _RANK[c["length"]] <= limit
+        and shape in (c.get("fits_face_shapes") or [])
+        and shape not in (c.get("avoid_face_shapes") or [])
+        and c["id"] not in avoid
+        and c["id"] != base["cut"]["id"]
+    ]
+    if not cuts:
+        return None
+    cut = min(cuts, key=lambda c: (c["id"] in used, abs(_RANK[c["length"]] - own_rank)))
+    shades = pick_color_shades(report, variant, 12)
+    shades = [x for x in shades if x["shade"]["id"] not in seen_shades] or shades
+    look = {
+        **base,
+        "seen": {"cuts": seen_cuts, "shades": seen_shades},
+        "cut": {
+            "id": cut["id"],
+            "name": cut["name_ru"],
+            "length": cut["length"],
+            "description": cut["description"],
+            "why": cut.get("why", ""),
+        },
+    }
+    if shades:
+        look["shade"], look["technique"] = shades[0]["shade"], shades[0]["technique"]
+    return look
 
 
 def colors_prompts(look: dict[str, Any]) -> tuple[str, str]:

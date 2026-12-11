@@ -326,7 +326,10 @@ def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
 
     deps = _deps(
         load_photo=load,
-        look_prompt=lambda report, variant: f"same look {variant}",
+        regen_look=lambda report, variant: (
+            {"key": variant, "cut": {"id": "new_cut"}},
+            f"same look {variant}",
+        ),
         delete_image=deleted.append,
     )
     assert regenerate_images(repo, deps, repo.report.id) == 1
@@ -341,6 +344,10 @@ def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
     assert not r.regen_queue
     assert (r.regenerations_used, r.cost_kopecks) == (1, 194)
     assert deleted == [f"{base}/studio_1.jpg", f"{base}/razbor-v7.pdf"]
+    # Текст образа на сайте и в PDF меняется вместе с картинкой, соседний образ не трогаем.
+    assert r.report == {
+        "looks": [{"key": "studio_1", "cut": {"id": "new_cut"}}, {"key": "studio_2"}]
+    }
 
 
 def test_failed_regeneration_gives_the_attempt_back() -> None:
@@ -352,12 +359,13 @@ def test_failed_regeneration_gives_the_attempt_back() -> None:
     def broken(photo: bytes, prompt: str) -> Drawn:
         raise RuntimeError("model down")
 
-    deps = _deps(draw=broken, look_prompt=lambda report, variant: "p")
+    deps = _deps(draw=broken, regen_look=lambda report, variant: ({"key": variant}, "p"))
     assert regenerate_images(repo, deps, repo.report.id) == 0
     r = repo.report
     assert not r.regen_queue
     assert r.regenerations_used == 0
     assert (r.image_keys or {})["studio_2"] == f"orders/{order.id}/razbor/studio_2.jpg"
+    assert r.report == {"looks": [{"key": "studio_1"}, {"key": "studio_2"}]}
 
 
 def test_old_razbor_without_frame_prepares_it_from_portrait() -> None:
@@ -374,7 +382,7 @@ def test_old_razbor_without_frame_prepares_it_from_portrait() -> None:
 
     deps = _deps(
         load_photo=load,
-        look_prompt=lambda report, variant: "p",
+        regen_look=lambda report, variant: ({"key": variant}, "p"),
         prepare_for_draw=lambda jpeg: Drawn(b"framed-" + jpeg, 97),
     )
     assert regenerate_images(repo, deps, repo.report.id) == 1
