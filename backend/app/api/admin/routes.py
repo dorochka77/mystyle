@@ -797,10 +797,11 @@ BuyerSessions = Annotated[SessionStore, Depends(get_session_store)]
 @router.get("/summary")
 def summary(
     report: Report,
+    settings: SettingsDep,
     _: Admin,
     period: Literal["today", "week", "month", "all"] = "all",
 ) -> Summary:
-    return report.summary(period)
+    return report.summary(period, money_since=settings.profit_since)
 
 
 @router.get("/users")
@@ -1017,10 +1018,11 @@ class FunnelOut(BaseModel):
 @router.get("/funnel")
 def funnel_stats(
     session: Annotated[Session, Depends(get_session)],
+    settings: SettingsDep,
     _: Admin,
     period: Literal["today", "week", "month", "all"] = "all",
 ) -> FunnelOut:
-    data = funnel.stats(session, period)
+    data = funnel.stats(session, period, profit_since=settings.profit_since)
     return FunnelOut(
         site=data.site,
         upload_page=data.upload_page,

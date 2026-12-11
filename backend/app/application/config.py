@@ -1,5 +1,6 @@
 """Validated configuration values, independent of environment loading."""
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -76,6 +77,9 @@ class AppConfig(BaseModel):
     # В боевом режиме запрещено. Лимит запусков в сутки на весь стенд.
     free_razbor: bool = False
     free_razbor_per_day: int = Field(default=20, ge=1)
+    # Точка отсчёта денег в админке: выручка, налог, комиссия, расходы и «чистыми»
+    # считаются только с этого момента. Оплаты в базе не трогаются (решение 12.12.2026).
+    profit_since: datetime | None = None
     # Пул соединений одного процесса к Postgres. Сумма по процессам API и воркеров
     # плюс запас должна быть меньше max_connections у базы (по умолчанию 400).
     db_pool_size: int = Field(default=5, ge=1)
