@@ -16,7 +16,9 @@ from app.domain.reporting.projections import (
 
 
 class ReportingRepository(Protocol):
-    def summary(self, since: datetime | None = None) -> Summary: ...
+    def summary(
+        self, since: datetime | None = None, money_since: datetime | None = None
+    ) -> Summary: ...
     def users(self, search: str, limit: int, offset: int) -> Page[UserRow]: ...
     def payments(self, search: str, status: str, limit: int, offset: int) -> Page[PaymentRow]: ...
     def user_orders(self, user_id: uuid.UUID, limit: int, offset: int) -> Page[UserOrderRow]: ...
@@ -49,9 +51,16 @@ class Reporting:
     def __init__(self, repository: ReportingRepository) -> None:
         self.repository = repository
 
-    def summary(self, period: str = "all", now: datetime | None = None) -> Summary:
+    def summary(
+        self,
+        period: str = "all",
+        now: datetime | None = None,
+        money_since: datetime | None = None,
+    ) -> Summary:
         """Период: today (с полуночи по Москве), week, month (7 и 30 суток), all."""
-        return self.repository.summary(period_start(period, now or datetime.now(UTC)))
+        return self.repository.summary(
+            period_start(period, now or datetime.now(UTC)), money_since
+        )
 
     def users(self, search: str, limit: int, offset: int) -> Page[UserRow]:
         return self.repository.users(search.strip(), limit, offset)

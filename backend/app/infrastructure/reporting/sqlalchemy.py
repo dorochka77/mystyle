@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from typing import cast as type_cast
 
-from sqlalchemy import ColumnElement, Select, String, cast, func, or_, select, true
+from sqlalchemy import ColumnElement, Select, String, and_, cast, func, or_, select, true
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.application.generation.service import is_photo
@@ -37,12 +37,22 @@ class SqlReportingRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def summary(self, since: datetime | None = None) -> Summary:
-        """Показатели за период: всё, что создано начиная с since (None — за всё время)."""
+    def summary(
+        self, since: datetime | None = None, money_since: datetime | None = None
+    ) -> Summary:
+        """Показатели за период: всё, что создано начиная с since (None — за всё время).
+
+        Деньги (оплаты, возвраты, расходы) дополнительно не раньше money_since.
+        """
         s = self.session
 
         def after(column: InstrumentedAttribute[datetime]) -> ColumnElement[bool]:
             return column >= since if since is not None else true()
+
+        def paid_after(column: InstrumentedAttribute[datetime]) -> ColumnElement[bool]:
+            if money_since is None:
+                return after(column)
+            return and_(after(column), column >= money_since)
 
         states = dict(
             s.execute(
@@ -53,13 +63,13 @@ class SqlReportingRepository:
         )
         revenue = s.execute(
             select(func.count(), func.coalesce(func.sum(PaymentAttempt.amount_kopecks), 0)).where(
-                PaymentAttempt.status == "succeeded", after(PaymentAttempt.created_at)
+                PaymentAttempt.status == "succeeded", paid_after(PaymentAttempt.created_at)
             )
         ).one()
         refunds = (
             s.scalar(
                 select(func.coalesce(func.sum(Refund.amount_kopecks), 0)).where(
-                    Refund.status == "succeeded", after(Refund.created_at)
+                    Refund.status == "succeeded", paid_after(Refund.created_at)
                 )
             )
             or 0
@@ -67,7 +77,7 @@ class SqlReportingRepository:
         customer_costs = (
             s.scalar(
                 select(func.coalesce(func.sum(OrderVideo.cost_kopecks), 0)).where(
-                    after(OrderVideo.created_at)
+                    paid_after(OrderVideo.created_at)
                 )
             )
             or 0
@@ -75,7 +85,7 @@ class SqlReportingRepository:
         example_costs = (
             s.scalar(
                 select(func.coalesce(func.sum(TemplateRun.cost_kopecks), 0)).where(
-                    after(TemplateRun.created_at)
+                    paid_after(TemplateRun.created_at)
                 )
             )
             or 0

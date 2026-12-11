@@ -146,3 +146,45 @@ def test_registered_paid_and_revenue(client: TestClient, session: Session) -> No
     assert data["tax_kopecks"] == 796
     assert data["robokassa_fee_kopecks"] == 677
     assert data["net_kopecks"] == 18427
+
+
+def test_profit_since_hides_old_money_but_keeps_users(session: Session) -> None:
+    from app.infrastructure.persistence.models import Order, PaymentAttempt, User
+    from app.infrastructure.reporting.sqlalchemy import SqlReportingRepository
+
+    buyer = uuid.uuid4()
+    session.add(User(id=buyer, email="old@example.com"))
+    order_id = uuid.uuid4()
+    session.add(
+        Order(
+            id=order_id,
+            draft_token_hash="draft-old",
+            product_title="Разбор",
+            product_slug="razbor",
+            prompt="",
+            duration_s=0,
+            amount_kopecks=19900,
+            user_id=buyer,
+            status="paid",
+        )
+    )
+    session.add(
+        PaymentAttempt(
+            order_id=order_id,
+            provider="robokassa",
+            idempotence_key="idem-old",
+            amount_kopecks=19900,
+            status="succeeded",
+        )
+    )
+    session.commit()
+    cut = datetime.now(UTC) + timedelta(minutes=1)
+    data = service.stats(session, "all", profit_since=cut)
+    assert data.revenue_kopecks == 0
+    assert data.net_kopecks == 0
+    assert data.paid_users == 1
+    summary = SqlReportingRepository(session).summary(None, cut)
+    assert summary.revenue_kopecks == 0
+    assert summary.payments_succeeded == 0
+    assert summary.users == 1
+    assert service.stats(session, "all").revenue_kopecks == 19900

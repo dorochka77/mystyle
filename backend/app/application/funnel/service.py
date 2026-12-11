@@ -102,8 +102,14 @@ def _distinct(session: Session, step: str, start: datetime | None) -> int:
     return session.scalar(query) or 0
 
 
-def stats(session: Session, period: str, now: datetime | None = None) -> FunnelStats:
+def stats(
+    session: Session,
+    period: str,
+    now: datetime | None = None,
+    profit_since: datetime | None = None,
+) -> FunnelStats:
     start = period_start(period, now or datetime.now(UTC))
+    money_start = later(start, profit_since)
     uploaded_any = select(FunnelEvent.visitor_hash).where(FunnelEvent.step == PHOTO_UPLOADED)
     missing = select(func.count(func.distinct(FunnelEvent.visitor_hash))).where(
         FunnelEvent.step == UPLOAD_PAGE,
@@ -134,11 +140,12 @@ def stats(session: Session, period: str, now: datetime | None = None) -> FunnelS
     if start is not None:
         registered_q = registered_q.where(User.created_at >= start)
         paid_users_q = paid_users_q.where(User.created_at >= start)
-        revenue_q = revenue_q.where(PaymentAttempt.created_at >= start)
-        refund_q = refund_q.where(Refund.created_at >= start)
-        report_cost_q = report_cost_q.where(OrderReport.created_at >= start)
-        video_cost_q = video_cost_q.where(OrderVideo.created_at >= start)
-        template_cost_q = template_cost_q.where(TemplateRun.created_at >= start)
+    if money_start is not None:
+        revenue_q = revenue_q.where(PaymentAttempt.created_at >= money_start)
+        refund_q = refund_q.where(Refund.created_at >= money_start)
+        report_cost_q = report_cost_q.where(OrderReport.created_at >= money_start)
+        video_cost_q = video_cost_q.where(OrderVideo.created_at >= money_start)
+        template_cost_q = template_cost_q.where(TemplateRun.created_at >= money_start)
     received = int(session.scalar(revenue_q) or 0) - int(session.scalar(refund_q) or 0)
     if received < 0:
         received = 0
@@ -162,6 +169,15 @@ def stats(session: Session, period: str, now: datetime | None = None) -> FunnelS
         routerai_cost_kopecks=routerai,
         net_kopecks=received - tax - fee - routerai,
     )
+
+
+def later(a: datetime | None, b: datetime | None) -> datetime | None:
+    """Более поздняя из двух границ; None значит «без границы»."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return max(a, b)
 
 
 def _percent(amount: int, basis_points: int) -> int:
