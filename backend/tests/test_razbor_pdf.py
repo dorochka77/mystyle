@@ -102,20 +102,21 @@ def test_новый_отчёт_без_картинки_образ_пропуск
     assert html.count("Скажи мастеру") == 7
 
 
-def test_новый_отчёт_цвета_на_лице_если_есть_drape() -> None:
+def test_новый_отчёт_цвета_полосами() -> None:
     rep = _studio_report()
     rep["color_type"] = {
         "name": "Тёплая весна",
-        "palette": [{"name_ru": "Коралловый", "hex": "#FF7F66"}],
+        "palette": [
+            {"name_ru": "Коралловый", "hex": "#FF7F66"},
+            {"name_ru": "Бирюза", "hex": "#3FB7A8"},
+        ],
         "avoid": [{"name_ru": "Чёрный", "hex": "#111111"}],
     }
-    images = {f"studio_{i}": _jpeg() for i in range(1, 9)} | {"drape": _jpeg()}
+    images = {f"studio_{i}": _jpeg() for i in range(1, 9)}
     html = build_html(rep, _jpeg(), images)
-    assert "Эти цвета тебе идут" in html
-    assert 'fill="#FF7F66"' in html
-    assert 'fill="#111111"' in html
-    assert html.count("Скажи мастеру") == 8
+    assert html.count('<table class="strip') == 2
+    assert "background:#FF7F66" in html
+    assert "бирюза" in html
     assert len(HTML(string=html).render().pages) == 6
-    without = build_html(rep, _jpeg(), {f"studio_{i}": _jpeg() for i in range(1, 9)})
-    assert "Эти цвета тебе идут" not in without
-    assert "Твоя палитра" in without
+    rep["color_type"]["avoid"] = ["чёрный", "холодный серый"]
+    assert "чёрный, холодный серый." in build_html(rep, _jpeg(), images)

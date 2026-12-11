@@ -560,18 +560,10 @@ def test_razbor_regeneration_is_limited_to_three_per_order(
     assert client.post(url + "/images/studio_1/regenerate").status_code == 404
     report.status, report.step, report.finished_at = "succeeded", "done", datetime.now(UTC)
     s.commit()
-    # Квадрат для примерки цветов не образ: его не перерисовывают.
-    report.image_keys = {**report.image_keys, "drape": f"orders/{oid}/razbor/drape.jpg"}
-    s.commit()
-    assert client.post(url + "/images/drape/regenerate").status_code == 404
     body = client.get(url).json()
     assert body["regenerations_left"] == 3
     assert body["regenerating"] == []
-    assert body["image_versions"] == {
-        "studio_1": "studio_1",
-        "studio_2": "studio_2",
-        "drape": "drape",
-    }
+    assert body["image_versions"] == {"studio_1": "studio_1", "studio_2": "studio_2"}
     r = client.post(url + "/images/studio_1/regenerate")
     assert (r.status_code, r.json()) == (202, {"regenerations_left": 2})
     # Второе нажатие, пока картинка рисуется, попытку не тратит.

@@ -334,7 +334,7 @@ def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
     assert (r.image_keys or {})["studio_2"] == f"{base}/studio_2.jpg"
     assert not r.regen_queue
     assert (r.regenerations_used, r.cost_kopecks) == (1, 194)
-    assert deleted == [f"{base}/studio_1.jpg", f"{base}/razbor-v6.pdf"]
+    assert deleted == [f"{base}/studio_1.jpg", f"{base}/razbor-v7.pdf"]
 
 
 def test_failed_regeneration_gives_the_attempt_back() -> None:
@@ -374,29 +374,3 @@ def test_old_razbor_without_frame_prepares_it_from_portrait() -> None:
     assert regenerate_images(repo, deps, repo.report.id) == 1
     assert deps.saved[f"{base}/draw_source.jpg"] == b"framed-portrait"  # type: ignore[attr-defined]
     assert repo.report.cost_kopecks == 97 + 194
-
-
-def test_drape_saved_after_images_and_not_counted_as_image() -> None:
-    photo = _photo()
-    order = _order(photo.id)
-    repo = FakeRepo(_report(order), order, photo)
-    deps = _deps(make_drape=lambda jpeg: b"drape:" + jpeg)
-    process_report(repo, deps, repo.report.id)
-    r = repo.report
-    assert (r.status, r.images_done, r.images_total) == ("succeeded", 3, 3)
-    key = f"orders/{order.id}/razbor/drape.jpg"
-    assert (r.image_keys or {})["drape"] == key
-    assert deps.saved[key].startswith(b"drape:")  # type: ignore[attr-defined]
-
-
-def test_drape_failure_does_not_break_razbor() -> None:
-    photo = _photo()
-    order = _order(photo.id)
-    repo = FakeRepo(_report(order), order, photo)
-
-    def boom(jpeg: bytes) -> bytes:
-        raise RuntimeError("no face")
-
-    process_report(repo, _deps(make_drape=boom), repo.report.id)
-    assert repo.report.status == "succeeded"
-    assert "drape" not in (repo.report.image_keys or {})

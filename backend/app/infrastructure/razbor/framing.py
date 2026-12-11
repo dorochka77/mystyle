@@ -150,34 +150,3 @@ def prepare_for_draw(jpeg: bytes, matte: Matte | None = None) -> Drawn:
     buf = io.BytesIO()
     crop.save(buf, "JPEG", quality=92)
     return Drawn(data=buf.getvalue(), cost_kopecks=cost)
-
-
-# Квадрат «лицо для примерки цветов»: ширина в ширинах лица, подбородок на этой доле высоты.
-# Фронт и PDF кладут цветную накидку от DRAPE_CHIN вниз, поэтому доля общая для всех.
-DRAPE_SIDE_K = 2.1
-DRAPE_CHIN = 0.64
-DRAPE_OUT = 640
-
-
-def make_drape(jpeg: bytes) -> bytes | None:
-    """Квадрат с лицом из кадра голова-плечи: подбородок всегда на DRAPE_CHIN высоты.
-
-    Пустые края (лицо у края кадра) заливаем студийным фоном. Без лица None:
-    тогда сайт и PDF показывают обычные кружки палитры.
-    """
-    rgb = _decode(jpeg)
-    points = _points(rgb)
-    if points is None:
-        return None
-    x_min, _ = points.min(axis=0)
-    x_max, chin = points.max(axis=0)
-    side = (x_max - x_min) * DRAPE_SIDE_K
-    x0 = round((x_min + x_max) / 2 - side / 2)
-    y0 = round(chin - side * DRAPE_CHIN)
-    s = round(side)
-    canvas = Image.new("RGB", (s, s), BACKGROUND_RGB)
-    canvas.paste(Image.fromarray(rgb), (-x0, -y0))
-    canvas = canvas.resize((DRAPE_OUT, DRAPE_OUT), Image.Resampling.LANCZOS)
-    buf = io.BytesIO()
-    canvas.save(buf, "JPEG", quality=88)
-    return buf.getvalue()

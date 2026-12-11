@@ -35,6 +35,21 @@ describe("RazborResult", () => {
     expect(screen.getByRole("link", { name: "Скачать PDF" }).getAttribute("href")).toBe("/api/orders/o1/razbor/pdf");
   });
 
+  it("цвета полосами: «тебе идут» и «не у лица» с подписями", () => {
+    const color_type = {
+      name: "Тёплая весна",
+      palette: [{ name_ru: "Персиковый", hex: "#FFCBA4" }, { name_ru: "Бирюза", hex: "#3FB7A8" }],
+      avoid: [{ name_ru: "Чёрный", hex: "#151515" }, "холодный серый"],
+    };
+    render(<RazborResult orderId="o1" razbor={{ ...razbor, report: { ...razbor.report, color_type } }} />);
+    const good = screen.getByRole("list", { name: "Тебе идут" });
+    expect(good.querySelectorAll("li > div")).toHaveLength(2);
+    expect(good.textContent).toContain("бирюза");
+    const bad = screen.getByRole("list", { name: "Не у лица" });
+    expect(bad.textContent).toBe("чёрный");
+    expect(screen.queryByText(/Лучше обойти/)).toBeNull();
+  });
+
   it("показывает каждую стрижку в каждом оттенке", () => {
     const looks = { ...razbor, image_variants: ["cut_bob", "look_bob__honey"] };
     render(<RazborResult orderId="o1" razbor={looks} />);
@@ -181,27 +196,5 @@ describe("RazborResult", () => {
     unmount();
     render(<RazborResult orderId="o1" razbor={{ ...studio, regenerations_left: 0, regenerating: [] }} />);
     expect(screen.queryByRole("button", { name: /Перегенерировать образ/ })).toBeNull();
-  });
-
-  it("цвета на её лице: накидки из палитры и из «лучше не у лица»", () => {
-    const withDrape: Razbor = {
-      ...razbor,
-      image_variants: ["cut_bob", "drape"],
-      report: {
-        ...razbor.report,
-        color_type: {
-          name: "Светлая весна",
-          palette: [{ name_ru: "Персиковый", hex: "#FFCBA4" }, { name_ru: "Коралловый", hex: "#FF7F66" }],
-          avoid: [{ name_ru: "Чёрный", hex: "#111111" }],
-        },
-      },
-    };
-    const { container } = render(<RazborResult orderId="o1" razbor={withDrape} />);
-    expect(screen.getByText("Эти цвета тебе идут")).toBeTruthy();
-    expect(screen.getByText("А эти лучше не у лица")).toBeTruthy();
-    expect(screen.getByText("коралловый")).toBeTruthy();
-    const fills = [...container.querySelectorAll("svg path")].map((p) => p.getAttribute("fill"));
-    expect(fills).toEqual(expect.arrayContaining(["#FFCBA4", "#FF7F66", "#111111"]));
-    expect(container.querySelector('img[src="/api/orders/o1/razbor/images/drape"]')).toBeTruthy();
   });
 });
