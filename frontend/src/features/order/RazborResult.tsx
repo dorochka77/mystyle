@@ -39,9 +39,10 @@ const lookVariant = (cut: Obj, shade: Obj) => `look_${text(cut.id)}__${text(shad
 /** Теория под спойлером: на телефоне сначала вывод, объяснение по желанию. */
 function Why({ children }: { children: React.ReactNode }) {
   return (
-    <details className="group mt-3 text-sm">
-      <summary className="cursor-pointer list-none font-bold underline decoration-2 underline-offset-4 print:hidden">
-        Почему так
+    <details className="group mt-4 text-sm">
+      <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-pill border-2 border-ink px-4 py-1.5 font-bold print:hidden">
+        Почему так?
+        <span aria-hidden className="text-xs transition-transform group-open:rotate-180">▾</span>
       </summary>
       <div className="mt-2 space-y-2 text-muted">{children}</div>
     </details>
