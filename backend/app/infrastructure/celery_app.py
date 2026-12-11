@@ -89,7 +89,9 @@ def process_order_videos() -> int:
     from app.infrastructure.persistence.session import get_sessionmaker
 
     with get_sessionmaker()() as session:
-        enqueue_paid(OrderVideoRepository(session), build_deps(session))
+        with job_lock("orders", "enqueue_paid", timeout=60) as acquired:
+            if acquired:
+                enqueue_paid(OrderVideoRepository(session), build_deps(session))
         # Письма «ролик готов», не ушедшие из-за сбоя почты.
         retry_ready_mail(OrderVideoRepository(session), build_deps(session))
         orders = session.scalars(
@@ -157,9 +159,12 @@ def reconcile_payments() -> int:
         if not acquired:
             return 0
         with get_sessionmaker()() as session:
-            return reconcile_pending(
+            applied = reconcile_pending(
                 OrdersRepository(session), make_payment_provider(), ReceiptsRepository(session)
             )
+    if applied:
+        start_paid.delay()
+    return applied
 
 
 @celery_app.task(name="videograph.process_receipts")
@@ -264,6 +269,20 @@ def process_razbor_queue() -> int:
     for rid in regen:
         regenerate_razbor.delay(str(rid))
     return len(ids)
+
+
+@celery_app.task(name="videograph.start_paid")
+def start_paid() -> int:
+    """Сразу после оплаты: заказ встаёт в очередь и уходит воркеру, не дожидаясь beat."""
+    from app.application.generation.service import enqueue_paid
+    from app.infrastructure.generation.runner import build_deps
+    from app.infrastructure.persistence.session import get_sessionmaker
+
+    with job_lock("orders", "enqueue_paid", timeout=60) as acquired:
+        if acquired:
+            with get_sessionmaker()() as session:
+                enqueue_paid(OrderVideoRepository(session), build_deps(session))
+    return int(process_razbor_queue())
 
 
 @celery_app.task(name="videograph.process_razbor", time_limit=600, soft_time_limit=540)

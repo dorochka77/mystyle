@@ -171,6 +171,11 @@ def get_regen_dispatch() -> Callable[[uuid.UUID], None] | None:
     _unwired("get_regen_dispatch")
 
 
+def get_paid_kick() -> Callable[[], None] | None:
+    """На проде: сразу после оплаты разбор встаёт в очередь, не дожидаясь планировщика."""
+    _unwired("get_paid_kick")
+
+
 def get_orders_reopener() -> Reopener | None:
     """На проде: новая сессия после вызова платёжки. В тестах — None."""
     _unwired("get_orders_reopener")

@@ -3,6 +3,7 @@ import { ErrorText } from "@/shared/ui/ErrorText";
 /* eslint-disable @next/next/no-img-element -- private normalized source, cookie authorized */
 import { useEffect, useId, useState } from "react";
 import { uploadPhoto, precheck, ACCEPTED_TYPES } from "@/features/order/photos";
+import { compressPhoto } from "@/features/order/compress";
 import type { PhotoVariable } from "@/features/order/product-fields";
 import { FileUpload } from "@/shared/ui/FileUpload";
 import { checkFace, FACE_MESSAGES, warmFaceDetector } from "@/features/order/face";
@@ -40,7 +41,7 @@ export function PhotoFieldInput({
     setError(null);
     const next = replace ? [] : [...value];
     for (const file of files) {
-      const result = await uploadPhoto(file);
+      const result = await uploadPhoto(await compressPhoto(file));
       if (!result.ok) {
         setError(result.message);
         break;

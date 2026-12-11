@@ -4,9 +4,11 @@
 подпись Пароль#2; в боевом режиме ещё OpStateExt. Повтор безопасен.
 """
 
+import logging
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
 
 from app.api.deps import (
     OrdersDB,
@@ -15,6 +17,7 @@ from app.api.deps import (
     RefundsDB,
     SettingsDep,
     get_orders_reopener,
+    get_paid_kick,
 )
 from app.application.orders.payments import Reopener, confirm_from_provider, confirm_observed
 from app.application.payments.refunds import confirm_refund_from_provider
@@ -26,6 +29,16 @@ from app.infrastructure.payments.robokassa import RobokassaProvider
 router = APIRouter(prefix="/payments", tags=["payments"])
 
 Reopen = Annotated[Reopener | None, Depends(get_orders_reopener)]
+Kick = Annotated[Callable[[], None] | None, Depends(get_paid_kick)]
+log = logging.getLogger(__name__)
+
+
+def _kick(kick: Callable[[], None]) -> None:
+    try:
+        kick()
+    except Exception:
+        # Очередь недоступна: заказ подхватит планировщик через 15-30 секунд.
+        log.warning("paid kick failed", exc_info=True)
 
 
 @router.post(
@@ -43,6 +56,7 @@ Reopen = Annotated[Reopener | None, Depends(get_orders_reopener)]
 )
 def robokassa_result(
     request: Request,
+    background: BackgroundTasks,
     settings: SettingsDep,
     orders: OrdersDB,
     provider: ProviderDep,
@@ -52,6 +66,7 @@ def robokassa_result(
     SignatureValue: Annotated[str, Form()] = "",
     Shp_attempt: Annotated[str, Form()] = "",
     reopen: Reopen = None,
+    kick: Kick = None,
 ) -> Response:
     source = request.client.host if request.client else None
     if not trusted_source(source, settings.robokassa_webhook_networks):
@@ -77,6 +92,9 @@ def robokassa_result(
             confirm_from_provider(orders, provider, InvId, receipts, reopen=reopen)
     except ProviderError as e:
         raise UnavailableError("payment_provider_unavailable") from e
+    if kick is not None:
+        # Ответ Robokassa не ждёт очереди; разбор стартует сразу, а не через 15-30 с.
+        background.add_task(_kick, kick)
     return Response(content=f"OK{InvId}", media_type="text/plain")
 
 

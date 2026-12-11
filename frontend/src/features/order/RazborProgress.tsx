@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { retakeText, STEPS, type Razbor } from "@/features/order/razbor";
+import { razborImageUrl, retakeText, STEPS, type Razbor } from "@/features/order/razbor";
 import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
 
 type State = "done" | "now" | "next";
@@ -41,13 +41,13 @@ export function useSmoothProgress(razbor: Razbor): number {
   return Math.round(shown);
 }
 
-/** Экран ожидания: плавная полоса готовности, четыре шага и счётчик картинок. Сами картинки показываем только в готовом разборе. */
+/** Экран ожидания: плавная полоса готовности, четыре шага, счётчик и готовые образы миниатюрами по мере готовности. */
 export function RazborProgress({
+  orderId,
   razbor,
   stalled,
   recheck,
 }: {
-  /** Заказ: сейчас не нужен экрану, оставлен для вызывающего кода. */
   orderId: string;
   razbor: Razbor;
   stalled: boolean;
@@ -136,6 +136,22 @@ export function RazborProgress({
           );
         })}
       </ol>
+      {razbor.image_variants.length > 0 && (
+        <section aria-label="Уже готово" className="mt-6 w-full text-left">
+          <h2 className="text-sm font-bold">Уже готово</h2>
+          <ul className="mt-2 grid grid-cols-4 gap-2">
+            {razbor.image_variants.map((v, i) => (
+              <li key={v}>
+                <img
+                  src={razborImageUrl(orderId, v)}
+                  alt={`Готовый образ ${i + 1}`}
+                  className="aspect-portrait w-full rounded-media border-2 border-ink bg-media object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {stalled && (
         <div className="mt-5 flex flex-col items-center">
           <p className="text-sm text-muted">

@@ -1272,3 +1272,21 @@ def test_free_razbor_is_off_by_default(env: tuple[TestClient, FlakyProvider, Ses
     s.commit()
     body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
     assert client.post("/api/orders", json=body).status_code == 401
+
+
+def test_paid_notification_kicks_queue_right_away(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    from app.api.deps import get_paid_kick
+
+    client, provider, s = env
+    kicks: list[int] = []
+    client.app.dependency_overrides[get_paid_kick] = lambda: lambda: kicks.append(1)  # type: ignore[attr-defined]
+    client.post("/api/orders", json=order_body(add_photo(s)))
+    pid = s.scalars(select(PaymentAttempt)).one().provider_payment_id
+    assert pid
+    provider.decide(pid, True)
+    assert notify(client.app, "nope") == 503  # type: ignore[arg-type]
+    assert kicks == []
+    assert notify(client.app, pid) == 200  # type: ignore[arg-type]
+    assert kicks == [1]
