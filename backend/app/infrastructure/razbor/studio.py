@@ -6,6 +6,7 @@
 from typing import Any
 
 from app.infrastructure.razbor import techniques
+from app.infrastructure.razbor.cut_draw import RESTYLE, draw_words
 
 LOOKS = 8
 
@@ -370,7 +371,7 @@ def prompt(look: dict[str, Any]) -> str:
     cut, shade, tech, outfit = look["cut"], look["shade"], look["technique"], look["outfit"]
     hair = (
         f"Hairstyle: {_words(cut['id'])}. {length_words(cut['length'])} "
-        f"{cut['description']} Base hair colour at the root: {_words(shade['id'])} "
+        f"{draw_words(cut)} Base hair colour at the root: {_words(shade['id'])} "
         f"({shade['hex']}). Colouring: {STRONG.get(tech['id'], tech['id'])}. "
     )
     if look.get("gender") == "male":
@@ -400,10 +401,10 @@ def prompt(look: dict[str, Any]) -> str:
         "clean mascara, a hint of soft peach-rose blush, nude rosy lip tint. No eyeliner, no "
         "false lashes, no heavy contour, no evening makeup. Relaxed confident expression, soft "
         f"slight smile. Hairstyle: {_words(cut['id'])}. {length_words(cut['length'])} "
-        f"{cut['description']} Base hair colour at the root: {_words(shade['id'])} "
+        f"{draw_words(cut)} {RESTYLE} Base hair colour at the root: {_words(shade['id'])} "
         f"({shade['hex']}). Colouring: {STRONG.get(tech['id'], tech['id'])}. Trendy salon "
-        "colour, eye-catching, expensive looking. Salon finish: glossy healthy hair, smooth "
-        f"voluminous blow-dry, no frizz. Outfit: {outfit['style']}, solid colour "
+        "colour, eye-catching, expensive looking. Salon finish: glossy healthy hair styled "
+        f"exactly as described, no frizz. Outfit: {outfit['style']}, solid colour "
         f"{colour_words(outfit['hex'])}, "
         "minimal elegant style, no logos, no patterns. Tiny gold stud earrings only, no "
         "necklace. Keep her body shape and proportions. Setting: light warm grey seamless studio "
