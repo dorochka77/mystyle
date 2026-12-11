@@ -1,8 +1,8 @@
 export type Swatch = { name: string; hex: string };
 
-/** Полоса цветов: сплошные ленты по 3-4 плашки, подпись под каждой плашкой. */
+/** Полоса цветов: сплошные ленты по 3 плашки (4, если цветов всего 4), подпись под каждой плашкой. */
 export function Palette({ label, colors, small = false }: { label: string; colors: Swatch[]; small?: boolean }) {
-  const per = colors.length <= 4 ? colors.length : Math.ceil(colors.length / 2);
+  const per = colors.length <= 4 ? colors.length : 3;
   const rows = Array.from({ length: Math.ceil(colors.length / per) }, (_, k) => colors.slice(k * per, k * per + per));
   return (
     <div className={small ? "mt-5" : "mt-3"}>
@@ -22,6 +22,9 @@ export function Palette({ label, colors, small = false }: { label: string; color
                   {c.name}
                 </span>
               </div>
+            ))}
+            {Array.from({ length: per - row.length }, (_, k) => (
+              <div key={`pad${k}`} className="flex-1" aria-hidden />
             ))}
           </li>
         ))}

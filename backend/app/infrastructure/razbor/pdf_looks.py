@@ -135,17 +135,23 @@ def _look(
 <div class="say"><b>Скажи мастеру:</b> {_e(master(look))}</div></div></div>"""
 
 
-def _strip(items: list[dict[str, Any]], small: bool = False) -> str:
-    """Сплошная полоса плашек цвета, подписи под каждой."""
+def _strip(items: list[dict[str, Any]], small: bool = False, per: int = 6) -> str:
+    """Сплошные полосы плашек цвета по `per` в ряд, подписи под каждой."""
     items = [p for p in items if p.get("hex")]
-    if not items:
-        return ""
-    cells, names = [], []
-    for i, p in enumerate(items):
-        cls = "c" + (" f" if i == 0 else "") + (" l" if i == len(items) - 1 else "")
-        cells.append(f'<td class="{cls}" style="background:{_hex(p.get("hex"))}"></td>')
-        names.append(f'<td class="t">{_e(str(p.get("name_ru", "")).lower())}</td>')
-    return f'<table class="strip{" s" if small else ""}"><tr>{"".join(cells)}</tr><tr>{"".join(names)}</tr></table>'
+    rows = []
+    for k in range(0, len(items), per):
+        row = items[k : k + per]
+        cells, names = [], []
+        for i, p in enumerate(row):
+            cls = "c" + (" f" if i == 0 else "") + (" l" if i == len(row) - 1 else "")
+            cells.append(f'<td class="{cls}" style="background:{_hex(p.get("hex"))}"></td>')
+            names.append(f'<td class="t">{_e(str(p.get("name_ru", "")).lower())}</td>')
+        cells += ['<td class="x"></td>'] * (per - len(row)) if k else []
+        names += ['<td class="x"></td>'] * (per - len(row)) if k else []
+        rows.append(
+            f'<table class="strip{" s" if small else ""}"><tr>{"".join(cells)}</tr><tr>{"".join(names)}</tr></table>'
+        )
+    return "".join(rows)
 
 
 def _avoid_text(v: object) -> str:
@@ -219,7 +225,7 @@ def build_looks_html(
 <section class="page">{logo}<h1>Кто ты</h1><p class="big">{_e(report.get("summary"))}</p>
 <div class="cards"><div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(color.get("signs"))}{_light_warning(color)}<br><br><b>Металлы:</b> {_e(color.get("metals"))}</div>
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{_join(face.get("signs") or face.get("note"), face.get("hair_rule"))}</div></div>
-<h2>Тебе идут</h2>{_strip(_items(color.get("palette"))[:8])}
+<h2>Тебе идут</h2>{_strip(_items(color.get("palette"))[:12])}
 <h2 style="margin-top:3mm">Не у лица</h2>{_strip(_items(color.get("avoid"))[:6], small=True) or _avoid_text(color.get("avoid"))}
 <p class="sub" style="font-size:9pt">{"Это не запрет: носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры." if male else "Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры."}</p>
 <p style="margin-top:4mm">{det}</p><p class="note">Страница 2 из {total}.</p></section>

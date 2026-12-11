@@ -89,7 +89,7 @@ export function RazborResult({ orderId, razbor, onChanged }: {
     ? color.avoid.map((x) => (typeof x === "string" ? x : text(obj(x).name_ru))).filter(Boolean)
     : [];
   const swatch = (x: Record<string, unknown>) => ({ name: text(x.name_ru).toLowerCase(), hex: text(x.hex) });
-  const swatches = palette.map(swatch).filter((c) => c.hex).slice(0, 6);
+  const swatches = palette.map(swatch).filter((c) => c.hex).slice(0, 12);
   const avoidSwatches = (Array.isArray(color.avoid) ? color.avoid : [])
     .filter((x) => typeof x !== "string")
     .map((x) => swatch(obj(x)))
