@@ -5,7 +5,8 @@ from typing import Annotated
 
 from fastapi import Cookie, Depends, Request, Response
 
-from app.api.deps import get_session_store
+from app.api.deps import auth_repository, get_session_store
+from app.application.auth.ports import Repository as AuthRepository
 from app.application.auth.sessions import SessionStore
 
 SESSION_COOKIE = "vg_session"
@@ -17,10 +18,21 @@ Store = Annotated[SessionStore, Depends(get_session_store)]
 SessionCookie = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]
 
 
-def current_user_id(store: Store, token: SessionCookie = None) -> uuid.UUID | None:
+def current_user_id(
+    store: Store,
+    repo: Annotated[AuthRepository, Depends(auth_repository)],
+    token: SessionCookie = None,
+) -> uuid.UUID | None:
     if not token or not 20 <= len(token) <= 100:
         return None
-    return store.get(token)
+    user_id = store.get(token)
+    if user_id is None:
+        return None
+    # Сессия могла пережить удалённого пользователя: тогда это гость, иначе загрузка падает на FK.
+    if repo.get_user(user_id) is None:
+        store.delete(token)
+        return None
+    return user_id
 
 
 UserId = Annotated[uuid.UUID | None, Depends(current_user_id)]

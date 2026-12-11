@@ -398,3 +398,10 @@ def test_login_code_mail_has_branded_html() -> None:
     assert "#fff6ee" in mail.html  # paper сайта
     assert "#ff3d7f" in mail.html  # accent
     assert "my video" not in (mail.html or "").lower()
+
+
+def test_session_of_deleted_user_is_guest(env: Env) -> None:
+    token = env.store.create(uuid.uuid4(), 3600)
+    env.client.cookies.set(SESSION_COOKIE, token)
+    assert env.client.get("/api/auth/me").status_code == 401
+    assert env.store.get(token) is None
