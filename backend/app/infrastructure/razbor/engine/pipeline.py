@@ -328,7 +328,13 @@ def configure(api_key):
     KEY = api_key
 
 
-def call_llm(path, prompt):
+# Подбор стрижек и цветотипа: luna-pro вдвое быстрее qwen и пишет ровнее, около 0,7 ₽ за разбор
+# (проба 11.12 на 5 лицах). Пол на загрузке спрашиваем у дешёвой qwen.
+ANALYSIS_MODEL = "openai/gpt-5.6-luna-pro"
+CHEAP_MODEL = "qwen/qwen3.7-flash"
+
+
+def call_llm(path, prompt, model=CHEAP_MODEL):
     im = cv2.imread(path)
     hh, ww = im.shape[:2]
     k = 1280 / max(hh, ww)
@@ -338,7 +344,7 @@ def call_llm(path, prompt):
         cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
     ).decode()
     body = {
-        "model": "qwen/qwen3.7-flash",
+        "model": model,
         "messages": [
             {
                 "role": "user",
@@ -365,8 +371,55 @@ def call_llm(path, prompt):
         return None, cost
 
 
+_SHAPE_MODEL = None
+SHAPE_SURE = 0.7  # ниже этой уверенности отдаём модели две формы на выбор
+
+
+def _shape_model():
+    """Нейросеть формы лица по 478 точкам MediaPipe, обучена на размеченных фото.
+
+    Как обучали и с какой точностью: docs/razbor/face-shape.md.
+    """
+    global _SHAPE_MODEL
+    if _SHAPE_MODEL is None:
+        path = _os.path.join(
+            _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+            "assets",
+            "face_shape_mlp.npz",
+        )
+        with np.load(path) as m:
+            _SHAPE_MODEL = {k: m[k] for k in m.files}
+            _SHAPE_MODEL["labels"] = [str(x) for x in m["labels"]]
+    return _SHAPE_MODEL
+
+
+def shape_probs(P):
+    """Вероятности форм лица. Точки выравниваем по линии глаз, центр на кончике носа, масштаб по ширине скул."""
+    sm = _shape_model()
+    P = np.asarray(P, dtype=float)[:, :2]
+    le, re_ = P[33], P[263]
+    ang = np.arctan2(re_[1] - le[1], re_[0] - le[0])
+    c, s = np.cos(-ang), np.sin(-ang)
+    Q = (P - P[1]) @ np.array([[c, -s], [s, c]]).T
+    Q = Q / np.linalg.norm(Q[234] - Q[454])
+    h = np.maximum(Q.ravel() @ sm["W1"] + sm["b1"], 0)
+    z = h @ sm["W2"] + sm["b2"]
+    e = np.exp(z - z.max())
+    return dict(zip(sm["labels"], (e / e.sum()).tolist(), strict=True))
+
+
+def shape_candidates(P):
+    """Одна форма при уверенном замере, две самые вероятные при сомнении."""
+    pr = sorted(shape_probs(P).items(), key=lambda kv: -kv[1])
+    return [pr[0][0]] if pr[0][1] >= SHAPE_SURE else [pr[0][0], pr[1][0]]
+
+
+def shape_from_landmarks(P):
+    return shape_candidates(P)[0]
+
+
 def face_shape_code(path):
-    """Форма лица по пропорциям 478 точек: длина/скулы, челюсть/скулы, лоб/скулы. Пороги пока не откалиброваны."""
+    """Форма лица по контуру из 478 точек MediaPipe: heart, oblong, oval, round или square."""
     bgr = cv2.imread(path)
     h, w = bgr.shape[:2]
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
@@ -374,27 +427,13 @@ def face_shape_code(path):
     P = np.array([[p.x * w, p.y * h] for p in r.face_landmarks[0]])
     d = lambda a, b: float(np.hypot(*(P[a] - P[b])))
     cheek = d(234, 454)
-    LW = d(10, 152) / cheek
-    jaw = d(172, 397) / cheek
-    fore = d(54, 284) / cheek
-    chin = d(149, 378) / cheek
-    if jaw < 0.74 and fore < 0.84:
-        sid = "diamond"
-    elif fore >= 0.93 and jaw < 0.76:
-        sid = "heart"
-    elif LW >= 1.38:
-        sid = "oblong"
-    elif jaw >= 0.84 and LW < 1.38:
-        sid = "square"
-    elif LW < 1.18 and chin >= 0.42:
-        sid = "round"
-    else:
-        sid = "oval"
+    cands = shape_candidates(P)
     return {
-        "id": sid,
-        "length_to_cheek": round(LW, 2),
-        "jaw_to_cheek": round(jaw, 2),
-        "forehead_to_cheek": round(fore, 2),
+        "id": cands[0],
+        "candidates": cands,
+        "length_to_cheek": round(d(10, 152) / cheek, 2),
+        "jaw_to_cheek": round(d(172, 397) / cheek, 2),
+        "forehead_to_cheek": round(d(54, 284) / cheek, 2),
     }
 
 
@@ -416,12 +455,12 @@ def _catalogs(gender):
     return cuts, shapes
 
 
-def build_prompt(gender="female", shape_id=None, types=None, level=None):
-    """Форму лица и кандидатов цветотипа считает код по замерам, модель выбирает из них и подбирает стрижки и оттенки."""
+def build_prompt(gender="female", shape_ids=None, types=None, level=None):
+    """Кандидатов формы лица и цветотипа считает код по замерам, модель выбирает из них и подбирает стрижки и оттенки."""
     cuts, shapes = _catalogs(gender)
-    if shape_id:
-        cuts = [h for h in cuts if shape_id in h["fits_face_shapes"]]
-        shapes = [s for s in shapes if s["id"] == shape_id]
+    if shape_ids:
+        cuts = [h for h in cuts if set(shape_ids) & set(h["fits_face_shapes"])]
+        shapes = [s for s in shapes if s["id"] in shape_ids]
     ctypes = [CT[t] for t in types] if types else list(CT.values())
     cat_h = "\n".join(
         f"{h['id']} | {h['name_ru']} | длина {h['length']} | подходит: {','.join(h['fits_face_shapes'])} | не подходит: {','.join(h['avoid_face_shapes']) or '-'}"
@@ -460,7 +499,7 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
         rules = "haircuts ровно 4. haircuts_avoid от 2 до 3, только такие, где форма лица в «не подходит» (для овала допустим пустой массив)."
         keys = ("necklines", "earrings", "glasses")
     del keys
-    return f"""Ты стилист. {who}Форма лица уже измерена по точкам лица и не обсуждается, её id в списке один. Цветотип выбери по фото только из списка ниже (кандидатов один или два, их дал замер цвета). Остальные рекомендации бери ТОЛЬКО из каталогов ниже и только натуральные оттенки волос. {SYSTEM_RULES}
+    return f"""Ты стилист. {who}Форму лица выбери по фото только из списка ниже (кандидатов один или два, их дал замер по точкам лица). Цветотип выбери по фото только из списка ниже (кандидатов один или два, их дал замер цвета). Остальные рекомендации бери ТОЛЬКО из каталогов ниже и только натуральные оттенки волос. {SYSTEM_RULES}
 
 ФОРМЫ ЛИЦА:
 {cat_f}
@@ -486,7 +525,7 @@ def build_prompt(gender="female", shape_id=None, types=None, level=None):
 Правила: {rules} У каждой стрижки форма лица есть в «подходит». hair_level_now это текущий уровень светлоты волос по фото, число от 1 до 10. hair_colors ровно 3 из оттенков, где указан выбранный цветотип. Оттенки в списке уже подобраны под родной цвет волос клиента, не дальше 3 тонов светлее или темнее: выбирай те, что лучше сочетаются с цветотипом, кожей и глазами. Один из трёх обязательно на 2 тона светлее родного, если такой есть в списке: светлый оттенок освежает лицо. Не бери все три темнее родного. Исключение: если родной уровень 9 или 10, это блондинка, светлее родного не предлагай. clothing: в каждом из списков ровно 2 или 3 непустых пункта, это обязательно. Все id только из каталогов."""
 
 
-def validate(a, gender="female", shape_id=None, types=None):
+def validate(a, gender="female", shape_ids=None, types=None):
     """Проверка ответа модели: id из каталогов, числа и совместимость. Пустой список значит ответ годится."""
     cuts, shapes = _catalogs(gender)
     errs = []
@@ -494,7 +533,7 @@ def validate(a, gender="female", shape_id=None, types=None):
     cid = {c["id"]: c for c in HCOL}
     shape = (a.get("face_shape") or {}).get("id")
     ctype = (a.get("color_type") or {}).get("id")
-    if shape not in {s["id"] for s in shapes} or (shape_id and shape != shape_id):
+    if shape not in {s["id"] for s in shapes} or (shape_ids and shape not in shape_ids):
         errs.append("face_shape")
     if ctype not in CT or (types and ctype not in types):
         errs.append("color_type")
@@ -553,9 +592,9 @@ def _tidy_avoid(a, gender):
 
 
 def measured_shape(path):
-    """Форма лица по замеру точек; None, если замер не удался."""
+    """Кандидаты формы лица по замеру точек (одна или две); None, если замер не удался."""
     try:
-        return face_shape_code(path)["id"]
+        return face_shape_code(path)["candidates"]
     except Exception:
         return None
 
@@ -577,23 +616,23 @@ def analyze(path, m, lc, gender="female"):
     """
     res = {"measure": m, "light_warning": lc.get("cast_warn", 0) > 12}
     res["gender"] = gender
-    shape_id = measured_shape(path)
+    shape_ids = measured_shape(path)
     types = color_candidates(m, lc["cast"])
-    res["shape_measured"] = shape_id
+    res["shape_measured"] = shape_ids
     res["types_measured"] = types
     hm = m.get("hair")
     level = level_from_L(hm["L"]) if hm else None
-    prompt = build_prompt(gender, shape_id, types, level)
+    prompt = build_prompt(gender, shape_ids, types, level)
     total = 0.0
     a = None
     for _attempt in range(3):
-        a, c = call_llm(path, prompt)
+        a, c = call_llm(path, prompt, ANALYSIS_MODEL)
         total += c
         if a is None:
             continue
         if level is not None:
             a["hair_level_now"] = level
-        errs = validate(a, gender, shape_id, types)
+        errs = validate(a, gender, shape_ids, types)
         if not errs:
             break
         prompt += (
@@ -601,7 +640,7 @@ def analyze(path, m, lc, gender="female"):
             + ", ".join(errs)
             + ". Исправь строго по правилам."
         )
-    if a is None or validate(a, gender, shape_id, types):
+    if a is None or validate(a, gender, shape_ids, types):
         return None, total
     ctype = a["color_type"]["id"]
     conf = a["color_type"].get("confidence")
