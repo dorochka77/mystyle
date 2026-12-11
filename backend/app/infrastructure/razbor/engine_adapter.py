@@ -29,6 +29,11 @@ def _catalog(name: str) -> list[dict[str, Any]]:
     return data
 
 
+def _catalog_obj(name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((ASSETS / name).read_text(encoding="utf-8"))
+    return data
+
+
 def _shrink(data: bytes) -> bytes:
     import cv2
     import numpy as np
@@ -204,8 +209,25 @@ def _studio_looks(
         listed = _pipeline().shade_list(ctype["id"], level)
         have = {c["id"] for c in picked}
         rest = [c for c in sorted(listed, key=lambda c: -c["level"]) if c["id"] not in have]
-    navy = next((c["hex"] for c in ctype["palette"] if "сини" in c["name_ru"].lower()), "#1F2E4A")
-    return studio.looks(picked + rest, cuts, navy, male=male)
+    return studio.looks(picked + rest, cuts, outfit_colors(ctype), male=male)
+
+
+def outfit_colors(ctype: dict[str, Any]) -> list[dict[str, Any]]:
+    """Восемь цветов одежды для образов, только из палитры цветотипа.
+
+    Сначала база и акценты, выбранные вручную в outfits.json (вперемешку, чтобы образы
+    различались), потом остальная палитра. Цветов из «не идут» тут не бывает.
+    """
+    pal = [p for p in ctype.get("palette", []) if isinstance(p, dict) and p.get("hex")]
+    by_name = {p["name_ru"]: p for p in pal}
+    plan = _catalog_obj("outfits.json").get(str(ctype.get("id")), {})
+    base = [by_name[n] for n in plan.get("base", []) if n in by_name]
+    accents = [by_name[n] for n in plan.get("accents", []) if n in by_name]
+    mixed: list[dict[str, Any]] = []
+    for i in range(max(len(base), len(accents))):
+        mixed += base[i : i + 1] + accents[i : i + 1]
+    out = mixed + [p for p in pal if p not in mixed]
+    return out[: studio.LOOKS] or [{"name_ru": "Молочный", "hex": "#F4EFE6"}]
 
 
 def _who(male: bool) -> str:

@@ -32,29 +32,101 @@ STRONG: dict[str, str] = {
     "clearly visible multi-tonal warmth",
 }
 
-# Одежда нейтральная, как в студийных разборах: волосы главные, вещи их не перебивают.
-OUTFITS: list[tuple[str, str]] = [
-    ("a soft knit sweater slipping off one shoulder", "#F1EADF"),
-    ("a tailored blazer over a silk camisole with a soft V neckline", "#CDB89B"),
-    ("a fitted top with a V neckline", "navy"),
-    ("an elegant one-shoulder top", "#151515"),
-    ("a wrap top with a V neckline", "#5A3E2E"),
-    ("an oversized blazer over a fine top", "#4A4A4C"),
-    ("a silk blouse with an open collar", "#F4EFE6"),
-    ("a structured blazer with a V neckline", "navy"),
+# Фасоны спокойные, как в студийных разборах: волосы главные. Цвет одежды берём из палитры
+# цветотипа (решение Jaja 11.12: в чёрном и коричневом, которые человеку не идут, не рисуем).
+OUTFITS: list[str] = [
+    "a soft knit sweater slipping off one shoulder",
+    "a tailored blazer over a silk camisole with a soft V neckline",
+    "a fitted top with a V neckline",
+    "an elegant one-shoulder top",
+    "a wrap top with a V neckline",
+    "an oversized blazer over a fine top",
+    "a silk blouse with an open collar",
+    "a structured blazer with a V neckline",
 ]
 
-# Мужская одежда такая же спокойная: разные вещи, без принтов, волосы главные.
-MEN_OUTFITS: list[tuple[str, str]] = [
-    ("a fine knit crew-neck sweater", "#E7D7C3"),
-    ("a plain oxford shirt with an open collar", "#F4EFE6"),
-    ("a lightweight overshirt", "navy"),
-    ("a plain crew-neck t-shirt", "#2C2C2C"),
-    ("a knit polo", "#C4A484"),
-    ("a casual unstructured blazer over a plain t-shirt", "#4A4A4C"),
-    ("a fine merino crew-neck", "#6B4A38"),
-    ("a plain henley", "#D9CBBA"),
+MEN_OUTFITS: list[str] = [
+    "a fine knit crew-neck sweater",
+    "a plain oxford shirt with an open collar",
+    "a lightweight overshirt",
+    "a plain crew-neck t-shirt",
+    "a knit polo",
+    "a casual unstructured blazer over a plain t-shirt",
+    "a fine merino crew-neck",
+    "a plain henley",
 ]
+
+# Английские названия для запроса к модели: hex она понимает хуже слов.
+_NAMES: list[tuple[str, str]] = [
+    ("white", "#FFFFFF"),
+    ("ivory", "#FFF8E7"),
+    ("cream", "#FFF1D6"),
+    ("pearl grey", "#E2E2DE"),
+    ("light grey", "#C8C8C8"),
+    ("warm beige", "#E3C9A0"),
+    ("sand", "#D8C3A0"),
+    ("camel", "#C19A6B"),
+    ("taupe", "#8B7D6B"),
+    ("peach", "#FFCBA4"),
+    ("apricot", "#F4A970"),
+    ("light coral", "#F7A38E"),
+    ("coral", "#FF7F50"),
+    ("salmon pink", "#F49A8C"),
+    ("terracotta", "#C8603C"),
+    ("rust", "#A0472A"),
+    ("tomato red", "#E1392C"),
+    ("true red", "#C8102E"),
+    ("raspberry", "#C21E56"),
+    ("fuchsia", "#D6338A"),
+    ("dusty rose", "#C9909A"),
+    ("soft pink", "#F2B8C6"),
+    ("powder pink", "#F4D3DA"),
+    ("lavender", "#C3B1E1"),
+    ("lilac", "#C8A2C8"),
+    ("mauve", "#A87C9F"),
+    ("plum", "#7D3C6B"),
+    ("violet", "#7B4FB0"),
+    ("periwinkle", "#9AA6E0"),
+    ("sky blue", "#9CCDF0"),
+    ("powder blue", "#B7CBD6"),
+    ("dusty blue", "#7F9BB3"),
+    ("cornflower blue", "#5A80C8"),
+    ("royal blue", "#2E4FB8"),
+    ("cobalt", "#1F45A0"),
+    ("navy", "#1F2E4A"),
+    ("light turquoise", "#8FD6CF"),
+    ("turquoise", "#30B8B0"),
+    ("teal", "#1F7A78"),
+    ("mint", "#A8E0C0"),
+    ("sage", "#A3B18A"),
+    ("light lime", "#C4E08A"),
+    ("emerald", "#1F8A5B"),
+    ("olive", "#6E7337"),
+    ("khaki", "#A39064"),
+    ("forest green", "#2F5A3A"),
+    ("butter yellow", "#FBE38E"),
+    ("golden yellow", "#E8C468"),
+    ("mustard", "#C99A2E"),
+    ("chocolate", "#5A3A28"),
+    ("burgundy", "#6D1F33"),
+    ("charcoal", "#3C3C3E"),
+    ("black", "#151515"),
+]
+
+
+def _rgb(h: str) -> tuple[int, int, int]:
+    h = h.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def colour_words(hex_: str) -> str:
+    """Ближайшее английское название цвета и сам hex: «dusty blue (#7F9BB3)»."""
+    r, g, b = _rgb(hex_)
+    name = min(
+        _NAMES, key=lambda n: sum((x - y) ** 2 for x, y in zip(_rgb(n[1]), (r, g, b), strict=True))
+    )[0]
+    return f"{name} ({hex_})"
+
 
 DARKEN = {"color_drenching", "tone_on_tone", "tortoiseshell"}
 
@@ -162,7 +234,7 @@ def mix_men_cuts(
 def looks(
     shades: list[dict[str, Any]],
     cuts: list[dict[str, Any]],
-    navy: str,
+    colors: list[dict[str, Any]],
     male: bool = False,
 ) -> list[dict[str, Any]]:
     """Образы для отчёта: стрижки по кругу, к каждому оттенку своя техника и нейтральная одежда."""
@@ -170,7 +242,8 @@ def looks(
     wardrobe = MEN_OUTFITS if male else OUTFITS
     for i, (s, t) in enumerate(combos(shades)):
         cut = cuts[i % len(cuts)]
-        style, color = wardrobe[i % len(wardrobe)]
+        style = wardrobe[i % len(wardrobe)]
+        color = colors[i % len(colors)]
         look: dict[str, Any] = {
             "key": f"studio_{i + 1}",
             "cut": {
@@ -188,7 +261,7 @@ def looks(
                 "note": s.get("note", ""),
             },
             "technique": {"id": t["id"], "name": t["name_ru"], "note": t["note"]},
-            "outfit": {"style": style, "hex": navy if color == "navy" else color},
+            "outfit": {"style": style, "hex": color["hex"], "name": color.get("name_ru", "")},
             "gender": "male" if male else "female",
         }
         out.append(look)
@@ -218,7 +291,8 @@ def prompt(look: dict[str, Any]) -> str:
             + "Make the haircut clearly different from the photo when the described length is "
             "medium or long: show that length and shape, not a buzz cut. Salon finish: healthy "
             "hair, natural texture, no wig look, no frizz. "
-            f"Outfit: {outfit['style']}, colour {outfit['hex']}, plain men's clothing, no logos, "
+            f"Outfit: {outfit['style']}, colour {colour_words(outfit['hex'])}, "
+            "plain men's clothing, no logos, "
             "no patterns. No earrings, no necklace. Keep his body shape and proportions. "
             "Replace the room: light warm grey seamless studio background, no wallpaper, no sofa, "
             "warm soft diffused light, chest-up framing, facing the camera. "
@@ -235,7 +309,8 @@ def prompt(look: dict[str, Any]) -> str:
         f"{cut['description']} Base hair colour at the root: {_words(shade['id'])} "
         f"({shade['hex']}). Colouring: {STRONG.get(tech['id'], tech['id'])}. Trendy salon "
         "colour, eye-catching, expensive looking. Salon finish: glossy healthy hair, smooth "
-        f"voluminous blow-dry, no frizz. Outfit: {outfit['style']}, colour {outfit['hex']}, "
+        f"voluminous blow-dry, no frizz. Outfit: {outfit['style']}, solid colour "
+        f"{colour_words(outfit['hex'])}, "
         "minimal elegant style, no logos, no patterns. Tiny gold stud earrings only, no "
         "necklace. Keep her body shape and proportions. Setting: light warm grey seamless studio "
         "background, warm soft diffused light, chest-up framing, facing the camera. "
