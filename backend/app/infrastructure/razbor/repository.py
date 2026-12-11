@@ -22,6 +22,17 @@ class SqlRepository(SqlTransaction):
             ).all()
         )
 
+    def regen_report_ids(self) -> list[uuid.UUID]:
+        """Готовые разборы, у которых клиент ждёт перерисовку картинки."""
+        rows = self.session.execute(
+            select(OrderReport.id, OrderReport.regen_queue).where(
+                OrderReport.status == "succeeded",
+                OrderReport.purged_at.is_(None),
+                OrderReport.regen_queue.is_not(None),
+            )
+        ).all()
+        return [rid for rid, queue in rows if queue]
+
     def claim_report(self, report_id: uuid.UUID) -> uuid.UUID | None:
         return self.session.scalar(
             update(OrderReport)

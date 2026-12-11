@@ -1,5 +1,5 @@
 import type { SyntheticEvent } from "react";
-import { razborImageUrl } from "@/features/order/razbor";
+import { REGEN_FREE, razborImageUrl } from "@/features/order/razbor";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
@@ -67,13 +67,56 @@ function retryOnce(e: SyntheticEvent<HTMLImageElement>) {
   img.src = `${img.src}${img.src.includes("?") ? "&" : "?"}r=1`;
 }
 
+export type Regen = {
+  // Сколько бесплатных перерисовок осталось на весь заказ.
+  left: number;
+  // Картинки, которые сейчас рисуются заново.
+  busy: string[];
+  error: { variant: string; message: string } | null;
+  onRegenerate: (variant: string) => void;
+};
+
+/** Кнопка под картинкой образа: пока рисуется, вместо неё статус; на нуле исчезает. */
+function RegenControl({ variant, regen }: { variant: string; regen: Regen }) {
+  const busy = regen.busy.includes(variant);
+  if (busy) {
+    return (
+      <p className="py-3 text-center text-sm font-bold" role="status">
+        Рисуем образ заново, это меньше минуты…
+      </p>
+    );
+  }
+  if (regen.left <= 0) return null;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => regen.onRegenerate(variant)}
+        className="w-full rounded-pill border-2 border-ink bg-card px-4 py-3 text-sm font-bold shadow-pop active:translate-y-px"
+      >
+        ↻ Перегенерировать образ
+      </button>
+      <p className="mt-4 text-center text-xs leading-relaxed text-muted">
+        Та же стрижка и цвет, новая картинка.
+        <br />
+        Бесплатно: осталось <b className="text-ink">{regen.left} из {REGEN_FREE}</b>
+      </p>
+      {regen.error?.variant === variant && (
+        <p className="mt-2 text-center text-xs text-danger">{regen.error.message}</p>
+      )}
+    </div>
+  );
+}
+
 /** Восемь образов: сетка превью и карточка на каждый со стрижкой, цветом и фразой для мастера. */
-export function Looks({ orderId, looks, variants, native, reasons }: {
+export function Looks({ orderId, looks, variants, native, reasons, versions = {}, regen }: {
   orderId: string;
   looks: Obj[];
   variants: string[];
   native: unknown;
   reasons: Record<string, string>;
+  versions?: Record<string, string>;
+  regen?: Regen;
 }) {
   const ready = looks.filter((l) => variants.includes(text(l.key)));
   if (ready.length === 0) return null;
@@ -98,7 +141,7 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
             <a href={`#look-${i + 1}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
               <img
-                src={razborImageUrl(orderId, text(l.key))}
+                src={razborImageUrl(orderId, text(l.key), versions[text(l.key)])}
                 alt={`Образ ${i + 1}`}
                 onError={retryOnce}
                 className="aspect-portrait w-full rounded-media bg-media object-cover"
@@ -125,13 +168,29 @@ export function Looks({ orderId, looks, variants, native, reasons }: {
             key={text(l.key)}
             className="mt-6 grid break-inside-avoid gap-4 rounded-card border-heavy border-ink bg-card p-5 shadow-pop sm:grid-cols-5"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
-            <img
-              src={razborImageUrl(orderId, text(l.key))}
-              alt={`Образ ${i + 1}: ${text(shade.name)}, ${text(tech.name)}`}
-              onError={retryOnce}
-              className="aspect-portrait w-full rounded-media bg-media object-cover sm:col-span-2"
-            />
+            <div className="grid content-start gap-4 sm:col-span-2">
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
+                <img
+                  src={razborImageUrl(orderId, text(l.key), versions[text(l.key)])}
+                  alt={`Образ ${i + 1}: ${text(shade.name)}, ${text(tech.name)}`}
+                  onError={retryOnce}
+                  className={`aspect-portrait w-full rounded-media bg-media object-cover ${
+                    regen?.busy.includes(text(l.key)) ? "opacity-40" : ""
+                  }`}
+                />
+                {regen?.busy.includes(text(l.key)) && (
+                  <span className="absolute inset-0 grid place-items-center">
+                    <span className="size-10 animate-spin rounded-pill border-4 border-ink border-t-transparent" />
+                  </span>
+                )}
+              </div>
+              {regen && (
+                <div className="print:hidden">
+                  <RegenControl variant={text(l.key)} regen={regen} />
+                </div>
+              )}
+            </div>
             <div className="text-sm sm:col-span-3">
               <p className="text-xs uppercase tracking-widest text-muted">Образ {i + 1}</p>
               {l.requested === true && (

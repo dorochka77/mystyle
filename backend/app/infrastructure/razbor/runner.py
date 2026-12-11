@@ -34,6 +34,20 @@ class _Common(TypedDict):
     cleanup_sources: Callable[[Order], None]
     make_portrait: Callable[[bytes], bytes]
     notify: Callable[[Order], None]
+    delete_image: Callable[[str], None]
+
+
+def look_prompt(report: dict[str, object], variant: str) -> str | None:
+    """Запрос для перегенерации: тот же образ из разбора (стрижка, оттенок, одежда)."""
+    from app.infrastructure.razbor import studio
+
+    looks = report.get("looks")
+    if not isinstance(looks, list):
+        return None
+    for look in looks:
+        if isinstance(look, dict) and look.get("key") == variant:
+            return studio.prompt(look)
+    return None
 
 
 def make_portrait(data: bytes) -> bytes:
@@ -94,6 +108,7 @@ def build_deps(session: Session) -> Deps:
         "cleanup_sources": cleanup_sources,
         "make_portrait": make_portrait,
         "notify": notify,
+        "delete_image": storage.delete,
     }
 
     if s.generation_provider == "routerai":
@@ -118,6 +133,7 @@ def build_deps(session: Session) -> Deps:
             wish_complete=make_complete(key),
             prepare_for_draw=lambda jpeg: prepare_for_draw(jpeg, matte),
             likeness=likeness,
+            look_prompt=look_prompt,
             **common,
         )
     return Deps(
@@ -125,5 +141,6 @@ def build_deps(session: Session) -> Deps:
         analyze=mock.analyze,
         draw=mock.draw,
         max_parallel=2,
+        look_prompt=lambda report, variant: f"mock {variant}",
         **common,
     )

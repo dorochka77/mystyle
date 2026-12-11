@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from app.application.razbor.ports import Repository
 from app.domain.orders.entities import Order
 from app.domain.razbor.entities import (
+    DRAW_SOURCE,
+    PDF_CACHE,
     PORTRAIT,
     STEP_ANALYSIS,
     STEP_CHECK,
@@ -67,6 +69,10 @@ class Deps:
     likeness: Callable[[bytes, bytes], float | None] | None = None
     # Текстовый JSON-разбор пожелания; без него только словарь с опечатками.
     wish_complete: Callable[[str], tuple[dict[str, object] | None, int]] | None = None
+    # Перегенерация образа: запрос по сохранённому образу из report["looks"] и удаление
+    # старого файла. Без них перегенерация не работает, основной разбор от них не зависит.
+    look_prompt: Callable[[dict[str, object], str], str | None] | None = None
+    delete_image: Callable[[str], None] | None = None
 
 
 def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
@@ -260,6 +266,12 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
             log.warning(
                 "razbor framing failed order=%s, drawing from original", order.id, exc_info=True
             )
+    try:
+        # Кадр храним для кнопки «Перегенерировать образ»: без него пришлось бы платить
+        # за вырезание фона ещё раз. Не сохранился, разбор всё равно продолжаем.
+        deps.save_image(image_key(order.id, DRAW_SOURCE), draw_src)
+    except Exception:
+        log.warning("razbor draw source save failed order=%s", order.id, exc_info=True)
     keys: dict[str, str] = {}
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
@@ -328,3 +340,92 @@ def _cleanup(deps: Deps, order: Order) -> None:
             deps.cleanup_sources(order)
         except Exception:
             log.exception("razbor source cleanup failed order=%s", order.id)
+
+
+def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> int:
+    """Перерисовывает картинки из очереди перегенерации, по одной за раз.
+
+    Картинку снимаем с очереди короткой транзакцией и рисуем без блокировки строки,
+    чтобы клиент мог в это время открыть разбор и нажать кнопку у другого образа.
+    Счётчик списан ещё при нажатии; при сбое попытку возвращаем.
+    """
+    done = 0
+    while True:
+        row = session.report_order(report_id)
+        if row is None:
+            return done
+        r, order = row
+        queue = list(r.regen_queue or [])
+        if not queue or r.status != "succeeded" or r.purged_at is not None:
+            session.commit()
+            return done
+        variant = queue[0]
+        session.commit()
+        drawn = _regenerate_one(deps, r, order.id, variant)
+        row = session.report_order(report_id)
+        if row is None:
+            return done
+        r, order = row
+        r.regen_queue = [v for v in (r.regen_queue or []) if v != variant] or None
+        if drawn is None:
+            r.regenerations_used = max(0, r.regenerations_used - 1)
+            session.commit()
+            continue
+        data, cost = drawn
+        old = (r.image_keys or {}).get(variant)
+        key = f"orders/{order.id}/razbor/{variant}-{uuid.uuid4().hex[:8]}.jpg"
+        try:
+            deps.save_image(key, data)
+        except Exception:
+            log.exception("razbor regen save failed order=%s variant=%s", order.id, variant)
+            r.regenerations_used = max(0, r.regenerations_used - 1)
+            r.cost_kopecks += cost
+            session.commit()
+            continue
+        r.image_keys = {**(r.image_keys or {}), variant: key}
+        r.cost_kopecks += cost
+        session.commit()
+        done += 1
+        # Старая картинка и собранный PDF больше не нужны: PDF соберётся заново с новой.
+        if deps.delete_image is not None:
+            for stale in (old, f"orders/{order.id}/razbor/{PDF_CACHE}"):
+                if stale and stale != key:
+                    try:
+                        deps.delete_image(stale)
+                    except Exception:
+                        log.warning("razbor regen cleanup failed key=%s", stale, exc_info=True)
+
+
+def _regenerate_one(
+    deps: Deps, r: OrderReport, order_id: uuid.UUID, variant: str
+) -> tuple[bytes, int] | None:
+    """Та же стрижка и тот же цвет, новая картинка с той же проверкой похожести."""
+    if deps.look_prompt is None or not isinstance(r.report, dict):
+        return None
+    try:
+        prompt = deps.look_prompt(r.report, variant)
+    except Exception:
+        log.exception("razbor regen prompt failed order=%s variant=%s", order_id, variant)
+        return None
+    if prompt is None:
+        return None
+    cost = 0
+    try:
+        photo = deps.load_photo(image_key(order_id, DRAW_SOURCE))
+    except Exception:
+        # Разбор сделан до сохранения кадра: готовим кадр из копии лица заново.
+        try:
+            photo = deps.load_photo(image_key(order_id, PORTRAIT))
+            if deps.prepare_for_draw is not None:
+                prepared = deps.prepare_for_draw(photo)
+                photo, cost = prepared.data, prepared.cost_kopecks
+                deps.save_image(image_key(order_id, DRAW_SOURCE), photo)
+        except Exception:
+            log.exception("razbor regen source failed order=%s", order_id)
+            return None
+    try:
+        drawn = _draw_checked(deps, photo, DrawJob(variant, prompt))
+    except Exception:
+        log.exception("razbor regen draw failed order=%s variant=%s", order_id, variant)
+        return None
+    return drawn.data, cost + drawn.cost_kopecks

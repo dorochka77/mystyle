@@ -321,6 +321,10 @@ class OrderReport(Base, entities_razbor.OrderReport):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Срок хранения вышел: файлы и текст удалены.
     purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    regenerations_used: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    regen_queue: Mapped[list[str] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

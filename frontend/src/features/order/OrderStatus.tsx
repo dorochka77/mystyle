@@ -50,7 +50,12 @@ export function OrderStatus({ id }: { id: string }) {
   const { order, error, busy, view, done, stalled, recheck, retry } = useOrder(id);
   const w = wordsFor(order?.kind);
   const paid = Boolean(order && order.status !== "awaiting_payment" && order.status !== "canceled");
-  const { razbor, stalled: razborStalled, recheck: razborRecheck } = useRazbor(id, paid, order?.status);
+  const {
+    razbor,
+    stalled: razborStalled,
+    recheck: razborRecheck,
+    refresh: razborRefresh,
+  } = useRazbor(id, paid, order?.status);
 
   const waiting = Boolean(order && razbor && razbor.status !== "succeeded");
   return (
@@ -77,7 +82,7 @@ export function OrderStatus({ id }: { id: string }) {
             PDF и копию фото.
           </p>
         ) : order && razbor && razbor.status === "succeeded" ? (
-          <RazborResult orderId={order.id} razbor={razbor} />
+          <RazborResult orderId={order.id} razbor={razbor} onChanged={razborRefresh} />
         ) : order && razbor ? (
           <RazborProgress
             orderId={order.id}

@@ -27,7 +27,10 @@ celery_app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     # Разбор идёт в своей очереди и своём процессе: он занимает воркер на минуты и держит модели.
-    task_routes={"videograph.process_razbor": {"queue": "razbor"}},
+    task_routes={
+        "videograph.process_razbor": {"queue": "razbor"},
+        "videograph.regenerate_razbor": {"queue": "razbor"},
+    },
     task_serializer="json",
     accept_content=["json"],
     timezone="UTC",
@@ -254,8 +257,12 @@ def process_razbor_queue() -> int:
         repo.requeue_stale(datetime.now(UTC) - timedelta(minutes=RAZBOR_STALE_MINUTES))
         repo.commit()
         ids = repo.queued_report_ids()
+        regen = repo.regen_report_ids()
     for rid in ids:
         process_razbor.delay(str(rid))
+    # Перегенерация, потерянная при падении воркера, подхватывается здесь же.
+    for rid in regen:
+        regenerate_razbor.delay(str(rid))
     return len(ids)
 
 
@@ -282,6 +289,23 @@ def process_razbor(report_id: str) -> bool:
                 dedupe=f"razbor_crash:{rid}",
             )
             raise
+    return True
+
+
+@celery_app.task(name="videograph.regenerate_razbor", time_limit=300, soft_time_limit=270)
+def regenerate_razbor(report_id: str) -> bool:
+    """Кнопка «Перегенерировать образ»: перерисовка картинок из очереди отчёта."""
+    from app.application.razbor.service import regenerate_images
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.repository import SqlRepository as RazborRepository
+    from app.infrastructure.razbor.runner import build_deps
+
+    rid = uuid.UUID(report_id)
+    with job_lock("razbor_regen", str(rid), timeout=330) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            regenerate_images(RazborRepository(session), build_deps(session), rid)
     return True
 
 

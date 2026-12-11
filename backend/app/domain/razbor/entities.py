@@ -23,6 +23,11 @@ PDF_CACHE = "razbor-v6.pdf"
 # Прежние имена кэша: уборка удаляет и их, если файлы ещё лежат в хранилище.
 PDF_CACHE_LEGACY = "razbor.pdf"
 PDF_CACHE_PREVIOUS = "razbor-v5.pdf"
+# Подготовленное фото (голова-плечи на ровном фоне), с которого рисуются образы.
+# Нужно кнопке «Перегенерировать образ»; живёт и удаляется вместе с картинками.
+DRAW_SOURCE = "draw_source"
+# Бесплатных перегенераций одной картинки на заказ (решение Jaja 11.12.2026).
+REGEN_FREE = 3
 
 
 def razbor_marker(example_snapshot: dict[str, object] | None) -> dict[str, object] | None:
@@ -49,5 +54,8 @@ class OrderReport(Entity):
     finished_at: datetime | None = None
     # Срок хранения вышел: файлы и текст удалены.
     purged_at: datetime | None = None
+    # Перегенерации: сколько уже потрачено из REGEN_FREE и какие картинки ждут перерисовки.
+    regenerations_used: int = 0
+    regen_queue: list[str] | None = None
     created_at: datetime
     updated_at: datetime

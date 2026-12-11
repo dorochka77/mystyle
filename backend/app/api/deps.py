@@ -5,6 +5,7 @@
 Без сборки вызов падает явно, а не уходит молча в боевую инфраструктуру.
 """
 
+import uuid
 from collections.abc import Callable
 from typing import Annotated, Any, NoReturn, Protocol
 
@@ -163,6 +164,11 @@ def refund_repository() -> RefundRepository:
 
 def get_photo_processor() -> PhotoProcessor:
     _unwired("get_photo_processor")
+
+
+def get_regen_dispatch() -> Callable[[uuid.UUID], None] | None:
+    """На проде: задача перерисовки в очередь сразу. Иначе подхватит планировщик."""
+    _unwired("get_regen_dispatch")
 
 
 def get_orders_reopener() -> Reopener | None:

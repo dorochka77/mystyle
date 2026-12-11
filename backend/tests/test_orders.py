@@ -528,6 +528,66 @@ def test_razbor_progress_and_images_only_for_paid_owner(
     assert client.get(url + "/images/portrait").status_code == 404
 
 
+def test_razbor_regeneration_is_limited_to_three_per_order(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    from app.infrastructure.persistence.models import OrderReport
+
+    client, _, s = env
+    photo = add_photo(s)
+    oid = client.post("/api/orders", json=order_body(photo)).json()["id"]
+    url = f"/api/orders/{oid}/razbor"
+    order = s.get(Order, uuid.UUID(oid))
+    assert order is not None
+    order.paid_at = datetime.now(UTC)
+    report = OrderReport(
+        id=uuid.uuid4(),
+        order_id=order.id,
+        status="running",
+        step="draw",
+        images_done=2,
+        images_total=2,
+        report={"face": "oval"},
+        image_keys={
+            "studio_1": f"orders/{oid}/razbor/studio_1.jpg",
+            "studio_2": f"orders/{oid}/razbor/studio_2.jpg",
+        },
+        cost_kopecks=0,
+    )
+    s.add(report)
+    s.commit()
+    # Пока разбор не готов, перерисовывать нечего.
+    assert client.post(url + "/images/studio_1/regenerate").status_code == 404
+    report.status, report.step, report.finished_at = "succeeded", "done", datetime.now(UTC)
+    s.commit()
+    body = client.get(url).json()
+    assert body["regenerations_left"] == 3
+    assert body["regenerating"] == []
+    assert body["image_versions"] == {"studio_1": "studio_1", "studio_2": "studio_2"}
+    r = client.post(url + "/images/studio_1/regenerate")
+    assert (r.status_code, r.json()) == (202, {"regenerations_left": 2})
+    # Второе нажатие, пока картинка рисуется, попытку не тратит.
+    r = client.post(url + "/images/studio_1/regenerate")
+    assert (r.status_code, r.json()["detail"]) == (409, "regen_running")
+    body = client.get(url).json()
+    assert (body["regenerations_left"], body["regenerating"]) == (2, ["studio_1"])
+    assert client.post(url + "/images/portrait/regenerate").status_code == 404
+    assert client.post(url + "/images/missing/regenerate").status_code == 404
+    assert client.post(url + "/images/studio_2/regenerate").json() == {"regenerations_left": 1}
+    s.refresh(report)
+    report.regen_queue = None
+    s.commit()
+    assert client.post(url + "/images/studio_1/regenerate").json() == {"regenerations_left": 0}
+    s.refresh(report)
+    report.regen_queue = None
+    s.commit()
+    r = client.post(url + "/images/studio_2/regenerate")
+    assert (r.status_code, r.json()["detail"]) == (429, "regen_limit")
+    who["id"] = OTHER
+    client.cookies.set(DRAFT_COOKIE, "x" * 40)
+    assert client.post(url + "/images/studio_2/regenerate").status_code == 404
+
+
 def test_generic_order_snapshots_rendered_prompt(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:

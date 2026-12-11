@@ -4,6 +4,7 @@
 `app.infrastructure`. Все маршруты живут под /api.
 """
 
+import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any
@@ -115,6 +116,18 @@ def _orders_reopener() -> Reopener | None:
     return None
 
 
+def _dispatch_regen(report_id: uuid.UUID) -> None:
+    from app.infrastructure.celery_app import regenerate_razbor
+
+    regenerate_razbor.delay(str(report_id))
+
+
+def _regen_dispatch() -> Callable[[uuid.UUID], None] | None:
+    if get_settings().environment is Environment.PRODUCTION:
+        return _dispatch_regen
+    return None
+
+
 def wire(app: FastAPI) -> None:
     o = app.dependency_overrides
     o[deps.get_settings] = _through(get_settings)
@@ -128,6 +141,7 @@ def wire(app: FastAPI) -> None:
     o[deps.get_mailer] = _through(get_http_mailer)
     o[deps.get_photo_processor] = _through(_photo_processor)
     o[deps.get_orders_reopener] = _orders_reopener
+    o[deps.get_regen_dispatch] = _regen_dispatch
     o[deps.get_session_store] = _through(get_session_store)
     o[deps.get_admin_session_store] = _through(get_admin_session_store)
     o[deps.get_storage] = _through(get_storage)

@@ -9,9 +9,20 @@ export const getRazbor = (id: string) =>
     init: { cache: "no-store" },
   });
 
-/** Картинка разбора: отдаётся только владельцу заказа. */
-export const razborImageUrl = (id: string, variant: string) =>
-  `/api/orders/${encodeURIComponent(id)}/razbor/images/${encodeURIComponent(variant)}`;
+/** Картинка разбора: отдаётся только владельцу заказа. Версия меняется после перерисовки. */
+export const razborImageUrl = (id: string, variant: string, version?: string) =>
+  `/api/orders/${encodeURIComponent(id)}/razbor/images/${encodeURIComponent(variant)}${
+    version ? `?v=${encodeURIComponent(version)}` : ""
+  }`;
+
+/** Бесплатных перерисовок на заказ; столько же считает сервер. */
+export const REGEN_FREE = 3;
+
+/** «Перегенерировать образ»: та же стрижка и цвет, новая картинка. */
+export const regenerateImage = (id: string, variant: string) =>
+  api("post", "/api/orders/{order_id}/razbor/images/{variant}/regenerate", {
+    path: { order_id: id, variant },
+  });
 
 /** Готовый PDF на A4, собранный на сервере. */
 export const razborPdfUrl = (id: string) => `/api/orders/${encodeURIComponent(id)}/razbor/pdf`;

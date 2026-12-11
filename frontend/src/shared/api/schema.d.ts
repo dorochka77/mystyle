@@ -967,6 +967,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/razbor/images/{variant}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate Order Razbor Image
+         * @description «Перегенерировать образ»: та же стрижка и цвет, новая картинка. Бесплатно три раза.
+         */
+        post: operations["orders_regenerate_order_razbor_image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/razbor/pdf": {
         parameters: {
             query?: never;
@@ -2161,10 +2181,27 @@ export interface components {
             expires_at?: string | null;
             /** Image Variants */
             image_variants: string[];
+            /**
+             * Image Versions
+             * @default {}
+             */
+            image_versions: {
+                [key: string]: string;
+            };
             /** Images Done */
             images_done: number;
             /** Images Total */
             images_total: number;
+            /**
+             * Regenerating
+             * @default []
+             */
+            regenerating: string[];
+            /**
+             * Regenerations Left
+             * @default 0
+             */
+            regenerations_left: number;
             /** Report */
             report?: {
                 [key: string]: unknown;
@@ -2230,6 +2267,11 @@ export interface components {
          * @enum {string}
          */
         RefundRecordStatus: "requested" | "unknown" | "pending" | "succeeded" | "canceled";
+        /** RegenerateOut */
+        RegenerateOut: {
+            /** Regenerations Left */
+            regenerations_left: number;
+        };
         /** RequestOut */
         RequestOut: {
             /** Resend After S */
@@ -5219,6 +5261,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_regenerate_order_razbor_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+                variant: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegenerateOut"];
+                };
             };
             /** @description validation_failed или бизнес-отказ */
             422: {

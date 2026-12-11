@@ -10,6 +10,9 @@ const razbor: Razbor = {
   images_total: 2,
   expired: false,
   image_variants: ["cut_bob", "color_honey"],
+  regenerations_left: 0,
+  regenerating: [],
+  image_versions: {},
   report: {
     summary: "Мягкий светлый образ",
     face_shape: { name: "Овал", signs: "Лоб и челюсть почти равны" },
@@ -126,5 +129,32 @@ describe("RazborResult", () => {
     const plaque = screen.getByText("подчёркивает выразительный");
     expect(plaque.className).toMatch(/break-words/);
     expect(plaque.className).toMatch(/hyphens-auto/);
+  });
+
+  it("кнопка перегенерации: остаток, статус пока рисуется, на нуле исчезает", () => {
+    const look = (key: string, cut: string) => ({
+      key,
+      cut: { id: cut, name: cut, description: "" },
+      shade: { id: "honey", name: "Мёд", hex: "#C99A4E", level: 5 },
+      technique: { id: "airtouch", name: "Эйртач", note: "" },
+    });
+    const studio: Razbor = {
+      ...razbor,
+      image_variants: ["studio_1", "studio_2"],
+      regenerations_left: 2,
+      regenerating: ["studio_1"],
+      image_versions: { studio_1: "studio_1-ab12cd34", studio_2: "studio_2" },
+      report: { ...razbor.report, looks: [look("studio_1", "Боб"), look("studio_2", "Каскад")] },
+    };
+    const { unmount } = render(<RazborResult orderId="o1" razbor={studio} />);
+    expect(screen.getAllByRole("button", { name: /Перегенерировать образ/ })).toHaveLength(1);
+    expect(screen.getByText(/2 из 3/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/Рисуем образ заново/);
+    expect(screen.getByAltText("Образ 1").getAttribute("src")).toBe(
+      "/api/orders/o1/razbor/images/studio_1?v=studio_1-ab12cd34",
+    );
+    unmount();
+    render(<RazborResult orderId="o1" razbor={{ ...studio, regenerations_left: 0, regenerating: [] }} />);
+    expect(screen.queryByRole("button", { name: /Перегенерировать образ/ })).toBeNull();
   });
 });

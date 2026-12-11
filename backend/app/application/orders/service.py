@@ -23,6 +23,8 @@ from app.domain.catalog.fields import render
 from app.domain.catalog.media import ordered_photos
 from app.domain.catalog.recipe import GenerationRecipe
 from app.domain.errors import (
+    ConflictError,
+    LimitError,
     LoginRequiredError,
     NotFoundError,
     RejectedError,
@@ -34,7 +36,7 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
 from app.domain.photos.drafts import owns
 from app.domain.photos.status import is_ready
-from app.domain.razbor.entities import PORTRAIT, OrderReport, razbor_marker
+from app.domain.razbor.entities import PORTRAIT, REGEN_FREE, OrderReport, razbor_marker
 from app.domain.retention.policy import razbor_deadline, video_deadline
 from app.domain.statuses import ShareState
 
@@ -258,6 +260,11 @@ class RazborView:
     # Готовый разбор хранится RAZBOR_KEEP: потом файлы и текст удаляются.
     expires_at: datetime | None = None
     expired: bool = False
+    # Кнопка «Перегенерировать образ»: сколько бесплатных осталось и что сейчас рисуется.
+    regenerations_left: int = 0
+    regenerating: tuple[str, ...] = ()
+    # Версия каждой картинки (имя файла): после перерисовки ссылка меняется, кэш не мешает.
+    image_versions: dict[str, str] | None = None
 
 
 def _razbor_deadline(report: OrderReport) -> datetime | None:
@@ -291,7 +298,54 @@ def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Ra
         failed=report.status == "failed",
         expires_at=_razbor_deadline(report),
         expired=expired,
+        regenerations_left=_regenerations_left(report) if done else 0,
+        regenerating=tuple(report.regen_queue or ()) if done else (),
+        image_versions=_image_versions(report) if done else None,
     )
+
+
+def _regenerations_left(report: OrderReport) -> int:
+    return max(0, REGEN_FREE - report.regenerations_used)
+
+
+def _image_versions(report: OrderReport) -> dict[str, str]:
+    return {
+        variant: key.rsplit("/", 1)[-1].removesuffix(".jpg")
+        for variant, key in (report.image_keys or {}).items()
+    }
+
+
+def request_regeneration(
+    session: Repository, order_id: uuid.UUID, variant: str, viewer: Viewer
+) -> tuple[uuid.UUID, int]:
+    """Ставит одну картинку на перерисовку и списывает бесплатную попытку.
+
+    Строка отчёта блокируется: два быстрых нажатия не потратят лишнюю попытку и не
+    обойдут лимит. Возвращает id отчёта для очереди и сколько попыток осталось.
+    """
+    order = _owned_order(session, order_id, viewer)
+    report = (
+        session.report_for_order(order.id, with_for_update=True)
+        if order.paid_at is not None
+        else None
+    )
+    if (
+        report is None
+        or report.status != "succeeded"
+        or _razbor_expired(report)
+        or variant == PORTRAIT
+        or variant not in (report.image_keys or {})
+    ):
+        raise NotFoundError("not_found")
+    queue = list(report.regen_queue or [])
+    if variant in queue:
+        raise ConflictError("regen_running")
+    if _regenerations_left(report) <= 0:
+        raise LimitError("regen_limit")
+    report.regen_queue = [*queue, variant]
+    report.regenerations_used += 1
+    session.commit()
+    return report.id, _regenerations_left(report)
 
 
 def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, viewer: Viewer) -> str:

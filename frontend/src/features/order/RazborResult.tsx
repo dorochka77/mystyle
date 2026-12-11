@@ -1,5 +1,6 @@
 "use client";
-import { razborImageUrl, razborPdfUrl, type Razbor } from "@/features/order/razbor";
+import { useState } from "react";
+import { razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
 import { Looks } from "@/features/order/Looks";
 import { Care, Makeup, Outfits } from "@/features/order/StyleBlocks";
@@ -43,7 +44,23 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** Готовый разбор: форма лица, цветотип, стрижки, оттенки, одежда. Печатается на A4 как PDF. */
-export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Razbor }) {
+export function RazborResult({ orderId, razbor, onChanged }: {
+  orderId: string;
+  razbor: Razbor;
+  onChanged?: () => void;
+}) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const [regenError, setRegenError] = useState<{ variant: string; message: string } | null>(null);
+  const regenerate = async (variant: string) => {
+    setAsking(variant);
+    setRegenError(null);
+    const res = await regenerateImage(orderId, variant);
+    setAsking(null);
+    if (!res.ok && res.code !== "regen_running" && res.code !== "regen_limit") {
+      setRegenError({ variant, message: "Не получилось запустить, попробуй ещё раз." });
+    }
+    onChanged?.();
+  };
   const r = obj(razbor.report);
   const face = obj(r.face_shape);
   const color = obj(r.color_type);
@@ -106,7 +123,20 @@ export function RazborResult({ orderId, razbor }: { orderId: string; razbor: Raz
       </Section>
 
       {studio && (
-        <Looks orderId={orderId} looks={looks} variants={v} native={r.hair_level} reasons={reasons} />
+        <Looks
+          orderId={orderId}
+          looks={looks}
+          variants={v}
+          native={r.hair_level}
+          reasons={reasons}
+          versions={razbor.image_versions ?? {}}
+          regen={{
+            left: razbor.regenerations_left ?? 0,
+            busy: [...(razbor.regenerating ?? []), ...(asking ? [asking] : [])],
+            error: regenError,
+            onRegenerate: (variant) => void regenerate(variant),
+          }}
+        />
       )}
 
       {!studio && cuts.length > 0 && (

@@ -1,6 +1,8 @@
 """Заказ и оплата для владельца черновика."""
 
+import logging
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -17,6 +19,7 @@ from app.api.deps import (
     get_payment_provider,
     get_razbor_pdf,
     get_receipts,
+    get_regen_dispatch,
     get_storage,
     get_style_guide,
 )
@@ -37,6 +40,7 @@ from app.application.orders.service import (
     place_order,
     razbor_image_key,
     razbor_pdf_source,
+    request_regeneration,
     resume_order_payment,
     shared_video_file,
     show_order,
@@ -54,6 +58,7 @@ from app.domain.razbor.entities import PDF_CACHE, RAZBOR_SLUG
 from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["orders"])
 
 
@@ -333,6 +338,14 @@ class RazborOut(BaseModel):
     # Когда готовый разбор удалится; после этого expired и пустые картинки.
     expires_at: datetime | None = None
     expired: bool = False
+    # Бесплатные перерисовки картинок: остаток, что рисуется сейчас, версии файлов.
+    regenerations_left: int = 0
+    regenerating: list[str] = []
+    image_versions: dict[str, str] = {}
+
+
+class RegenerateOut(BaseModel):
+    regenerations_left: int
 
 
 @router.get("/orders/{order_id}/razbor")
@@ -355,7 +368,30 @@ def get_order_razbor(
         retake_reason=view.retake_reason,
         expires_at=view.expires_at,
         expired=view.expired,
+        regenerations_left=view.regenerations_left,
+        regenerating=list(view.regenerating),
+        image_versions=view.image_versions or {},
     )
+
+
+@router.post("/orders/{order_id}/razbor/images/{variant}/regenerate", status_code=202)
+def regenerate_order_razbor_image(
+    order_id: uuid.UUID,
+    variant: Annotated[str, Path(pattern=r"^[a-z0-9_-]{1,64}$")],
+    session: DB,
+    user_id: UserId,
+    dispatch: Annotated[Callable[[uuid.UUID], None] | None, Depends(get_regen_dispatch)],
+    draft: DraftCookie = None,
+) -> RegenerateOut:
+    """«Перегенерировать образ»: та же стрижка и цвет, новая картинка. Бесплатно три раза."""
+    report_id, left = request_regeneration(session, order_id, variant, Viewer(user_id, draft))
+    if dispatch is not None:
+        try:
+            dispatch(report_id)
+        except Exception:
+            # Очередь недоступна: перерисовку через 15 секунд подхватит планировщик.
+            log.warning("razbor regen dispatch failed report=%s", report_id, exc_info=True)
+    return RegenerateOut(regenerations_left=left)
 
 
 @router.get("/orders/{order_id}/razbor/images/{variant}")

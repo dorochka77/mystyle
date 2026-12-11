@@ -72,10 +72,13 @@ class SqlRepository(SqlPhotoSources):
             select(OrderVideo).where(OrderVideo.order_id == order_id)
         ).first()
 
-    def report_for_order(self, order_id: uuid.UUID) -> OrderReportRecord | None:
-        return self.session.scalars(
-            select(OrderReport).where(OrderReport.order_id == order_id)
-        ).first()
+    def report_for_order(
+        self, order_id: uuid.UUID, with_for_update: bool = False
+    ) -> OrderReportRecord | None:
+        query = select(OrderReport).where(OrderReport.order_id == order_id)
+        if with_for_update:
+            query = query.with_for_update()
+        return self.session.scalars(query).first()
 
     def sale_product(self, slug: str) -> ProductRecord | None:
         return self.session.scalars(

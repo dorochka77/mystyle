@@ -37,7 +37,10 @@ export function useRazbor(orderId: string, paid: boolean, orderStatus?: string |
     return () => clearTimeout(t);
   }, [paid, razbor, misses, load]);
 
-  const running = razbor !== null && (razbor.status === "queued" || razbor.status === "running");
+  // После готовности опрос идёт ещё, пока перерисовывается картинка по кнопке.
+  const running =
+    razbor !== null &&
+    (razbor.status === "queued" || razbor.status === "running" || (razbor.regenerating?.length ?? 0) > 0);
   useEffect(() => {
     if (!running || polls >= POLL_LIMIT) return;
     const t = setTimeout(() => {
@@ -52,5 +55,5 @@ export function useRazbor(orderId: string, paid: boolean, orderStatus?: string |
     setPolls(0);
     void load();
   };
-  return { razbor, stalled, recheck };
+  return { razbor, stalled, recheck, refresh: recheck };
 }

@@ -54,6 +54,9 @@ class FakeRepo:
     def queued_report_ids(self) -> list[uuid.UUID]:
         return [self.report.id]
 
+    def regen_report_ids(self) -> list[uuid.UUID]:
+        return [self.report.id] if self.report.regen_queue else []
+
     def claim_report(self, report_id: uuid.UUID) -> uuid.UUID | None:
         if self.report.status != "queued":
             return None
@@ -106,8 +109,9 @@ def test_success_goes_through_steps_and_fulfils_order() -> None:
     assert order.status == "fulfilled"
     assert set(r.image_keys or {}) == {"lob", "bob", "honey"}
     saved = deps.saved  # type: ignore[attr-defined]
-    # Три картинки и копия лица для PDF: исходник после разбора удаляется.
-    assert len(saved) == 4
+    # Три картинки, копия лица для PDF и кадр для перегенерации: исходник удаляется.
+    assert len(saved) == 5
+    assert f"orders/{order.id}/razbor/draw_source.jpg" in saved
     assert saved[f"orders/{order.id}/razbor/portrait.jpg"] == b"photo"
     assert deps.cleaned == [order.id]  # type: ignore[attr-defined]
     assert ("running", "check", 0) in repo.steps
@@ -287,3 +291,86 @@ def test_broken_likeness_never_breaks_razbor() -> None:
     process_report(repo, _deps(likeness=boom), repo.report.id)
     assert repo.report.status == "succeeded"
     assert repo.report.cost_kopecks == 10 + 3 * 194
+
+
+def _done_report(order: Order, queue: list[str]) -> OrderReport:
+    r = _report(order)
+    r.status, r.step = "succeeded", "done"
+    r.report = {"looks": [{"key": "studio_1"}, {"key": "studio_2"}]}
+    r.image_keys = {
+        "studio_1": f"orders/{order.id}/razbor/studio_1.jpg",
+        "studio_2": f"orders/{order.id}/razbor/studio_2.jpg",
+    }
+    r.regen_queue = queue
+    r.regenerations_used = len(queue)
+    return r
+
+
+def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
+    from app.application.razbor.service import regenerate_images
+
+    order = _order(None)
+    repo = FakeRepo(_done_report(order, ["studio_1"]), order, None)
+    loaded: list[str] = []
+    deleted: list[str] = []
+
+    def load(key: str) -> bytes:
+        loaded.append(key)
+        return b"frame"
+
+    deps = _deps(
+        load_photo=load,
+        look_prompt=lambda report, variant: f"same look {variant}",
+        delete_image=deleted.append,
+    )
+    assert regenerate_images(repo, deps, repo.report.id) == 1
+    r = repo.report
+    base = f"orders/{order.id}/razbor"
+    assert loaded == [f"{base}/draw_source.jpg"]
+    new = (r.image_keys or {})["studio_1"]
+    assert new.startswith(f"{base}/studio_1-")
+    assert new.endswith(".jpg")
+    assert deps.saved[new] == b"img-same look studio_1"  # type: ignore[attr-defined]
+    assert (r.image_keys or {})["studio_2"] == f"{base}/studio_2.jpg"
+    assert not r.regen_queue
+    assert (r.regenerations_used, r.cost_kopecks) == (1, 194)
+    assert deleted == [f"{base}/studio_1.jpg", f"{base}/razbor-v6.pdf"]
+
+
+def test_failed_regeneration_gives_the_attempt_back() -> None:
+    from app.application.razbor.service import regenerate_images
+
+    order = _order(None)
+    repo = FakeRepo(_done_report(order, ["studio_2"]), order, None)
+
+    def broken(photo: bytes, prompt: str) -> Drawn:
+        raise RuntimeError("model down")
+
+    deps = _deps(draw=broken, look_prompt=lambda report, variant: "p")
+    assert regenerate_images(repo, deps, repo.report.id) == 0
+    r = repo.report
+    assert not r.regen_queue
+    assert r.regenerations_used == 0
+    assert (r.image_keys or {})["studio_2"] == f"orders/{order.id}/razbor/studio_2.jpg"
+
+
+def test_old_razbor_without_frame_prepares_it_from_portrait() -> None:
+    from app.application.razbor.service import regenerate_images
+
+    order = _order(None)
+    repo = FakeRepo(_done_report(order, ["studio_1"]), order, None)
+    base = f"orders/{order.id}/razbor"
+
+    def load(key: str) -> bytes:
+        if key.endswith("draw_source.jpg"):
+            raise KeyError(key)
+        return b"portrait"
+
+    deps = _deps(
+        load_photo=load,
+        look_prompt=lambda report, variant: "p",
+        prepare_for_draw=lambda jpeg: Drawn(b"framed-" + jpeg, 97),
+    )
+    assert regenerate_images(repo, deps, repo.report.id) == 1
+    assert deps.saved[f"{base}/draw_source.jpg"] == b"framed-portrait"  # type: ignore[attr-defined]
+    assert repo.report.cost_kopecks == 97 + 194
