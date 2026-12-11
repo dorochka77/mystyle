@@ -30,7 +30,18 @@ CSS = """
 .dt{display:inline-block;width:8mm;height:8mm;border-radius:99px;border:1.5px solid #1b1320;margin-right:2mm}
 .say{border:2px solid #1b1320;border-radius:3mm;background:#ffd84d;padding:2.5mm 3mm;margin-top:3mm}
 .warn{color:#9a3b2c;font-size:8.5pt}
+.drs{width:100%;border-collapse:separate;border-spacing:2.5mm;margin:0 -2.5mm}
+.drs td{padding:0;width:33.3%;text-align:center;font-size:8.5pt;font-weight:700;vertical-align:top}
+.dr{position:relative;width:52mm;height:52mm;border:2px solid #1b1320;border-radius:3mm;overflow:hidden;margin:0 auto 1.2mm}
+.dr img,.dr svg{position:absolute;left:0;top:0;width:52mm;height:52mm;display:block}
+.drs.no td{width:25%}
+.drs.no .dr{width:30mm;height:30mm}
+.drs.no .dr img,.drs.no .dr svg{width:30mm;height:30mm}
+.drs.no .dr:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(255,246,238,.15)}
 """
+
+# Накидка под подбородком: у квадрата из framing.make_drape подбородок на 64% высоты.
+CAPE = "M0,68 C22,68 34,75 50,75 C66,75 78,68 100,68 L100,100 L0,100Z"
 
 
 def _e(v: object) -> str:
@@ -135,6 +146,23 @@ def _sw(items: list[dict[str, Any]]) -> str:
     )
 
 
+def _drapes(face: str, items: list[dict[str, Any]], cls: str = "") -> str:
+    """Её лицо в накидке каждого цвета, по три (или по четыре для «осторожно») в ряд."""
+    per = 4 if cls else 3
+    cells = [
+        f'<td><div class="dr"><img src="{face}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">'
+        f'<defs><linearGradient id="f{cls}{i}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/>'
+        f'<stop offset=".5" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>'
+        f'<path d="{CAPE}" fill="{_hex(p.get("hex"))}"/><path d="{CAPE}" fill="url(#f{cls}{i})"/></svg></div>'
+        f"{_e(str(p.get('name_ru', '')).lower())}</td>"
+        for i, p in enumerate(items)
+    ]
+    rows = "".join(
+        "<tr>" + "".join(cells[k : k + per]) + "</tr>" for k in range(0, len(cells), per)
+    )
+    return f'<table class="drs {cls}">{rows}</table>'
+
+
 def _light_warning(color: dict[str, Any]) -> str:
     if color.get("light_warning") is not True:
         return ""
@@ -190,6 +218,19 @@ def build_looks_html(
     ]
     det = " ".join(f"<b>{n}:</b> {_e(v)}." for n, v in details if v)
     mk_html = (makeup_page(report, total, total) or care_page(report, total, total)) if mk else ""
+    palette, avoid = _items(color.get("palette")), _items(color.get("avoid"))
+    if "drape" in images:
+        face_sq = _fit(images["drape"], 480, 480)
+        palette_html = f"<h2>Эти цвета тебе идут</h2>{_drapes(face_sq, palette[:6])}" + (
+            f'<h2 style="margin-top:2mm">А эти лучше не у лица</h2>{_drapes(face_sq, avoid[:4], "no")}'
+            if avoid
+            else ""
+        )
+    else:
+        palette_html = (
+            f'<h2>Твоя палитра</h2><div class="sws">{_sw(palette)}</div>'
+            f'<h2 style="margin-top:3mm">С этими цветами будь осторожнее</h2><div class="sws">{_sw(avoid)}</div>'
+        )
     n = len(looks)
     count = f"{n} образов, подобранных под тебя" if n >= 5 else "образы, подобранные под тебя"
     return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyFace Style: разбор</title>
@@ -200,8 +241,7 @@ def build_looks_html(
 <section class="page">{logo}<h1>Кто ты</h1><p class="big">{_e(report.get("summary"))}</p>
 <div class="cards"><div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(color.get("signs"))}{_light_warning(color)}<br><br><b>Металлы:</b> {_e(color.get("metals"))}</div>
 <div class="box"><b>Форма лица: {_e(str(face.get("name", "")).lower())}</b><br>{_join(face.get("signs") or face.get("note"), face.get("hair_rule"))}</div></div>
-<h2>Твоя палитра</h2><div class="sws">{_sw(_items(color.get("palette")))}</div>
-<h2 style="margin-top:3mm">С этими цветами будь осторожнее</h2><div class="sws">{_sw(_items(color.get("avoid")))}</div>
+{palette_html}
 <p class="sub" style="font-size:9pt">{"Это не запрет: носи их ниже, в брюках или в сумке, а у лица держи цвета из палитры." if male else "Это не запрет: носи их ниже, в брюках, юбке или сумке, а у лица держи цвета из палитры."}</p>
 <p style="margin-top:4mm">{det}</p><p class="note">Страница 2 из {total}.</p></section>
 {look_pages}{mk_html}</body></html>"""

@@ -100,3 +100,22 @@ def test_новый_отчёт_без_картинки_образ_пропуск
     images = {f"studio_{i}": _jpeg() for i in range(1, 8)}
     html = build_html(_studio_report(), _jpeg(), images)
     assert html.count("Скажи мастеру") == 7
+
+
+def test_новый_отчёт_цвета_на_лице_если_есть_drape() -> None:
+    rep = _studio_report()
+    rep["color_type"] = {
+        "name": "Тёплая весна",
+        "palette": [{"name_ru": "Коралловый", "hex": "#FF7F66"}],
+        "avoid": [{"name_ru": "Чёрный", "hex": "#111111"}],
+    }
+    images = {f"studio_{i}": _jpeg() for i in range(1, 9)} | {"drape": _jpeg()}
+    html = build_html(rep, _jpeg(), images)
+    assert "Эти цвета тебе идут" in html
+    assert 'fill="#FF7F66"' in html
+    assert 'fill="#111111"' in html
+    assert html.count("Скажи мастеру") == 8
+    assert len(HTML(string=html).render().pages) == 6
+    without = build_html(rep, _jpeg(), {f"studio_{i}": _jpeg() for i in range(1, 9)})
+    assert "Эти цвета тебе идут" not in without
+    assert "Твоя палитра" in without

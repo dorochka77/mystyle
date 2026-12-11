@@ -4,6 +4,7 @@ import { razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/fe
 import { PdfButton } from "@/features/order/PdfButton";
 import { Looks } from "@/features/order/Looks";
 import { Gallery, type Slide } from "@/features/order/Gallery";
+import { Drapes } from "@/features/order/Drapes";
 import { Care, Makeup, Outfits } from "@/features/order/StyleBlocks";
 
 type Obj = Record<string, unknown>;
@@ -87,6 +88,10 @@ export function RazborResult({ orderId, razbor, onChanged }: {
   const avoidColors = Array.isArray(color.avoid)
     ? color.avoid.map((x) => (typeof x === "string" ? x : text(obj(x).name_ru))).filter(Boolean)
     : [];
+  const drape = v.includes("drape");
+  const swatch = (c: Obj) => ({ name: text(c.name_ru).toLowerCase(), hex: text(c.hex) });
+  // Для накидки нужен цвет: строки без hex (старые разборы) остаются только текстом.
+  const avoidSwatches = Array.isArray(color.avoid) ? list(color.avoid).filter((c) => text(c.hex)).map(swatch) : [];
   const beards = list(r.beards);
   const shades = list(r.hair_colors);
   const avoidCuts = list(r.haircuts_avoid);
@@ -138,23 +143,44 @@ export function RazborResult({ orderId, razbor, onChanged }: {
               Свет на фото цветной, поэтому цветотип может быть неточным.
             </p>
           )}
-          {palette.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Ваша палитра">
-              {palette.map((c, i) => (
-                <li key={i} title={text(c.name_ru)}>
-                  <span className="block size-9 rounded-pill border-2 border-ink" style={{ backgroundColor: text(c.hex) }} />
-                  <span className="sr-only">{text(c.name_ru)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {avoidColors.length > 0 && (
-            <p className="mt-3 text-sm">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
+          {drape && palette.length > 0 ? (
+            <>
+              <p className="mt-3 text-sm font-bold">Эти цвета тебе идут</p>
+              <Drapes src={razborImageUrl(orderId, "drape")} colors={palette.slice(0, 6).map(swatch)} />
+              {avoidSwatches.length > 0 && (
+                <>
+                  <p className="mt-5 text-sm font-bold">А эти лучше не у лица</p>
+                  <Drapes src={razborImageUrl(orderId, "drape")} colors={avoidSwatches.slice(0, 4)} small />
+                </>
+              )}
+              {avoidSwatches.length === 0 && avoidColors.length > 0 && (
+                <p className="mt-3 text-sm">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
+              )}
+            </>
+          ) : (
+            <>
+              {palette.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Ваша палитра">
+                  {palette.map((c, i) => (
+                    <li key={i} title={text(c.name_ru)}>
+                      <span className="block size-9 rounded-pill border-2 border-ink" style={{ backgroundColor: text(c.hex) }} />
+                      <span className="sr-only">{text(c.name_ru)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {avoidColors.length > 0 && (
+                <p className="mt-3 text-sm">Лучше обойти: {avoidColors.join(", ").toLowerCase()}.</p>
+              )}
+            </>
           )}
           {(text(color.signs) || palette.length > 0 || text(color.metals) || (!male && text(color.makeup))) && (
             <Why>
               {text(color.signs) && <p>{text(color.signs)}</p>}
               {palette.length > 0 && <p>Палитра: {palette.map((c) => text(c.name_ru)).filter(Boolean).join(", ").toLowerCase()}.</p>}
+              {avoidColors.length > 0 && (
+                <p>Цвета не из палитры не запрещены: носи их ниже, в брюках{male ? "" : ", юбке"} или сумке, а у лица держи свои.</p>
+              )}
               {text(color.metals) && <p>Металлы: {text(color.metals)}</p>}
               {!male && text(color.makeup) && <p>Макияж: {text(color.makeup)}</p>}
             </Why>

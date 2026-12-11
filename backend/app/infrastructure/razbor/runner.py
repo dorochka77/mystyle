@@ -115,7 +115,7 @@ def build_deps(session: Session) -> Deps:
         assert s.routerai_api_key is not None
         from app.infrastructure.razbor.drawing import RECOLOR_MODEL, SeedreamDrawer
         from app.infrastructure.razbor.engine_adapter import RazborEngine
-        from app.infrastructure.razbor.framing import prepare_for_draw
+        from app.infrastructure.razbor.framing import make_drape, prepare_for_draw
         from app.infrastructure.razbor.likeness import likeness
 
         key = s.routerai_api_key.get_secret_value()
@@ -132,6 +132,7 @@ def build_deps(session: Session) -> Deps:
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
             wish_complete=make_complete(key),
             prepare_for_draw=lambda jpeg: prepare_for_draw(jpeg, matte),
+            make_drape=make_drape,
             likeness=likeness,
             look_prompt=look_prompt,
             **common,

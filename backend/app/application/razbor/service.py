@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from app.application.razbor.ports import Repository
 from app.domain.orders.entities import Order
 from app.domain.razbor.entities import (
+    DRAPE,
     DRAW_SOURCE,
     PDF_CACHE,
     PORTRAIT,
@@ -73,6 +74,8 @@ class Deps:
     # старого файла. Без них перегенерация не работает, основной разбор от них не зависит.
     look_prompt: Callable[[dict[str, object], str], str | None] | None = None
     delete_image: Callable[[str], None] | None = None
+    # Квадрат с лицом для примерки цветов; None, если лицо не нашли. Без него палитра кружками.
+    make_drape: Callable[[bytes], bytes | None] | None = None
 
 
 def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
@@ -272,6 +275,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         deps.save_image(image_key(order.id, DRAW_SOURCE), draw_src)
     except Exception:
         log.warning("razbor draw source save failed order=%s", order.id, exc_info=True)
+    drape_key = _save_drape(deps, order.id, draw_src)
     keys: dict[str, str] = {}
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
@@ -314,6 +318,8 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         # Неполный разбор не отдаём: решает человек (возврат или повтор вручную).
         _fail(session, deps, r, order, "draw_failed:" + ",".join(sorted(failed)))
         return
+    if drape_key is not None:
+        r.image_keys = {**(r.image_keys or {}), DRAPE: drape_key}
     r.step = STEP_DONE
     r.status = "succeeded"
     r.finished_at = _now()
@@ -332,6 +338,22 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
                 f"⚠️ Разбор готов, но письмо с PDF не ушло\nЗаказ {order.id}\n"
                 f"Клиент: {client_email(order.user_id)}\nКод: mail_failed"
             )
+
+
+def _save_drape(deps: Deps, order_id: uuid.UUID, draw_src: bytes) -> str | None:
+    """Лицо для примерки цветов. Не получилось, разбор не валим: будут кружки палитры."""
+    if deps.make_drape is None:
+        return None
+    try:
+        drape = deps.make_drape(draw_src)
+        if drape is None:
+            return None
+        key = image_key(order_id, DRAPE)
+        deps.save_image(key, drape)
+        return key
+    except Exception:
+        log.warning("razbor drape failed order=%s", order_id, exc_info=True)
+        return None
 
 
 def _cleanup(deps: Deps, order: Order) -> None:

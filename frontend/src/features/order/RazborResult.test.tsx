@@ -182,4 +182,26 @@ describe("RazborResult", () => {
     render(<RazborResult orderId="o1" razbor={{ ...studio, regenerations_left: 0, regenerating: [] }} />);
     expect(screen.queryByRole("button", { name: /Перегенерировать образ/ })).toBeNull();
   });
+
+  it("цвета на её лице: накидки из палитры и из «лучше не у лица»", () => {
+    const withDrape: Razbor = {
+      ...razbor,
+      image_variants: ["cut_bob", "drape"],
+      report: {
+        ...razbor.report,
+        color_type: {
+          name: "Светлая весна",
+          palette: [{ name_ru: "Персиковый", hex: "#FFCBA4" }, { name_ru: "Коралловый", hex: "#FF7F66" }],
+          avoid: [{ name_ru: "Чёрный", hex: "#111111" }],
+        },
+      },
+    };
+    const { container } = render(<RazborResult orderId="o1" razbor={withDrape} />);
+    expect(screen.getByText("Эти цвета тебе идут")).toBeTruthy();
+    expect(screen.getByText("А эти лучше не у лица")).toBeTruthy();
+    expect(screen.getByText("коралловый")).toBeTruthy();
+    const fills = [...container.querySelectorAll("svg path")].map((p) => p.getAttribute("fill"));
+    expect(fills).toEqual(expect.arrayContaining(["#FFCBA4", "#FF7F66", "#111111"]));
+    expect(container.querySelector('img[src="/api/orders/o1/razbor/images/drape"]')).toBeTruthy();
+  });
 });

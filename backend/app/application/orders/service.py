@@ -36,7 +36,7 @@ from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
 from app.domain.photos.drafts import owns
 from app.domain.photos.status import is_ready
-from app.domain.razbor.entities import PORTRAIT, REGEN_FREE, OrderReport, razbor_marker
+from app.domain.razbor.entities import DRAPE, PORTRAIT, REGEN_FREE, OrderReport, razbor_marker
 from app.domain.retention.policy import razbor_deadline, video_deadline
 from app.domain.statuses import ShareState
 
@@ -333,7 +333,7 @@ def request_regeneration(
         report is None
         or report.status != "succeeded"
         or _razbor_expired(report)
-        or variant == PORTRAIT
+        or variant in (PORTRAIT, DRAPE)
         or variant not in (report.image_keys or {})
     ):
         raise NotFoundError("not_found")
