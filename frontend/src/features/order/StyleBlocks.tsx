@@ -1,4 +1,5 @@
 /** Образы и гайд по макияжу в разборе. Рисунки те же, что в PDF (backend pdf_style.py). */
+import faceSketch from "./face-sketch.json";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
@@ -25,14 +26,51 @@ const GARMENT: Record<string, string> = {
     "M20 20 Q50 40 80 20 L74 34 Q50 52 26 34 Z M40 42 L34 90 H48 L52 46 M56 44 L62 86 H74 L64 40",
 };
 
-const FACE: Record<string, string> = {
-  oval: "M60 18 C88 18 104 44 104 76 C104 112 84 134 60 134 C36 134 16 112 16 76 C16 44 32 18 60 18 Z",
-  round: "M60 22 C92 22 108 46 108 78 C108 110 88 132 60 132 C32 132 12 110 12 78 C12 46 28 22 60 22 Z",
-  square: "M24 30 Q24 18 40 18 H80 Q96 18 96 30 V104 Q96 124 78 130 Q60 136 42 130 Q24 124 24 104 Z",
-  heart: "M60 22 C96 16 108 42 104 70 C100 100 78 126 60 136 C42 126 20 100 16 70 C12 42 24 16 60 22 Z",
-  diamond: "M60 14 C76 18 86 34 104 70 C96 104 78 128 60 136 C42 128 24 104 16 70 C34 34 44 18 60 14 Z",
-  oblong: "M60 12 C84 12 98 32 98 66 V94 C98 120 82 138 60 138 C38 138 22 120 22 94 V66 C22 32 36 12 60 12 Z",
+type Ell = { cx: number; cy: number; rx: number; ry: number; rot?: number };
+type Zones = { brows: string[]; blush: Ell[]; light: Ell[]; shade: Ell[] };
+type Face = {
+  outline: string;
+  hair: string;
+  lips: string;
+  nose: string;
+  eyes: Ell[];
+  badges: number[][];
+  care_badges: number[][];
 };
+// Одно нейтральное лицо для всех форм, от формы зависят только зоны. Тот же файл рисует PDF (backend face-sketch.json), собирает docs/razbor/face-sketch/gen.py.
+const FACE: Face = faceSketch.face;
+const ZONES: Record<string, Zones> = faceSketch.shapes;
+const zonesOf = (shape: string): Zones => ZONES[shape] ?? ZONES.oval!;
+const tilt = (e: Ell) => (e.rot ? `rotate(${e.rot} ${e.cx} ${e.cy})` : undefined);
+
+function Badges({ badges }: { badges: number[][] }) {
+  return (
+    <>
+      {badges.map(([x = 0, y = 0], i) => (
+        <g key={i}>
+          <circle cx={x} cy={y} r="5.2" fill="#fff" fillOpacity=".92" stroke={INK} strokeWidth="1" />
+          <text x={x} y={y + 2.6} textAnchor="middle" style={{ fontSize: 7.2, fontWeight: 700, fill: INK }}>
+            {i + 1}
+          </text>
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** Закрытый глаз: мягкая дуга ресниц. */
+function Lash({ e }: { e: Ell }) {
+  return (
+    <path
+      d={`M${e.cx - e.rx} ${e.cy + 0.4} Q${e.cx} ${(e.cy - e.ry * 1.5).toFixed(1)} ${e.cx + e.rx} ${e.cy + 0.4}`}
+      stroke={INK}
+      strokeWidth="1.3"
+      fill="none"
+      strokeLinecap="round"
+      opacity=".75"
+    />
+  );
+}
 
 function Garment({ kind, color }: { kind: string; color: string }) {
   return (
@@ -108,23 +146,46 @@ function FaceSketch({ shape, shades }: { shape: string; shades: Obj[] }) {
     const c = cols[Math.min(i, cols.length - 1)];
     return c ? hex(c.hex) : "silver";
   };
-  const label = { fontSize: 9, fontWeight: 700, fill: INK };
+  const z = zonesOf(shape);
   return (
-    <svg viewBox="0 0 120 150" aria-hidden className="w-32 flex-none text-ink">
-      <path d={FACE[shape] ?? FACE.oval} fill={pick("base")} stroke={INK} strokeWidth="2.5" />
-      <path d="M32 58 Q42 50 52 56" stroke={pick("brows")} strokeWidth="4" fill="none" strokeLinecap="round" />
-      <path d="M68 56 Q78 50 88 58" stroke={pick("brows")} strokeWidth="4" fill="none" strokeLinecap="round" />
-      <ellipse cx="43" cy="68" rx="8" ry="4" fill={pick("eyes")} opacity=".8" />
-      <ellipse cx="77" cy="68" rx="8" ry="4" fill={pick("eyes")} opacity=".8" />
-      <ellipse cx="34" cy="90" rx="10" ry="6" fill={pick("blush")} opacity=".75" />
-      <ellipse cx="86" cy="90" rx="10" ry="6" fill={pick("blush")} opacity=".75" />
-      <path d="M24 82 Q28 102 40 114" stroke={pick("brows")} strokeWidth="5" opacity=".3" fill="none" />
-      <path d="M96 82 Q92 102 80 114" stroke={pick("brows")} strokeWidth="5" opacity=".3" fill="none" />
-      <path d="M48 108 Q60 117 72 108 Q60 103 48 108" fill={pick("lips")} stroke={INK} strokeWidth="1.5" />
-      <text x="54" y="47" style={label}>1</text>
-      <text x="4" y="94" style={label}>2</text>
-      <text x="104" y="114" style={label}>3</text>
-      <text x="58" y="129" style={label}>4</text>
+    <svg viewBox="0 0 120 150" aria-hidden className="w-36 flex-none text-ink">
+      <defs>
+        <clipPath id="mk-face-clip">
+          <path d={FACE.outline} />
+        </clipPath>
+        <filter id="mk-soft" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.7" />
+        </filter>
+        <filter id="mk-softer" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="2.4" />
+        </filter>
+      </defs>
+      <path d={FACE.outline} fill={pick("base")} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+      <g clipPath="url(#mk-face-clip)">
+        <g filter="url(#mk-soft)">
+          {z.shade.map((e, i) => (
+            <ellipse key={i} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} fill="var(--color-care-brow)" opacity=".5" transform={tilt(e)} />
+          ))}
+          {z.light.map((e, i) => (
+            <ellipse key={i} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} fill="#fff" opacity=".85" transform={tilt(e)} />
+          ))}
+        </g>
+        {z.blush.map((e, i) => (
+          <ellipse key={i} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} fill={pick("blush")} opacity=".8" filter="url(#mk-softer)" transform={tilt(e)} />
+        ))}
+        {FACE.eyes.map((e, i) => (
+          <ellipse key={i} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} fill={pick("eyes")} opacity=".45" filter="url(#mk-soft)" />
+        ))}
+      </g>
+      {z.brows.map((d, i) => (
+        <path key={i} d={d} stroke={pick("brows")} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+      ))}
+      {FACE.eyes.map((e, i) => (
+        <Lash key={i} e={e} />
+      ))}
+      <path d={FACE.nose} fill="none" stroke={INK} strokeWidth="1.1" strokeLinecap="round" opacity=".45" />
+      <path d={FACE.lips} fill={pick("lips")} stroke={INK} strokeWidth="1" strokeLinejoin="round" opacity=".95" />
+      <Badges badges={FACE.badges} />
     </svg>
   );
 }
@@ -193,24 +254,21 @@ export function Makeup({ makeup, faceShape }: { makeup: unknown; faceShape: unkn
   );
 }
 
-function CareFace({ shape }: { shape: string }) {
-  const label = { fontSize: 9, fontWeight: 700, fill: INK };
+function CareFace() {
+  
   return (
-    <svg viewBox="0 0 120 150" aria-hidden className="w-32 flex-none text-ink">
-      <path d="M22 62 C22 28 40 12 60 12 C82 12 100 30 98 64 C90 46 78 38 60 36 C42 38 30 48 22 62 Z" fill="var(--color-care-hair)" stroke={INK} strokeWidth="2" />
-      <path d={FACE[shape] ?? FACE.oval} fill="var(--color-care-skin)" stroke={INK} strokeWidth="2.5" />
-      <path d="M24 58 C28 30 42 16 60 16 C80 16 94 32 96 58 C86 42 74 34 60 34 C46 34 34 42 24 58 Z" fill="var(--color-care-hair)" stroke={INK} strokeWidth="1.6" />
-      <path d="M32 58 Q42 50 52 56" stroke="var(--color-care-brow)" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-      <path d="M68 56 Q78 50 88 58" stroke="var(--color-care-brow)" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-      <ellipse cx="43" cy="68" rx="7" ry="3.6" fill="var(--color-care-eye)" />
-      <ellipse cx="77" cy="68" rx="7" ry="3.6" fill="var(--color-care-eye)" />
-      <path d="M56 78 Q60 92 64 78" fill="none" stroke="var(--color-care-nose)" strokeWidth="1.6" />
-      <path d="M50 108 Q60 114 70 108" fill="none" stroke="var(--color-care-lips)" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M28 96 Q34 124 60 132 Q86 124 92 96" fill="var(--color-care-neck)" opacity=".45" />
-      <text x="56" y="48" style={label}>1</text>
-      <text x="24" y="92" style={label}>2</text>
-      <text x="88" y="104" style={label}>3</text>
-      <text x="57" y="126" style={label}>4</text>
+    <svg viewBox="0 0 120 150" aria-hidden className="w-36 flex-none text-ink">
+      <path d={FACE.outline} fill="var(--color-care-skin)" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+      <path d={FACE.hair} fill="var(--color-care-hair)" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+      {zonesOf("oval").brows.map((d, i) => (
+        <path key={i} d={d} stroke="var(--color-care-brow)" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+      ))}
+      {FACE.eyes.map((e, i) => (
+        <Lash key={i} e={e} />
+      ))}
+      <path d={FACE.nose} fill="none" stroke="var(--color-care-nose)" strokeWidth="1.1" strokeLinecap="round" opacity=".7" />
+      <path d={FACE.lips} fill="var(--color-care-lips)" fillOpacity=".55" stroke="var(--color-care-lips)" strokeWidth="1" strokeLinejoin="round" />
+      <Badges badges={FACE.care_badges} />
     </svg>
   );
 }
@@ -240,7 +298,7 @@ export function Care({ care, faceShape }: { care: unknown; faceShape: unknown })
             Форма лица: {text(face.name).toLowerCase()}. {text(data.goal)}
           </p>
           <div className="mt-3 flex items-start gap-3">
-            <CareFace shape={text(face.id)} />
+            <CareFace />
             <ol className="space-y-1 text-sm">
               {list(data.placement).map((p, i) => (
                 <li key={i}>

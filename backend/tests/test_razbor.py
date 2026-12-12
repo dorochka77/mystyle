@@ -326,9 +326,9 @@ def test_regeneration_drops_pdf_with_bought_colors_too() -> None:
     )
     assert regenerate_images(repo, deps, repo.report.id) == 1
     base = f"orders/{order.id}/razbor"
-    # С купленным набором PDF лежит как razbor-v7-c1.pdf, иначе отдался бы старый.
-    assert f"{base}/razbor-v7.pdf" in deleted
-    assert f"{base}/razbor-v7-c1.pdf" in deleted
+    # С купленным набором PDF лежит как razbor-v8-c1.pdf, иначе отдался бы старый.
+    assert f"{base}/razbor-v8.pdf" in deleted
+    assert f"{base}/razbor-v8-c1.pdf" in deleted
 
 
 def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
@@ -362,7 +362,7 @@ def test_regeneration_redraws_from_saved_frame_and_drops_stale_files() -> None:
     assert (r.image_keys or {})["studio_2"] == f"{base}/studio_2.jpg"
     assert not r.regen_queue
     assert (r.regenerations_used, r.cost_kopecks) == (1, 194)
-    assert deleted == [f"{base}/studio_1.jpg", f"{base}/razbor-v7.pdf"]
+    assert deleted == [f"{base}/studio_1.jpg", f"{base}/razbor-v8.pdf"]
     # Текст образа на сайте и в PDF меняется вместе с картинкой, соседний образ не трогаем.
     assert r.report == {
         "looks": [{"key": "studio_1", "cut": {"id": "new_cut"}}, {"key": "studio_2"}]

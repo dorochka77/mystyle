@@ -262,10 +262,12 @@ def test_purges_razbor_after_30_days(db: Session) -> None:
         "k/lob.jpg",
         f"{base}/portrait.jpg",
         f"{base}/draw_source.jpg",
-        f"{base}/razbor-v7.pdf",
+        f"{base}/razbor-v8.pdf",
         f"{base}/razbor.pdf",
         f"{base}/razbor-v5.pdf",
         f"{base}/razbor-v6.pdf",
+        f"{base}/razbor-v7.pdf",
+        *(f"{base}/razbor-v8-c{n}.pdf" for n in range(1, 13)),
         *(f"{base}/razbor-v7-c{n}.pdf" for n in range(1, 13)),
     ]
     db.refresh(old)

@@ -2,7 +2,9 @@
 """Страницы PDF с образами и макияжем. Рисунки вещей и лица простые, в SVG, цвета из отчёта."""
 
 import base64
+import json
 from html import escape
+from pathlib import Path
 from typing import Any
 
 INK = "#1b1320"
@@ -23,14 +25,21 @@ _EXTRA = {
     "bag": '<path d="M34 40 Q34 16 50 16 Q66 16 66 40" fill="none" stroke="#1b1320" stroke-width="3"/>',
 }
 
-_FACE = {
-    "oval": "M60 18 C88 18 104 44 104 76 C104 112 84 134 60 134 C36 134 16 112 16 76 C16 44 32 18 60 18 Z",
-    "round": "M60 22 C92 22 108 46 108 78 C108 110 88 132 60 132 C32 132 12 110 12 78 C12 46 28 22 60 22 Z",
-    "square": "M24 30 Q24 18 40 18 H80 Q96 18 96 30 V104 Q96 124 78 130 Q60 136 42 130 Q24 124 24 104 Z",
-    "heart": "M60 22 C96 16 108 42 104 70 C100 100 78 126 60 136 C42 126 20 100 16 70 C12 42 24 16 60 22 Z",
-    "diamond": "M60 14 C76 18 86 34 104 70 C96 104 78 128 60 136 C42 128 24 104 16 70 C34 34 44 18 60 14 Z",
-    "oblong": "M60 12 C84 12 98 32 98 66 V94 C98 120 82 138 60 138 C38 138 22 120 22 94 V66 C22 32 36 12 60 12 Z",
-}
+_SKETCH: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "assets" / "catalog" / "face-sketch.json").read_text(encoding="utf-8")
+)
+
+
+def sketch(shape: str) -> dict[str, Any]:
+    """Зоны под форму лица. Неизвестная форма рисуется как овал."""
+    shapes: dict[str, dict[str, Any]] = _SKETCH["shapes"]
+    return shapes.get(shape) or shapes["oval"]
+
+
+def face() -> dict[str, Any]:
+    """Одно нейтральное лицо для всех форм: мягкий овал с округлым подбородком."""
+    result: dict[str, Any] = _SKETCH["face"]
+    return result
 
 
 def _svg_uri(svg: str) -> str:
@@ -51,6 +60,29 @@ def garment_svg(kind: str, color: str) -> str:
     )
 
 
+def _badges(key: str = "badges") -> str:
+    return "".join(
+        f'<circle cx="{x}" cy="{y}" r="5.2" fill="#fff" fill-opacity=".92" stroke="{INK}" stroke-width="1"/>'
+        f'<text x="{x}" y="{y + 2.6}" text-anchor="middle" font-family="Montserrat" font-weight="700" font-size="7.2" fill="{INK}">{n}</text>'
+        for n, (x, y) in enumerate(face()[key], 1)
+    )
+
+
+def _rot(z: dict[str, Any]) -> str:
+    return f' transform="rotate({z["rot"]} {z["cx"]} {z["cy"]})"' if z.get("rot") else ""
+
+
+def _defs(clip_id: str) -> str:
+    """Мягкое размытие зон и обрезка по контуру лица, чтобы пятна не выходили за лицо."""
+    return (
+        f'<defs><clipPath id="{clip_id}"><path d="{face()["outline"]}"/></clipPath>'
+        '<filter id="soft" x="-50%" y="-50%" width="200%" height="200%">'
+        '<feGaussianBlur stdDeviation="1.7"/></filter>'
+        '<filter id="softer" x="-50%" y="-50%" width="200%" height="200%">'
+        '<feGaussianBlur stdDeviation="2.4"/></filter></defs>'
+    )
+
+
 def face_svg(shape: str, mk: dict[str, Any]) -> str:
     shades = {
         z.get("id"): z.get("colors") or [] for z in mk.get("shades", []) if isinstance(z, dict)
@@ -60,18 +92,45 @@ def face_svg(shape: str, mk: dict[str, Any]) -> str:
         cols = shades.get(zone) or []
         return _hex(cols[min(i, len(cols) - 1)].get("hex")) if cols else "#cccccc"
 
-    d = _FACE.get(shape, _FACE["oval"])
-    lab = 'font-family="Montserrat" font-weight="700" font-size="9" fill="#1b1320"'
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">
-<path d="{d}" fill="{c("base", 0)}" stroke="{INK}" stroke-width="2.5"/>
-<path d="M32 58 Q42 50 52 56" stroke="{c("brows")}" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path d="M68 56 Q78 50 88 58" stroke="{c("brows")}" stroke-width="4" fill="none" stroke-linecap="round"/>
-<ellipse cx="43" cy="68" rx="8" ry="4" fill="{c("eyes")}" opacity=".8"/><ellipse cx="77" cy="68" rx="8" ry="4" fill="{c("eyes")}" opacity=".8"/>
-<ellipse cx="34" cy="90" rx="10" ry="6" fill="{c("blush")}" opacity=".75"/><ellipse cx="86" cy="90" rx="10" ry="6" fill="{c("blush")}" opacity=".75"/>
-<path d="M24 82 Q28 102 40 114" stroke="{c("brows")}" stroke-width="5" opacity=".3" fill="none"/>
-<path d="M96 82 Q92 102 80 114" stroke="{c("brows")}" stroke-width="5" opacity=".3" fill="none"/>
-<path d="M48 108 Q60 117 72 108 Q60 103 48 108" fill="{c("lips")}" stroke="{INK}" stroke-width="1.5"/>
-<text x="54" y="47" {lab}>1</text><text x="4" y="94" {lab}>2</text><text x="104" y="114" {lab}>3</text><text x="58" y="129" {lab}>4</text></svg>"""
+    f, sk = face(), sketch(shape)
+    zone = ['<g clip-path="url(#mkclip)"><g filter="url(#soft)">']
+    zone += [
+        f'<ellipse cx="{z["cx"]}" cy="{z["cy"]}" rx="{z["rx"]}" ry="{z["ry"]}" fill="#6b4a3a" opacity=".5"{_rot(z)}/>'
+        for z in sk["shade"]
+    ]
+    zone += [
+        f'<ellipse cx="{z["cx"]}" cy="{z["cy"]}" rx="{z["rx"]}" ry="{z["ry"]}" fill="#fff" opacity=".85"{_rot(z)}/>'
+        for z in sk["light"]
+    ]
+    zone.append("</g>")
+    zone += [
+        f'<ellipse cx="{z["cx"]}" cy="{z["cy"]}" rx="{z["rx"]}" ry="{z["ry"]}" fill="{c("blush")}" opacity=".8" filter="url(#softer)"{_rot(z)}/>'
+        for z in sk["blush"]
+    ]
+    zone += [
+        f'<ellipse cx="{z["cx"]}" cy="{z["cy"]}" rx="{z["rx"]}" ry="{z["ry"]}" fill="{c("eyes")}" opacity=".45" filter="url(#soft)"/>'
+        for z in f["eyes"]
+    ]
+    zone.append("</g>")
+    parts = [
+        _defs("mkclip"),
+        f'<path d="{f["outline"]}" fill="{c("base", 0)}" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>',
+        *zone,
+        *[
+            f'<path d="{d}" stroke="{c("brows")}" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+            for d in sk["brows"]
+        ],
+        *[
+            f'<path d="M{z["cx"] - z["rx"]} {z["cy"] + 0.4} Q{z["cx"]} {z["cy"] - z["ry"] * 1.5:.1f} {z["cx"] + z["rx"]} {z["cy"] + 0.4}" stroke="{INK}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".75"/>'
+            for z in f["eyes"]
+        ],
+        f'<path d="{f["nose"]}" fill="none" stroke="{INK}" stroke-width="1.1" stroke-linecap="round" opacity=".45"/>',
+        f'<path d="{f["lips"]}" fill="{c("lips")}" stroke="{INK}" stroke-width="1" stroke-linejoin="round" opacity=".95"/>',
+        _badges(),
+    ]
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">' + "".join(parts) + "</svg>"
+    )
 
 
 def _e(v: object) -> str:
@@ -93,7 +152,7 @@ CSS = """
 .zr{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px dashed #e3cfc4;padding:2mm 0}
 .zr b{font-family:Unbounded,sans-serif;font-size:9pt}.zr small{display:block;font-size:8pt;color:#4a3d52}
 .zr .dots{flex:none;font-size:0}.zr .dots i{display:inline-block;width:7mm;height:7mm;border-radius:99px;border:1.5px solid #1b1320;margin-left:1.5mm}
-.fc{display:flex;gap:3mm;align-items:flex-start}.fc img{width:38mm;height:47.5mm;flex:none}
+.fc{display:flex;gap:3mm;align-items:flex-start}.fc img{width:42mm;height:52.5mm;flex:none}
 .fc p{font-size:8.5pt;margin:0 0 1.5mm}
 .ml{margin-top:5mm}.ml .oc ol{margin:0;padding-left:4mm;font-size:8.5pt}.ml .oc li{margin-bottom:1mm}
 """
@@ -158,20 +217,26 @@ def makeup_page(report: dict[str, Any], page: int, total: int) -> str:
 
 
 def care_face_svg(shape: str) -> str:
-    """Мужское лицо в том же линейном стиле, что схема макияжа. Номера зон внутри контура."""
-    d = _FACE.get(shape, _FACE["oval"])
-    lab = 'font-family="Montserrat" font-weight="700" font-size="9" fill="#1b1320"'
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">
-<path d="M22 62 C22 28 40 12 60 12 C82 12 100 30 98 64 C90 46 78 38 60 36 C42 38 30 48 22 62 Z" fill="#3c2a22" stroke="{INK}" stroke-width="2"/>
-<path d="{d}" fill="#F1D2B8" stroke="{INK}" stroke-width="2.5"/>
-<path d="M24 58 C28 30 42 16 60 16 C80 16 94 32 96 58 C86 42 74 34 60 34 C46 34 34 42 24 58 Z" fill="#3c2a22" stroke="{INK}" stroke-width="1.6"/>
-<path d="M32 58 Q42 50 52 56" stroke="#5a3d2c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-<path d="M68 56 Q78 50 88 58" stroke="#5a3d2c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-<ellipse cx="43" cy="68" rx="7" ry="3.6" fill="#6b5344"/><ellipse cx="77" cy="68" rx="7" ry="3.6" fill="#6b5344"/>
-<path d="M56 78 Q60 92 64 78" fill="none" stroke="#c9a48c" stroke-width="1.6"/>
-<path d="M50 108 Q60 114 70 108" fill="none" stroke="#b5796c" stroke-width="2.2" stroke-linecap="round"/>
-<path d="M28 96 Q34 124 60 132 Q86 124 92 96" fill="#c4a48a" opacity=".45"/>
-<text x="56" y="48" {lab}>1</text><text x="24" y="92" {lab}>2</text><text x="88" y="104" {lab}>3</text><text x="57" y="126" {lab}>4</text></svg>"""
+    """Мужское лицо в том же линейном стиле, что схема макияжа. Лицо одно, номера зон те же."""
+    f = face()
+    parts = [
+        f'<path d="{f["outline"]}" fill="#F1D2B8" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>',
+        f'<path d="{f["hair"]}" fill="#3c2a22" stroke="{INK}" stroke-width="1.6" stroke-linejoin="round"/>',
+        *[
+            f'<path d="{d}" stroke="#5a3d2c" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+            for d in sketch("oval")["brows"]
+        ],
+        *[
+            f'<path d="M{z["cx"] - z["rx"]} {z["cy"] + 0.4} Q{z["cx"]} {z["cy"] - z["ry"] * 1.5:.1f} {z["cx"] + z["rx"]} {z["cy"] + 0.4}" stroke="{INK}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".75"/>'
+            for z in f["eyes"]
+        ],
+        f'<path d="{f["nose"]}" fill="none" stroke="#a8826a" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>',
+        f'<path d="{f["lips"]}" fill="#d9a89a" stroke="#b5796c" stroke-width="1" stroke-linejoin="round"/>',
+        _badges("care_badges"),
+    ]
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">' + "".join(parts) + "</svg>"
+    )
 
 
 def care_page(report: dict[str, Any], page: int, total: int) -> str:

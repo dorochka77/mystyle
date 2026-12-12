@@ -15,6 +15,7 @@ from app.domain.razbor.entities import (
     PDF_CACHE_LEGACY,
     PDF_CACHE_PREVIOUS,
     PDF_CACHE_V6,
+    PDF_CACHE_V7,
     PORTRAIT,
 )
 from app.domain.retention.policy import (
@@ -201,8 +202,10 @@ def razbor_files(order_id: uuid.UUID, image_keys: dict[str, str] | None) -> list
         f"{base}/{PDF_CACHE_LEGACY}",
         f"{base}/{PDF_CACHE_PREVIOUS}",
         f"{base}/{PDF_CACHE_V6}",
+        f"{base}/{PDF_CACHE_V7}",
         # Копии PDF с наборами оттенков: -c1, -c2 и дальше по числу готовых наборов.
         *(f"{base}/{PDF_CACHE.replace('.pdf', f'-c{n}.pdf')}" for n in range(1, 13)),
+        *(f"{base}/{PDF_CACHE_V7.replace('.pdf', f'-c{n}.pdf')}" for n in range(1, 13)),
     ]
 
 
