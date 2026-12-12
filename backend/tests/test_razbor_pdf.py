@@ -162,7 +162,7 @@ def test_набор_без_картинок_не_даёт_страницы() -> 
 def test_кэш_pdf_меняется_с_готовым_набором() -> None:
     from app.domain.razbor.entities import pdf_cache_name
 
-    assert pdf_cache_name(None) == "razbor-v7.pdf"
-    assert pdf_cache_name([{"status": "running"}]) == "razbor-v7.pdf"
-    assert pdf_cache_name([{"status": "done"}, {"status": "failed"}]) == "razbor-v7-c1.pdf"
-    assert pdf_cache_name([{"status": "done"}, {"status": "done"}]) == "razbor-v7-c2.pdf"
+    assert pdf_cache_name(None) == "razbor-v8.pdf"
+    assert pdf_cache_name([{"status": "running"}]) == "razbor-v8.pdf"
+    assert pdf_cache_name([{"status": "done"}, {"status": "failed"}]) == "razbor-v8-c1.pdf"
+    assert pdf_cache_name([{"status": "done"}, {"status": "done"}]) == "razbor-v8-c2.pdf"

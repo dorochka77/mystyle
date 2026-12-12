@@ -19,11 +19,12 @@ RAZBOR_SLUG = "razbor"
 # копия живёт вместе с готовыми картинками и уходит с ними через RAZBOR_KEEP.
 PORTRAIT = "portrait"
 # Кэш PDF на A4. Номер в имени меняем при смене формата, чтобы не отдавать старую вёрстку.
-PDF_CACHE = "razbor-v7.pdf"
+PDF_CACHE = "razbor-v8.pdf"
 # Прежние имена кэша: уборка удаляет и их, если файлы ещё лежат в хранилище.
 PDF_CACHE_LEGACY = "razbor.pdf"
 PDF_CACHE_PREVIOUS = "razbor-v5.pdf"
 PDF_CACHE_V6 = "razbor-v6.pdf"
+PDF_CACHE_V7 = "razbor-v7.pdf"
 # Подготовленное фото (голова-плечи на ровном фоне), с которого рисуются образы.
 # Нужно кнопке «Перегенерировать образ»; живёт и удаляется вместе с картинками.
 DRAW_SOURCE = "draw_source"
