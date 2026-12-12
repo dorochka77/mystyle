@@ -11,7 +11,7 @@ function retryOnce(e: SyntheticEvent<HTMLImageElement>) {
   img.src = `${img.src}${img.src.includes("?") ? "&" : "?"}r=1`;
 }
 
-/** Номер слайда по прокрутке ленты: ширина у всех слайдов одна. */
+/** Номер слайда по прокрутке ленты во весь экран: ширина у всех слайдов одна. */
 function activeIndex(track: HTMLElement): number {
   const first = track.firstElementChild as HTMLElement | null;
   if (!first) return 0;
@@ -78,22 +78,15 @@ function Fullscreen({ slides, start, onClose }: { slides: Slide[]; start: number
   );
 }
 
-/** Галерея образов: лента со свайпом, по тапу во весь экран. Ленты превью снизу нет: она дублировала главную. */
+/** Галерея образов: сетка по 2 в ряд, нечётный последний образ по центру; по тапу во весь экран. */
 export function Gallery({ slides }: { slides: Slide[] }) {
-  const track = useRef<HTMLUListElement>(null);
-  const [i, setI] = useState(0);
   const [open, setOpen] = useState<{ list: Slide[]; start: number } | null>(null);
   if (slides.length === 0) return null;
-  const s = slides[Math.min(i, slides.length - 1)];
   return (
     <section className="mt-5 print:hidden" aria-label="Галерея образов">
-      <ul
-        ref={track}
-        onScroll={(e) => setI(activeIndex(e.currentTarget))}
-        className="relative -mx-page-gutter flex snap-x snap-mandatory scroll-px-page-gutter gap-3 overflow-x-auto px-page-gutter pb-3"
-      >
+      <ul className="flex flex-wrap justify-center gap-3 md:gap-4">
         {slides.map((sl, k) => (
-          <li key={sl.key} className="w-4/5 shrink-0 snap-start">
+          <li key={sl.key} className="w-[calc((100%-0.75rem)/2)] min-w-0 md:w-[calc((100%-1rem)/2)]">
             <button
               type="button"
               onClick={() => setOpen({ list: slides, start: k })}
@@ -105,13 +98,13 @@ export function Gallery({ slides }: { slides: Slide[] }) {
                 src={sl.src}
                 alt={sl.alt ?? sl.title}
                 onError={retryOnce}
-                className={`aspect-portrait w-full rounded-media border-heavy border-ink bg-media object-cover shadow-pop ${sl.busy ? "opacity-40" : ""}`}
+                className={`aspect-photo w-full rounded-media border-heavy border-ink bg-media object-cover shadow-pop ${sl.busy ? "opacity-40" : ""}`}
               />
-              <span className="absolute left-3 top-3 rounded-pill border-2 border-ink bg-pop px-2.5 text-sm font-bold">
+              <span className="absolute left-2 top-2 rounded-pill border-2 border-ink bg-pop px-2 text-xs font-bold md:left-3 md:top-3 md:px-2.5 md:text-sm">
                 {k + 1}
               </span>
               {sl.badge && (
-                <span className="absolute bottom-3 left-3 rounded-pill border-2 border-ink bg-card px-2.5 text-sm font-bold">
+                <span className="absolute bottom-2 left-2 rounded-pill border-2 border-ink bg-card px-2 text-xs font-bold md:bottom-3 md:left-3 md:px-2.5 md:text-sm">
                   {sl.badge}
                 </span>
               )}
@@ -121,14 +114,12 @@ export function Gallery({ slides }: { slides: Slide[] }) {
                 </span>
               )}
             </button>
+            <p className="mt-2 text-center font-display text-sm leading-heading md:text-lg">{sl.title}</p>
+            {sl.note && <p className="mt-0.5 text-center text-xs text-muted md:text-sm">{sl.note}</p>}
           </li>
         ))}
       </ul>
-      <div className="mt-2 text-center">
-        <p className="font-display text-lg leading-heading">{s?.title}</p>
-        {s?.note && <p className="mt-1 text-sm text-muted">{s.note}</p>}
-        <p className="mt-1 text-xs text-muted">Листай вбок, тапни, чтобы открыть во весь экран</p>
-      </div>
+      <p className="mt-3 text-center text-xs text-muted">Тапни по образу, чтобы открыть во весь экран</p>
       {open && <Fullscreen slides={open.list} start={open.start} onClose={() => setOpen(null)} />}
     </section>
   );
