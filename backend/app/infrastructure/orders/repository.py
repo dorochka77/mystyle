@@ -67,6 +67,24 @@ class SqlRepository(SqlPhotoSources):
             .order_by(Order.created_at.desc(), Order.id.desc())
         ).first()
 
+    def free_order(
+        self, user_id: uuid.UUID, media_hash: str, product: ProductRecord, prompt: str
+    ) -> OrderRecord | None:
+        """Уже запущенный бесплатный разбор этого аккаунта по тому же фото и пожеланиям."""
+        return self.session.scalars(
+            select(Order)
+            .where(
+                Order.user_id == user_id,
+                Order.media_fingerprint == media_hash,
+                Order.product_id == product.id,
+                Order.prompt == prompt,
+                Order.amount_kopecks == 0,
+                Order.paid_at.is_not(None),
+                Order.status.not_in(("failed", "canceled", "refunded")),
+            )
+            .order_by(Order.created_at.desc(), Order.id.desc())
+        ).first()
+
     def generation_for_order(self, order_id: uuid.UUID) -> OrderVideoRecord | None:
         return self.session.scalars(
             select(OrderVideo).where(OrderVideo.order_id == order_id)

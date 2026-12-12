@@ -80,6 +80,16 @@ class AppConfig(BaseModel):
     # Точка отсчёта денег в админке: выручка, налог, комиссия, расходы и «чистыми»
     # считаются только с этого момента. Оплаты в базе не трогаются (решение 12.12.2026).
     profit_since: datetime | None = None
+    # Почты аккаунтов, которым разбор достаётся бесплатно, через запятую.
+    # Почта подтверждена кодом из письма при входе. Пусто — бесплатных нет.
+    free_emails: str = ""
+
+    def is_free_email(self, email: str | None) -> bool:
+        if not email:
+            return False
+        allowed = {e.strip().lower() for e in self.free_emails.split(",") if e.strip()}
+        return email.strip().lower() in allowed
+
     # Пул соединений одного процесса к Postgres. Сумма по процессам API и воркеров
     # плюс запас должна быть меньше max_connections у базы (по умолчанию 400).
     db_pool_size: int = Field(default=5, ge=1)

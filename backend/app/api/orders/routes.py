@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.auth.deps import UserId
@@ -17,6 +17,7 @@ from app.api.deps import (
     StyleGuide,
     get_color_picker,
     get_orders_reopener,
+    get_paid_kick,
     get_payment_provider,
     get_razbor_pdf,
     get_receipts,
@@ -70,6 +71,14 @@ Provider = Annotated[PaymentProvider, Depends(get_payment_provider)]
 Reopen = Annotated[Reopener | None, Depends(get_orders_reopener)]
 Storage = Annotated[ObjectStorage, Depends(get_storage)]
 Receipts = Annotated[ReceiptsOutbox, Depends(get_receipts)]
+Kick = Annotated[Callable[[], None] | None, Depends(get_paid_kick)]
+
+
+def _kick(kick: Callable[[], None]) -> None:
+    try:
+        kick()
+    except Exception:
+        log.warning("paid kick failed", exc_info=True)
 
 
 class GiftIn(BaseModel):
@@ -163,8 +172,10 @@ def create_order(
     receipts: Receipts,
     user_id: UserId,
     limiter: LimiterDep,
+    background: BackgroundTasks,
     reopen: Reopen = None,
     draft: DraftCookie = None,
+    kick: Kick = None,
 ) -> OrderOut:
     # Пробный стенд платит за каждый запуск сам: суточный потолок на весь сайт.
     # Считаем только созданные заказы: неудачная попытка квоту не тратит.
@@ -187,6 +198,9 @@ def create_order(
     )
     if free:
         limiter.hit("free_razbor:86400", 86400)
+    # Бесплатный разбор из списка почт оплачен сразу: запускаем его, не дожидаясь планировщика.
+    if kick is not None and view.order.status == "paid" and view.attempt is None:
+        background.add_task(_kick, kick)
     return _out(view, settings)
 
 
@@ -263,15 +277,23 @@ def resume_payment(
     provider: Provider,
     receipts: Receipts,
     user_id: UserId,
+    background: BackgroundTasks,
     reopen: Reopen = None,
     draft: DraftCookie = None,
+    kick: Kick = None,
 ) -> OrderOut:
-    return _out(
-        resume_order_payment(
-            session, provider, order_id, Viewer(user_id, draft), receipts, reopen=reopen
-        ),
-        settings,
+    view = resume_order_payment(
+        session,
+        provider,
+        order_id,
+        Viewer(user_id, draft),
+        receipts,
+        reopen=reopen,
+        settings=settings,
     )
+    if kick is not None and view.order.status == "paid" and view.attempt is None:
+        background.add_task(_kick, kick)
+    return _out(view, settings)
 
 
 @router.get("/orders/{order_id}/video")
@@ -415,7 +437,9 @@ def buy_razbor_colors(
     receipts: Receipts,
     user_id: UserId,
     pick: Annotated[ShadePicker, Depends(get_color_picker)],
+    background: BackgroundTasks,
     reopen: Reopen = None,
+    kick: Kick = None,
     draft: DraftCookie = None,
 ) -> OrderOut:
     """Доплата 99 ₽ «Образ в других цветах»: стрижка из разбора в четырёх других оттенках.
@@ -431,7 +455,10 @@ def buy_razbor_colors(
         pick,
         receipts,
         reopen=reopen,
+        settings=settings,
     )
+    if kick is not None and view.order.status == "paid" and view.attempt is None:
+        background.add_task(_kick, kick)
     return _out(view, settings)
 
 

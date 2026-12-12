@@ -15,6 +15,8 @@ from app.application.orders.payments import (
     Reopener,
     ensure_payment,
     last_attempt,
+    make_free,
+    start_allowlisted_razbor,
     start_free_razbor,
     start_payment,
 )
@@ -154,6 +156,21 @@ def place_order(
     if user_id is None:
         raise LoginRequiredError("login_required")
     bindings = ordered_photos(product.fields, photo_inputs)
+    if marker is not None and _allowlisted(session, user_id, settings):
+        # Аккаунт из списка бесплатных: разбор без оплаты.
+        photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
+        rendered = render(product.prompt, product.fields, inputs or {})
+        order = start_allowlisted_razbor(
+            session,
+            user_id=user_id,
+            draft_hash=photos[0].draft_token_hash if photos else "authenticated",
+            product=product,
+            bindings=bindings,
+            marker=marker,
+            rendered=rendered,
+            gift=_clean_gift(gift),
+        )
+        return _view(session, order, None)
     photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
     if razbor_marker(product.example_snapshot) is None:
         recipe = GenerationRecipe.model_validate(product.generation_config)
@@ -184,6 +201,13 @@ def place_order(
     except PaymentUnavailableError as e:
         raise UnavailableError("payment_unavailable") from e
     return _view(session, order, attempt)
+
+
+def _allowlisted(session: Repository, user_id: uuid.UUID, settings: AppConfig) -> bool:
+    if not settings.free_emails.strip():
+        return False
+    user = session.get_user(user_id)
+    return user is not None and settings.is_free_email(user.email)
 
 
 def my_orders(
@@ -226,6 +250,7 @@ def resume_order_payment(
     viewer: Viewer,
     receipts: ReceiptsOutbox | None = None,
     reopen: Reopener | None = None,
+    settings: AppConfig | None = None,
 ) -> OrderView:
     if viewer.user_id is None:
         raise LoginRequiredError("login_required")
@@ -236,6 +261,16 @@ def resume_order_payment(
         len(photos) != len(bindings) or any(not is_ready(p.status) for p in photos.values())
     ):
         raise NotFoundError("photo_not_found")
+    if (
+        settings is not None
+        and order.status == "awaiting_payment"
+        and (
+            razbor_marker(order.recipe_snapshot) is not None
+            or colors_marker(order.recipe_snapshot) is not None
+        )
+        and _allowlisted(session, viewer.user_id, settings)
+    ):
+        return _view(session, make_free(session, order), None)
     try:
         order, attempt = ensure_payment(session, provider, order, receipts, reopen=reopen)
     except PaymentUnavailableError as error:
@@ -399,6 +434,7 @@ def request_colors(
     pick: ShadePicker,
     receipts: ReceiptsOutbox | None = None,
     reopen: Reopener | None = None,
+    settings: AppConfig | None = None,
 ) -> OrderView:
     """Доплата «Образ в других цветах»: отдельный заказ на 99 ₽ к готовому разбору.
 
@@ -433,6 +469,8 @@ def request_colors(
             # Оплата уже прошла, набор встанет в очередь вместе с заказом.
             session.commit()
             return _view(session, child, None)
+        if _colors_free(session, viewer.user_id, settings):
+            return _view(session, make_free(session, child), None)
         return _pay(session, provider, child, receipts, reopen)
     base = _look(report.report, look)
     assert base is not None
@@ -467,7 +505,16 @@ def request_colors(
     }
     report.color_sets = [e for e in sets if e.get("look") != look] + [fresh]
     session.flush()
+    if _colors_free(session, viewer.user_id, settings):
+        return _view(session, make_free(session, child), None)
     return _pay(session, provider, child, receipts, reopen)
+
+
+def _colors_free(
+    session: Repository, user_id: uuid.UUID | None, settings: AppConfig | None
+) -> bool:
+    """Доплата «Образ в других цветах» бесплатна для аккаунтов из VG_FREE_EMAILS."""
+    return settings is not None and user_id is not None and _allowlisted(session, user_id, settings)
 
 
 def _pay(

@@ -21,6 +21,9 @@ class Repository(PhotoSources, Protocol):
     def matching_order(
         self, user_id: uuid.UUID, media_hash: str, product: ProductRecord, prompt: str, gift: bool
     ) -> OrderRecord | None: ...
+    def free_order(
+        self, user_id: uuid.UUID, media_hash: str, product: ProductRecord, prompt: str
+    ) -> OrderRecord | None: ...
     def generation_for_order(self, order_id: uuid.UUID) -> OrderVideoRecord | None: ...
     def report_for_order(
         self, order_id: uuid.UUID, with_for_update: bool = False

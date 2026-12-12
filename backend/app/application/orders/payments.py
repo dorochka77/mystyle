@@ -432,6 +432,88 @@ def start_free_razbor(
     return order
 
 
+def start_allowlisted_razbor(
+    session: Repository,
+    *,
+    user_id: uuid.UUID,
+    draft_hash: str,
+    product: Product,
+    bindings: list[tuple[str, uuid.UUID]],
+    marker: dict[str, object],
+    rendered: Rendered,
+    gift: tuple[str, str | None] | None = None,
+) -> Order:
+    """Аккаунт из VG_FREE_EMAILS: разбор сразу оплачен за 0 ₽, без платёжки и чека.
+
+    Повторное нажатие с тем же фото возвращает уже запущенный бесплатный разбор.
+    """
+    locked = session.lock_photos([identifier for _, identifier in bindings])
+    if len(locked) != len(bindings) or any(not is_ready(p.status) for p in locked.values()):
+        raise RejectedError("photo_not_found")
+    session.get_user(user_id, with_for_update=True, populate_existing=True)
+    media_hash = fingerprint(bindings)
+    prompt = rendered.prompt
+    existing = session.free_order(user_id, media_hash, product, prompt)
+    if existing is not None:
+        session.commit()
+        return existing
+    recipe = GenerationRecipe.model_validate(product.generation_config)
+    snapshot: dict[str, object] = {
+        "slug": product.slug,
+        "title": product.title,
+        "fields": deepcopy(product.fields or []),
+        "generation": recipe.model_dump(),
+        "media_version": 1,
+        "photos": [[key, str(identifier)] for key, identifier in bindings],
+        "razbor": deepcopy(marker),
+        "free": True,
+    }
+    inputs = [list(d) for d in rendered.details] if rendered.details else None
+    order = session.add_order(
+        Order(
+            id=uuid.uuid4(),
+            draft_token_hash=draft_hash,
+            user_id=user_id,
+            photo_id=bindings[0][1] if bindings else None,
+            media_fingerprint=media_hash,
+            product_id=product.id,
+            product_title=product.title,
+            product_slug=product.slug,
+            duration_s=product.duration_s,
+            prompt=prompt,
+            recipe_snapshot=snapshot,
+            inputs=inputs,
+            amount_kopecks=0,
+            currency="RUB",
+            status="paid",
+            paid_at=datetime.now(UTC),
+            share_token=secrets.token_urlsafe(24),
+            gift_from=gift[0] if gift else None,
+            gift_message=gift[1] if gift else None,
+        )
+    )
+    session.flush()
+    for position, (key, identifier) in enumerate(bindings):
+        session.add_orderphoto(
+            OrderPhoto(order_id=order.id, position=position, field_key=key, photo_id=identifier)
+        )
+    session.commit()
+    return order
+
+
+def make_free(session: Repository, order: Order) -> Order:
+    """Неоплаченный разбор аккаунта из VG_FREE_EMAILS становится бесплатным и оплаченным."""
+    session.get_order(order.id, with_for_update=True, populate_existing=True)
+    if order.status != "awaiting_payment" or order.paid_at is not None:
+        return order
+    order.amount_kopecks = 0
+    order.status = "paid"
+    order.paid_at = datetime.now(UTC)
+    order.recipe_snapshot = {**(order.recipe_snapshot or {}), "free": True}
+    session.commit()
+    return order
+
+
 def ensure_payment(
     session: Repository,
     provider: PaymentProvider,
