@@ -6,8 +6,9 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Path, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
 
 from app.api.auth.deps import UserId
 from app.api.deps import (
@@ -51,6 +52,7 @@ from app.application.orders.service import (
     show_order,
     show_shared_video,
 )
+from app.application.partners import service as partners
 from app.application.photos.storage import ObjectNotFoundError, ObjectStorage
 from app.application.receipts.ports import ReceiptsOutbox
 from app.domain.catalog.fields import MAX_FIELDS, InputValues
@@ -62,6 +64,7 @@ from app.domain.payments.provider import PaymentProvider
 from app.domain.razbor.entities import RAZBOR_SLUG
 from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
+from app.infrastructure.persistence.deps import get_session
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["orders"])
@@ -72,6 +75,8 @@ Reopen = Annotated[Reopener | None, Depends(get_orders_reopener)]
 Storage = Annotated[ObjectStorage, Depends(get_storage)]
 Receipts = Annotated[ReceiptsOutbox, Depends(get_receipts)]
 Kick = Annotated[Callable[[], None] | None, Depends(get_paid_kick)]
+RefCookie = Annotated[str | None, Cookie(alias=partners.REF_COOKIE)]
+PartnerDB = Annotated[Session, Depends(get_session)]
 
 
 def _kick(kick: Callable[[], None]) -> None:
@@ -79,6 +84,17 @@ def _kick(kick: Callable[[], None]) -> None:
         kick()
     except Exception:
         log.warning("paid kick failed", exc_info=True)
+
+
+def _attribute_partner(session: Session, order_id: uuid.UUID, ref: str | None) -> None:
+    """Привязка к блогеру не должна ломать оформление заказа."""
+    if ref is None:
+        return
+    try:
+        partners.attribute_order(session, order_id, ref)
+    except Exception:
+        session.rollback()
+        log.warning("partner attribution failed order=%s", order_id, exc_info=True)
 
 
 class GiftIn(BaseModel):
@@ -173,9 +189,11 @@ def create_order(
     user_id: UserId,
     limiter: LimiterDep,
     background: BackgroundTasks,
+    partner_db: PartnerDB,
     reopen: Reopen = None,
     draft: DraftCookie = None,
     kick: Kick = None,
+    ref: RefCookie = None,
 ) -> OrderOut:
     # Пробный стенд платит за каждый запуск сам: суточный потолок на весь сайт.
     # Считаем только созданные заказы: неудачная попытка квоту не тратит.
@@ -198,6 +216,7 @@ def create_order(
     )
     if free:
         limiter.hit("free_razbor:86400", 86400)
+    _attribute_partner(partner_db, view.order.id, ref)
     # Бесплатный разбор из списка почт оплачен сразу: запускаем его, не дожидаясь планировщика.
     if kick is not None and view.order.status == "paid" and view.attempt is None:
         background.add_task(_kick, kick)
