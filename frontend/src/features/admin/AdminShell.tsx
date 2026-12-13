@@ -13,6 +13,7 @@ export const NAV_GROUPS = [
     { key: "users", title: "Пользователи" },
     { key: "generations", title: "Генерации" },
     { key: "payments", title: "Платежи" },
+    { key: "partners", title: "Партнёры" },
   ],
 ] as const;
 export const SECTIONS = NAV_GROUPS.flat();
