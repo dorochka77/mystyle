@@ -86,9 +86,14 @@ def _apply(
         ensure_for_succeeded_payment(receipts, order, attempt, user.email if user else None)
     session.commit()
     if not already_paid and attempt.status == "succeeded":
+        from app.application.partners.service import alert_line as partner_alert_line
         from app.infrastructure.alerts import client_email, safe_alert
 
-        safe_alert(paid_alert(order, attempt.amount_kopecks) + client_email(order.user_id))
+        safe_alert(
+            paid_alert(order, attempt.amount_kopecks)
+            + client_email(order.user_id)
+            + partner_alert_line(order, attempt.amount_kopecks)
+        )
 
 
 def paid_alert(order: Order, kopecks: int) -> str:
