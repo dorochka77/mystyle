@@ -6,6 +6,7 @@
 возвращённые деньги. Выплаты владелец делает сам, здесь только учёт.
 """
 
+import logging
 import re
 import uuid
 from dataclasses import dataclass
@@ -20,7 +21,8 @@ from sqlalchemy.orm import Session
 from app.application.funnel.service import MOSCOW, moscow_day
 from app.application.reporting.queries import period_start
 from app.domain.errors import ConflictError, NotFoundError, RejectedError
-from app.domain.razbor.entities import RAZBOR_SLUG
+from app.domain.orders.entities import Order as OrderRecord
+from app.domain.razbor.entities import RAZBOR_SLUG, colors_marker
 from app.infrastructure.persistence.models import (
     Order,
     Partner,
@@ -34,6 +36,8 @@ from app.infrastructure.persistence.models import (
 REF_COOKIE = "vg_ref"
 REF_COOKIE_MAX_AGE = 30 * 24 * 3600
 DEFAULT_PERCENT = 50
+
+log = logging.getLogger(__name__)
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 
@@ -305,3 +309,37 @@ def delete_payout(session: Session, partner_id: int, payout_id: uuid.UUID) -> No
         raise NotFoundError("payout_not_found")
     session.delete(record)
     session.commit()
+
+
+def alert_line(order: OrderRecord, kopecks: int) -> str:
+    """Строка о блогере для Telegram-уведомления об оплате разбора, с переводом строки в начале.
+
+    Только оплаченный разбор, привязанный к партнёру: без доплаты «Образ в других цветах»
+    и без бесплатных заказов. Процент берётся из записи заказа, сумма начисления считается
+    так же, как в админке. Отдельная сессия, чтобы не трогать транзакцию оплаты.
+    Любой сбой даёт пустую строку: уведомление уходит как раньше, оплата не страдает.
+    """
+    try:
+        if (
+            order.product_slug != RAZBOR_SLUG
+            or kopecks <= 0
+            or (order.recipe_snapshot or {}).get("free")
+            or colors_marker(order.recipe_snapshot)
+        ):
+            return ""
+        from app.infrastructure.persistence.session import get_sessionmaker
+
+        with get_sessionmaker()() as db:
+            row = db.execute(
+                select(Partner.name, Partner.slug, PartnerOrder.percent)
+                .join(PartnerOrder, PartnerOrder.partner_id == Partner.id)
+                .where(PartnerOrder.order_id == order.id)
+            ).first()
+        if row is None:
+            return ""
+        name, slug, percent = row
+        share = f"{accrual(kopecks, percent) / 100:.2f}".replace(".", ",")
+        return f"\n🤝 По ссылке блогера: {name} ({slug}), ему {percent}%: {share} ₽"
+    except Exception:
+        log.warning("partner alert line failed", exc_info=True)
+        return ""
