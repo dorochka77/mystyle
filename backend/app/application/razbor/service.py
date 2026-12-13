@@ -15,6 +15,7 @@ from app.domain.razbor.entities import (
     COLORS_QUEUED,
     COLORS_RUNNING,
     DRAW_SOURCE,
+    MAKEUP_MAP,
     PDF_CACHE,
     PORTRAIT,
     STEP_ANALYSIS,
@@ -85,6 +86,8 @@ class Deps:
     # Доплата «в других цветах»: по образу запрос дешёвой перекраски и запасной полной отрисовки.
     colors_prompts: Callable[[dict[str, object]], tuple[str, str]] | None = None
     delete_image: Callable[[str], None] | None = None
+    # Карта макияжа на лучшем образе: (отчёт, картинка образа) → JPEG или None (лицо не нашли).
+    makeup_map: Callable[[dict[str, object], bytes], bytes | None] | None = None
 
 
 def _draw_once_more(deps: Deps, photo: bytes, job: DrawJob) -> Drawn:
@@ -285,6 +288,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     except Exception:
         log.warning("razbor draw source save failed order=%s", order.id, exc_info=True)
     keys: dict[str, str] = {}
+    drawn_cache: dict[str, bytes] = {}
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
     waiting: dict[str, list[DrawJob]] = {}
@@ -315,6 +319,8 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
                         child
                     )
                 keys[job.key] = key
+                if job.key == best_look(analysis.report, keys):
+                    drawn_cache[job.key] = drawn.data
                 r.images_done = len(keys)
                 r.image_keys = dict(keys)
                 r.cost_kopecks += drawn.cost_kopecks
@@ -326,6 +332,9 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         # Неполный разбор не отдаём: решает человек (возврат или повтор вручную).
         _fail(session, deps, r, order, "draw_failed:" + ",".join(sorted(failed)))
         return
+    map_key = _make_map(deps, order.id, r.report, keys, draw=lambda k: drawn_cache.get(k))
+    if map_key is not None:
+        r.image_keys = {**keys, MAKEUP_MAP: map_key}
     r.step = STEP_DONE
     r.status = "succeeded"
     r.finished_at = _now()
@@ -344,6 +353,87 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
                 f"⚠️ Разбор готов, но письмо с PDF не ушло\nЗаказ {order.id}\n"
                 f"Клиент: {client_email(order.user_id)}\nКод: mail_failed"
             )
+
+
+def best_look(report: object, image_keys: dict[str, str] | None) -> str | None:
+    """Лучший образ разбора: первый образ из отчёта, у которого есть картинка."""
+    looks = report.get("looks") if isinstance(report, dict) else None
+    for look in looks if isinstance(looks, list) else []:
+        key = look.get("key") if isinstance(look, dict) else None
+        if isinstance(key, str) and key in (image_keys or {}):
+            return key
+    return None
+
+
+def _make_map(
+    deps: Deps,
+    order_id: uuid.UUID,
+    report: object,
+    image_keys: dict[str, str] | None,
+    data: bytes | None = None,
+    *,
+    draw: Callable[[str], bytes | None] | None = None,
+) -> str | None:
+    """Рисует и сохраняет карту макияжа. Любой сбой: None, сайт и PDF покажут схему лица."""
+    if deps.makeup_map is None or not isinstance(report, dict):
+        return None
+    look = best_look(report, image_keys)
+    if look is None:
+        return None
+    try:
+        if data is None and draw is not None:
+            data = draw(look)
+        if data is None:
+            data = deps.load_photo((image_keys or {})[look])
+        jpeg = deps.makeup_map(report, data)
+        if jpeg is None:
+            return None
+        key = f"orders/{order_id}/razbor/{MAKEUP_MAP}-{uuid.uuid4().hex[:8]}.jpg"
+        deps.save_image(key, jpeg)
+        return key
+    except Exception:
+        log.warning("razbor makeup map failed order=%s", order_id, exc_info=True)
+        return None
+
+
+# Метка в отчёте: карту уже пробовали нарисовать, повторять не нужно.
+MAP_TRIED = "makeup_map_tried"
+
+
+def backfill_makeup_maps(session: Repository, deps: Deps, limit: int = 5) -> int:
+    """Карты макияжа для готовых разборов, сделанных до появления карт. Одна попытка на разбор.
+
+    PDF собран без карты, поэтому его кэш удаляем: следующее скачивание соберёт новый.
+    """
+    done = 0
+    for rid in session.map_candidate_ids()[:limit]:
+        row = session.report_order(rid)
+        if row is None:
+            continue
+        r, order = row
+        keys = dict(r.image_keys or {})
+        if not isinstance(r.report, dict) or MAKEUP_MAP in keys or r.report.get(MAP_TRIED):
+            session.commit()
+            continue
+        report, sets = r.report, r.color_sets
+        session.commit()
+        key = _make_map(deps, order.id, report, keys)
+        row = session.report_order(rid)
+        if row is None:
+            continue
+        r, order = row
+        if key is not None and r.purged_at is None:
+            r.image_keys = {**(r.image_keys or {}), MAKEUP_MAP: key}
+            done += 1
+        r.report = {**(r.report or {}), MAP_TRIED: True}
+        session.commit()
+        if key is not None and deps.delete_image is not None:
+            for p in dict.fromkeys((PDF_CACHE, pdf_cache_name(sets))):
+                try:
+                    deps.delete_image(f"orders/{order.id}/razbor/{p}")
+                except Exception:
+                    log.warning("razbor map pdf cleanup failed order=%s", order.id, exc_info=True)
+    return done
 
 
 def _cleanup(deps: Deps, order: Order) -> None:
@@ -395,6 +485,13 @@ def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> 
             session.commit()
             continue
         r.image_keys = {**(r.image_keys or {}), variant: key}
+        old_map = None
+        if variant == best_look(r.report, r.image_keys):
+            # Карта макияжа нарисована на этом образе: рисуем заново на новом.
+            old_map = (r.image_keys or {}).get(MAKEUP_MAP)
+            new_map = _make_map(deps, order.id, _with_look(r.report, look), r.image_keys, data)
+            keys_now = {k: v for k, v in r.image_keys.items() if k != MAKEUP_MAP}
+            r.image_keys = {**keys_now, MAKEUP_MAP: new_map} if new_map else keys_now
         # Текст образа (стрижка, оттенок, «Скажи мастеру») меняется вместе с картинкой.
         r.report = _with_look(r.report, look)
         r.cost_kopecks += cost
@@ -404,7 +501,7 @@ def regenerate_images(session: Repository, deps: Deps, report_id: uuid.UUID) -> 
         if deps.delete_image is not None:
             # С готовым набором оттенков PDF лежит под другим именем, удаляем и его.
             pdfs = dict.fromkeys((PDF_CACHE, pdf_cache_name(r.color_sets)))
-            for stale in (old, *(f"orders/{order.id}/razbor/{p}" for p in pdfs)):
+            for stale in (old, old_map, *(f"orders/{order.id}/razbor/{p}" for p in pdfs)):
                 if stale and stale != key:
                     try:
                         deps.delete_image(stale)

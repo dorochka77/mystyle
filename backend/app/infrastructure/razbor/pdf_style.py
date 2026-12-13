@@ -152,7 +152,7 @@ CSS = """
 .zr{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px dashed #e3cfc4;padding:2mm 0}
 .zr b{font-family:Unbounded,sans-serif;font-size:9pt}.zr small{display:block;font-size:8pt;color:#4a3d52}
 .zr .dots{flex:none;font-size:0}.zr .dots i{display:inline-block;width:7mm;height:7mm;border-radius:99px;border:1.5px solid #1b1320;margin-left:1.5mm}
-.fc{display:flex;gap:3mm;align-items:flex-start}.fc img{width:42mm;height:52.5mm;flex:none}
+.fc{display:flex;gap:3mm;align-items:flex-start}.fc img{width:42mm;height:52.5mm;flex:none}.fc img.map{width:46mm;height:57.5mm;border-radius:3mm}
 .fc p{font-size:8.5pt;margin:0 0 1.5mm}
 .ml{margin-top:5mm}.ml .oc ol{margin:0;padding-left:4mm;font-size:8.5pt}.ml .oc li{margin-bottom:1mm}
 """
@@ -184,7 +184,14 @@ def outfits_page(report: dict[str, Any], page: int, total: int) -> str:
 <p class="note">Страница {page} из {total}.</p></section>"""
 
 
-def makeup_page(report: dict[str, Any], page: int, total: int) -> str:
+def _photo_uri(data: bytes) -> str:
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode()
+
+
+def makeup_page(
+    report: dict[str, Any], page: int, total: int, makeup_map: bytes | None = None
+) -> str:
+    """Карта на образе клиента, если она есть, иначе нейтральная схема лица."""
     mk = report.get("makeup")
     if not isinstance(mk, dict) or not mk.get("shades"):
         return ""
@@ -207,11 +214,16 @@ def makeup_page(report: dict[str, Any], page: int, total: int) -> str:
         for lk in mk.get("looks") or []
     )
     name = _e(str(face.get("name", "")).lower()) if isinstance(face, dict) else ""
+    pic = (
+        f'<img class="map" src="{_photo_uri(makeup_map)}">'
+        if makeup_map
+        else f'<img src="{_svg_uri(face_svg(shape, mk))}">'
+    )
     return f"""<section class="page"><div class="logo">MyFace<i>/</i>Style</div><h1>Гайд по макияжу</h1>
 <p class="sub" style="margin-bottom:4mm">Оттенки под твой цветотип и схема нанесения под форму лица.</p>
 <div class="mz"><div class="l"><h2>Твои оттенки</h2>{zones}</div>
 <div class="r"><h2>Куда наносить</h2><p class="sub" style="font-size:8.5pt;margin-bottom:2mm">Форма лица: {name}. {_e(mk.get("goal"))}</p>
-<div class="fc"><img src="{_svg_uri(face_svg(shape, mk))}"><div>{place}</div></div></div></div>
+<div class="fc">{pic}<div>{place}</div></div></div></div>
 <div class="ml">{looks}</div>
 <p class="note">Оттенки ориентировочные: на экране и в печати цвет может отличаться, подбирай вживую при дневном свете. Страница {page} из {total}.</p></section>"""
 

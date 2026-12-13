@@ -36,6 +36,7 @@ class _Common(TypedDict):
     notify: Callable[[Order], None]
     notify_colors: Callable[[Order], None]
     delete_image: Callable[[str], None]
+    makeup_map: Callable[[dict[str, object], bytes], bytes | None]
 
 
 def regen_look(report: dict[str, object], variant: str) -> tuple[dict[str, object], str] | None:
@@ -62,6 +63,13 @@ def make_portrait(data: bytes) -> bytes:
     out = io.BytesIO()
     rgb.save(out, "JPEG", quality=88)
     return out.getvalue()
+
+
+def makeup_map(report: dict[str, object], image: bytes) -> bytes | None:
+    """Карта макияжа на образе клиента. Модель точек лица грузится только в воркере."""
+    from app.infrastructure.razbor.makeup_map import for_report
+
+    return for_report(image, report)
 
 
 def build_deps(session: Session) -> Deps:
@@ -130,6 +138,7 @@ def build_deps(session: Session) -> Deps:
         "notify": notify,
         "notify_colors": notify_colors,
         "delete_image": storage.delete,
+        "makeup_map": makeup_map,
     }
 
     if s.generation_provider == "routerai":
