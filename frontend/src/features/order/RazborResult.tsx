@@ -270,7 +270,11 @@ export function RazborResult({ orderId, razbor, onChanged }: {
       )}
 
       {!studio && <Outfits outfits={r.outfits} />}
-      <Makeup makeup={r.makeup} faceShape={r.face_shape} />
+      <Makeup
+        makeup={r.makeup}
+        faceShape={r.face_shape}
+        mapSrc={v.includes("makeup_map") ? razborImageUrl(orderId, "makeup_map", versions.makeup_map) : undefined}
+      />
       <Care care={r.care} faceShape={r.face_shape} />
 
       {(necklines.length > 0 || earrings.length > 0 || accessories.length > 0 || glasses.length > 0) && (

@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.photos.entities import Photo as PhotoRecord
-from app.domain.razbor.entities import COLORS_QUEUED, COLORS_RUNNING
+from app.domain.razbor.entities import COLORS_QUEUED, COLORS_RUNNING, MAKEUP_MAP
 from app.domain.razbor.entities import OrderReport as OrderReportRecord
 from app.infrastructure.persistence.models import Order, OrderReport, Photo
 from app.infrastructure.persistence.transactions import SqlTransaction
@@ -47,6 +47,21 @@ class SqlRepository(SqlTransaction):
             rid
             for rid, sets in rows
             if any(e.get("status") in (COLORS_QUEUED, COLORS_RUNNING) for e in sets or [])
+        ]
+
+    def map_candidate_ids(self) -> list[uuid.UUID]:
+        rows = self.session.execute(
+            select(OrderReport.id, OrderReport.image_keys, OrderReport.report)
+            .where(OrderReport.status == "succeeded", OrderReport.purged_at.is_(None))
+            .order_by(OrderReport.finished_at.desc())
+        ).all()
+        return [
+            rid
+            for rid, keys, report in rows
+            if MAKEUP_MAP not in (keys or {})
+            and isinstance(report, dict)
+            and report.get("looks")
+            and not report.get("makeup_map_tried")
         ]
 
     def get_order(self, identifier: uuid.UUID) -> OrderRecord | None:

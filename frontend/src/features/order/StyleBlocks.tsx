@@ -1,4 +1,8 @@
+"use client";
+
 /** Образы и гайд по макияжу в разборе. Рисунки те же, что в PDF (backend pdf_style.py). */
+import { useState } from "react";
+
 import faceSketch from "./face-sketch.json";
 
 type Obj = Record<string, unknown>;
@@ -190,7 +194,18 @@ function FaceSketch({ shape, shades }: { shape: string; shades: Obj[] }) {
   );
 }
 
-export function Makeup({ makeup, faceShape }: { makeup: unknown; faceShape: unknown }) {
+export function Makeup({
+  makeup,
+  faceShape,
+  mapSrc,
+}: {
+  makeup: unknown;
+  faceShape: unknown;
+  /** Карта макияжа на лучшем образе клиента; нет или не загрузилась: схема лица. */
+  mapSrc?: string;
+}) {
+  const [mapFailed, setMapFailed] = useState(false);
+  const showMap = Boolean(mapSrc) && !mapFailed;
   const mk = obj(makeup);
   const shades = list(mk.shades);
   if (shades.length === 0) return null;
@@ -223,8 +238,20 @@ export function Makeup({ makeup, faceShape }: { makeup: unknown; faceShape: unkn
           <p className="mt-1 text-sm text-muted">
             Форма лица: {text(face.name).toLowerCase()}. {text(mk.goal)}
           </p>
-          <div className="mt-3 flex items-start gap-3">
-            <FaceSketch shape={text(face.id)} shades={shades} />
+          <div className={showMap ? "mt-3 space-y-3" : "mt-3 flex items-start gap-3"}>
+            {showMap ? (
+              // eslint-disable-next-line @next/next/no-img-element -- приватная картинка с API, без оптимизатора Next
+              <img
+                src={mapSrc}
+                alt="Карта макияжа на вашем образе"
+                width={960}
+                height={1200}
+                className="block w-full max-w-xs rounded-media border-2 border-ink bg-media"
+                onError={() => setMapFailed(true)}
+              />
+            ) : (
+              <FaceSketch shape={text(face.id)} shades={shades} />
+            )}
             <ol className="space-y-1 text-sm">
               {list(mk.placement).map((p, i) => (
                 <li key={i}>

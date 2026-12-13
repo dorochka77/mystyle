@@ -50,6 +50,7 @@ from app.domain.razbor.entities import (
     COLORS_SHADES,
     COLORS_SLUG,
     COLORS_TITLE,
+    MAKEUP_MAP,
     PORTRAIT,
     REGEN_FREE,
     OrderReport,
@@ -406,7 +407,7 @@ def request_regeneration(
         report is None
         or report.status != "succeeded"
         or _razbor_expired(report)
-        or variant == PORTRAIT
+        or variant in (PORTRAIT, MAKEUP_MAP)
         or variant not in (report.image_keys or {})
     ):
         raise NotFoundError("not_found")

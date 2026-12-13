@@ -8,6 +8,7 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from app.domain.razbor.entities import MAKEUP_MAP
 from app.infrastructure.razbor.pdf_style import care_page, makeup_page
 
 DARKEN = {"color_drenching", "tone_on_tone", "tortoiseshell"}
@@ -256,7 +257,14 @@ def build_looks_html(
     ]
     det = " ".join(f"<b>{n}:</b> {_e(v)}." for n, v in details if v)
     color_pages = "".join(_colors_pages(report, looks, images, 3 + len(pairs), total))
-    mk_html = (makeup_page(report, total, total) or care_page(report, total, total)) if mk else ""
+    mk_html = (
+        (
+            makeup_page(report, total, total, images.get(MAKEUP_MAP))
+            or care_page(report, total, total)
+        )
+        if mk
+        else ""
+    )
     n = len(looks)
     count = f"{n} образов, подобранных под тебя" if n >= 5 else "образы, подобранные под тебя"
     return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyFace Style: разбор</title>

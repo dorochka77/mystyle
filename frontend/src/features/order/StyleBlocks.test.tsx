@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import faceSketch from "./face-sketch.json";
 import { Care, Makeup } from "./StyleBlocks";
@@ -43,5 +43,25 @@ describe("схема лица в макияже и уходе", () => {
       return [...container.querySelectorAll("svg path")].map((p) => p.getAttribute("d")).join("");
     });
     expect(new Set(outlines).size).toBe(1);
+  });
+});
+
+describe("карта макияжа на образе", () => {
+  it("показывает фото с картой, а если оно не загрузилось, снова схему лица", () => {
+    const { container } = render(
+      <Makeup makeup={makeup} faceShape={{ id: "oval", name: "Овал" }} mapSrc="/api/map.jpg" />,
+    );
+    const img = container.querySelector('img[alt="Карта макияжа на вашем образе"]')!;
+    expect(img.getAttribute("src")).toBe("/api/map.jpg");
+    expect(container.querySelector("svg")).toBeNull();
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("без карты рисует схему лица", () => {
+    const { container } = render(<Makeup makeup={makeup} faceShape={{ id: "oval", name: "Овал" }} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
   });
 });

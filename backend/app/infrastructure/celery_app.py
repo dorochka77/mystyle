@@ -31,6 +31,7 @@ celery_app.conf.update(
         "videograph.process_razbor": {"queue": "razbor"},
         "videograph.regenerate_razbor": {"queue": "razbor"},
         "videograph.draw_razbor_colors": {"queue": "razbor"},
+        "videograph.backfill_makeup_maps": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -48,6 +49,8 @@ celery_app.conf.update(
         "reconcile-payments": {"task": "videograph.reconcile_payments", "schedule": 30.0},
         # GIF-превью для видео, опубликованных до появления превью.
         "backfill-previews": {"task": "videograph.backfill_previews", "schedule": 120.0},
+        # Карты макияжа для разборов, готовых до их появления (по несколько за раз).
+        "backfill-makeup-maps": {"task": "videograph.backfill_makeup_maps", "schedule": 120.0},
     },
 )
 
@@ -331,6 +334,21 @@ def regenerate_razbor(report_id: str) -> bool:
         with get_sessionmaker()() as session:
             regenerate_images(RazborRepository(session), build_deps(session), rid)
     return True
+
+
+@celery_app.task(name="videograph.backfill_makeup_maps", time_limit=300, soft_time_limit=270)
+def backfill_makeup_maps() -> int:
+    """Карты макияжа для старых разборов, пока их картинки ещё хранятся."""
+    from app.application.razbor.service import backfill_makeup_maps as backfill
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.repository import SqlRepository as RazborRepository
+    from app.infrastructure.razbor.runner import build_deps
+
+    with job_lock("razbor_maps", "all", timeout=330) as acquired:
+        if not acquired:
+            return 0
+        with get_sessionmaker()() as session:
+            return backfill(RazborRepository(session), build_deps(session))
 
 
 @celery_app.task(name="videograph.draw_razbor_colors", time_limit=300, soft_time_limit=270)
