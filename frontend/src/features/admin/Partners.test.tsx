@@ -130,3 +130,24 @@ describe("Partners", () => {
     expect(await screen.findByText(/Партнёров пока нет/)).toBeInTheDocument();
   });
 });
+
+describe("Partners: мобильный список", () => {
+  it("в строке нет кнопки внутри кнопки, открытие и копирование работают", async () => {
+    mock();
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const { container } = render(<Partners layout={layout} />);
+    const copy = (await screen.findAllByRole("button", { name: "Скопировать ссылку anya" }))[0]!;
+    expect(container.querySelector("button button")).toBeNull();
+    expect(copy.parentElement?.closest("button")).toBeNull();
+    fireEvent.click(copy);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://myfacestyle.ru/?ref=anya"));
+    expect(screen.queryByText("Отметить выплату")).toBeNull();
+    const item = copy.closest("li")!;
+    const open = item.querySelector<HTMLButtonElement>('button[aria-label="Открыть партнёра Аня"]')!;
+    expect(open).not.toBeNull();
+    expect(open.contains(copy)).toBe(false);
+    fireEvent.click(open);
+    expect(await screen.findByRole("form", { name: "Отметить выплату" })).toBeInTheDocument();
+  });
+});

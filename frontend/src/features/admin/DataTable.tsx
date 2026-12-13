@@ -31,7 +31,12 @@ export function DataTable<T>({ rows, columns, rowKey, empty, onOpen, openLabel }
         </dl>;
         return <li key={rowKey(row)}>
           {onOpen
-            ? <button type="button" aria-label={openLabel?.(row)} className={`${edgeX} block w-full py-3 text-left hover:bg-card`} onClick={() => onOpen(row)}>{body}</button>
+            // Кнопка открытия лежит под содержимым, а не оборачивает его: в ячейке может быть
+            // своя кнопка (например, «Копировать ссылку»), а button внутри button ломает гидратацию.
+            ? <div className={`${edgeX} relative py-3 text-left hover:bg-card`}>
+              <button type="button" aria-label={openLabel?.(row)} className="absolute inset-0 w-full" onClick={() => onOpen(row)} />
+              <div onClick={() => onOpen(row)} className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto">{body}</div>
+            </div>
             : <div className={`${edgeX} py-3`}>{body}</div>}
         </li>;
       })}

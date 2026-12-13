@@ -309,12 +309,13 @@ it("идущая генерация сразу видна в «Видео» жё
   const onVariant = vi.fn();
   render(<Products products={[product()]} layout={testLayout} onChanged={async () => {}} onCreate={() => {}} onVariant={onVariant} />);
   const row = await screen.findByRole("button", { name: /Открыть генерацию Снег/ });
-  expect(row).toHaveTextContent("Генерация");
+  // На телефоне содержимое строки лежит рядом с кнопкой открытия, а не внутри неё.
+  expect(row.closest("li") ?? row).toHaveTextContent("Генерация");
   expect(screen.getAllByRole("button", { name: /Открыть генерацию/ })).toHaveLength(1);
   vi.stubGlobal("fetch", withStudio(async () => new Response(JSON.stringify({ id: 42 }), { status: 201 })));
   const tpl = screen.getByRole("button", { name: /Открыть видео Под дождём/ });
-  expect(tpl).toHaveTextContent("Выключен");
-  expect(tpl).toHaveTextContent("42,50 ₽");
+  expect(tpl.closest("li") ?? tpl).toHaveTextContent("Выключен");
+  expect(tpl.closest("li") ?? tpl).toHaveTextContent("42,50 ₽");
   fireEvent.click(tpl);
   expect(screen.getByText("Расход на генерацию").nextSibling).toHaveTextContent("42,50 ₽");
   fireEvent.click(screen.getByRole("button", { name: "Новый вариант" }));
@@ -421,7 +422,8 @@ it("filters the entire templates catalogue by title/status and resets without hi
   pick("Выключен");
   expect(screen.getByText("Ничего не найдено.")).toBeInTheDocument();
   pick("Активен");
-  expect(screen.getByRole("button", { name: /Последний шаблон/ })).toHaveTextContent("Активен");
+  const last = screen.getByRole("button", { name: /Последний шаблон/ });
+  expect(last.closest("li") ?? last).toHaveTextContent("Активен");
   fireEvent.change(search, { target: { value: "" } });
   pick("Выключен");
   expect(screen.getByText(/1–20 из 206/)).toBeInTheDocument();
