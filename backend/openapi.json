@@ -347,6 +347,22 @@
         "title": "ChoiceOption",
         "type": "object"
       },
+      "ClickIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "title": "ClickIn",
+        "type": "object"
+      },
       "ColorSetOut": {
         "properties": {
           "look": {
@@ -1650,6 +1666,243 @@
         "title": "Page",
         "type": "object"
       },
+      "PartnerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "percent": {
+            "default": 50,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent",
+            "type": "integer"
+          },
+          "slug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "PartnerIn",
+        "type": "object"
+      },
+      "PartnerOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "percent",
+          "note",
+          "is_active",
+          "created_at"
+        ],
+        "title": "PartnerOut",
+        "type": "object"
+      },
+      "PartnerPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "title": "PartnerPatch",
+        "type": "object"
+      },
+      "PartnerRow": {
+        "properties": {
+          "accrued_kopecks": {
+            "title": "Accrued Kopecks",
+            "type": "integer"
+          },
+          "balance_kopecks": {
+            "description": "К выплате за всё время: начислено минус выплачено",
+            "title": "Balance Kopecks",
+            "type": "integer"
+          },
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "paid_kopecks": {
+            "title": "Paid Kopecks",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "revenue_kopecks": {
+            "title": "Revenue Kopecks",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "percent",
+          "note",
+          "is_active",
+          "created_at",
+          "clicks",
+          "orders",
+          "revenue_kopecks",
+          "accrued_kopecks",
+          "paid_kopecks",
+          "balance_kopecks"
+        ],
+        "title": "PartnerRow",
+        "type": "object"
+      },
+      "PartnersOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "today",
+              "week",
+              "month",
+              "all"
+            ],
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "items"
+        ],
+        "title": "PartnersOut",
+        "type": "object"
+      },
       "PaymentAttemptStatus": {
         "enum": [
           "created",
@@ -1813,6 +2066,70 @@
           "created_at"
         ],
         "title": "PaymentRow",
+        "type": "object"
+      },
+      "PayoutIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_kopecks": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Amount Kopecks",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_kopecks",
+          "paid_on"
+        ],
+        "title": "PayoutIn",
+        "type": "object"
+      },
+      "PayoutOut": {
+        "properties": {
+          "amount_kopecks": {
+            "title": "Amount Kopecks",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount_kopecks",
+          "paid_on",
+          "note",
+          "created_at"
+        ],
+        "title": "PayoutOut",
         "type": "object"
       },
       "PhotoField": {
@@ -4848,6 +5165,497 @@
           }
         ],
         "summary": "Admin Order Video",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/partners": {
+      "get": {
+        "operationId": "admin_list_partners",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "all"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "List Partners",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "admin_create_partner",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Create Partner",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/partners/{partner_id}": {
+      "patch": {
+        "operationId": "admin_update_partner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "partner_id",
+            "required": true,
+            "schema": {
+              "title": "Partner Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Update Partner",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/partners/{partner_id}/payouts": {
+      "get": {
+        "operationId": "admin_list_payouts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "partner_id",
+            "required": true,
+            "schema": {
+              "title": "Partner Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayoutOut"
+                  },
+                  "title": "Response Admin List Payouts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "List Payouts",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "admin_add_payout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "partner_id",
+            "required": true,
+            "schema": {
+              "title": "Partner Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Add Payout",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/partners/{partner_id}/payouts/{payout_id}": {
+      "delete": {
+        "operationId": "admin_delete_payout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "partner_id",
+            "required": true,
+            "schema": {
+              "title": "Partner Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "payout_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payout Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Delete Payout",
         "tags": [
           "admin"
         ],
@@ -8088,6 +8896,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Ref"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_session",
             "required": false,
             "schema": {
@@ -8966,6 +9790,75 @@
         "x-roles": [
           "guest",
           "buyer"
+        ]
+      }
+    },
+    "/api/partners/click": {
+      "post": {
+        "description": "Всегда 204: чужим ссылкам не подсказываем, есть ли такой блогер. Для известного включённого блогера ставит cookie на 30 дней (последний переход побеждает) и записывает не больше одного клика на посетителя в сутки. Боты не считаются.",
+        "operationId": "partners_click",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vg_vid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Vid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Переход по ссылке блогера",
+        "tags": [
+          "partners"
+        ],
+        "x-roles": [
+          "guest"
         ]
       }
     },

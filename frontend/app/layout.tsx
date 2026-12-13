@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Analytics } from "@/features/analytics/Analytics";
 import { FunnelBeacon } from "@/features/analytics/FunnelBeacon";
+import { RefBeacon } from "@/features/analytics/RefBeacon";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/shared/seo";
 import "./globals.css";
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <Analytics />
         <FunnelBeacon />
+        <RefBeacon />
       </body>
     </html>
   );

@@ -122,6 +122,14 @@ const ERRORS: Record<string, string> = {
   example_not_an_image: "Для фото-товара нужен файл картинки (JPEG, PNG или WebP).",
   example_not_a_video: "Для видео-товара нужен видеофайл.",
   example_too_large: "Файл больше 200 МБ — возьмите файл поменьше.",
+  partner_slug_taken: "Такая ссылка уже есть. Выберите другой адрес.",
+  partner_slug_invalid: "Адрес ссылки: латиница, цифры и дефис, до 40 знаков.",
+  partner_percent_invalid: "Процент от 0 до 100.",
+  partner_name_invalid: "Впишите имя блогера.",
+  partner_not_found: "Партнёр не найден.",
+  payout_amount_invalid: "Впишите сумму выплаты больше нуля.",
+  payout_exceeds_balance: "Выплата больше, чем сейчас к выплате.",
+  payout_not_found: "Выплата не найдена.",
 };
 
 /** Типизированный клиент админки: путь, тело и ответ — из backend/openapi.json. */
@@ -208,6 +216,31 @@ export const updateCategory = (id: number, body: CategoryPatch) =>
 export const deleteCategory = (id: number) =>
   adminApi("delete", "/api/admin/categories/{category_id}", {
     path: { category_id: id }, init: NO_STORE,
+  });
+
+// Партнёрские ссылки блогеров
+export type AdminPartner = Schemas["PartnerRow"];
+export type PartnerCreate = Schemas["PartnerIn"];
+export type PartnerChanges = Schemas["PartnerPatch"];
+export type PartnerPayout = Schemas["PayoutOut"];
+export type PartnerPayoutIn = Schemas["PayoutIn"];
+export const createPartner = (body: PartnerCreate) =>
+  adminApi("post", "/api/admin/partners", { body, init: NO_STORE });
+export const updatePartner = (id: number, body: PartnerChanges) =>
+  adminApi("patch", "/api/admin/partners/{partner_id}", {
+    path: { partner_id: id }, body, init: NO_STORE,
+  });
+export const listPartnerPayouts = (id: number) =>
+  adminApi("get", "/api/admin/partners/{partner_id}/payouts", {
+    path: { partner_id: id }, init: NO_STORE,
+  });
+export const addPartnerPayout = (id: number, body: PartnerPayoutIn) =>
+  adminApi("post", "/api/admin/partners/{partner_id}/payouts", {
+    path: { partner_id: id }, body, init: NO_STORE,
+  });
+export const deletePartnerPayout = (id: number, payoutId: string) =>
+  adminApi("delete", "/api/admin/partners/{partner_id}/payouts/{payout_id}", {
+    path: { partner_id: id, payout_id: payoutId }, init: NO_STORE,
   });
 
 // Шаблоны

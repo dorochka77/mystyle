@@ -2,11 +2,12 @@
 
 import secrets
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +25,7 @@ from app.domain.catalog import entities as entities_catalog
 from app.domain.funnel import entities as entities_funnel
 from app.domain.generation import entities as entities_generation
 from app.domain.orders import entities as entities_orders
+from app.domain.partners import entities as entities_partners
 from app.domain.payments import entities as entities_payments
 from app.domain.photos import entities as entities_photos
 from app.domain.razbor import entities as entities_razbor
@@ -489,4 +492,77 @@ class FunnelEvent(Base, entities_funnel.FunnelEvent):
     day: Mapped[str] = mapped_column(String(10), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+
+
+class Partner(Base, entities_partners.Partner):
+    """Блогер с личной ссылкой `?ref=slug`. Не удаляется: от него зависят начисления и выплаты."""
+
+    __tablename__ = "partners"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Доля блогера в процентах от оплаченного разбора; фиксируется на заказе при привязке.
+    percent: Mapped[int] = mapped_column(Integer, nullable=False, default=50, server_default="50")
+    note: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class PartnerClick(Base, entities_partners.PartnerClick):
+    """Один переход по ссылке блогера на посетителя за московские сутки."""
+
+    __tablename__ = "partner_clicks"
+    __table_args__ = (
+        UniqueConstraint("partner_id", "visitor_hash", "day", name="uq_partner_click_day"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    partner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("partners.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    visitor_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    day: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+
+
+class PartnerOrder(Base, entities_partners.PartnerOrder):
+    """Заказ, привязанный к блогеру. Процент фиксируется в момент привязки."""
+
+    __tablename__ = "partner_orders"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    partner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("partners.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    percent: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class PartnerPayout(Base, entities_partners.PartnerPayout):
+    """Выплата блогеру: деньги владелец переводит сам, здесь только запись."""
+
+    __tablename__ = "partner_payouts"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    partner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("partners.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    amount_kopecks: Mapped[int] = mapped_column(Integer, nullable=False)
+    paid_on: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

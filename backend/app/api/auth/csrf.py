@@ -10,7 +10,8 @@ from app.api.auth.deps import ADMIN_COOKIE, CSRF_COOKIE, CSRF_HEADER, SESSION_CO
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
 # Вход и выход сами ставят и снимают cookie, без заголовка: иначе потерянная cookie запрёт выход.
-EXEMPT = ("/api/auth/", "/api/admin/login", "/api/admin/logout")
+# Переход по ссылке блогера вызывает и вошедший посетитель: запрос только ставит cookie партнёра.
+EXEMPT = ("/api/auth/", "/api/admin/login", "/api/admin/logout", "/api/partners/click")
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
