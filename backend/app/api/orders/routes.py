@@ -110,6 +110,8 @@ class OrderIn(BaseModel):
     gift: GiftIn | None = None
     # Динамические переменные выбранного шаблона; имена и ограничения задаёт сервер.
     inputs: InputValues = Field(default_factory=dict, max_length=MAX_FIELDS)
+    # Промокод разбора. Пусто — полная цена. Неверный или выключенный код отклоняет заказ.
+    promo_code: str | None = Field(default=None, max_length=32)
 
 
 class PaymentOut(BaseModel):
@@ -213,6 +215,7 @@ def create_order(
         settings=settings,
         receipts=receipts,
         reopen=reopen,
+        promo_code=body.promo_code,
     )
     if free:
         limiter.hit("free_razbor:86400", 86400)

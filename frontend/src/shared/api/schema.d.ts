@@ -524,6 +524,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/promo-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Promos */
+        get: operations["admin_list_promos"];
+        put?: never;
+        /** Create Promo */
+        post: operations["admin_create_promo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/promo-codes/{promo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Promo */
+        patch: operations["admin_patch_promo"];
+        trace?: never;
+    };
     "/api/admin/prompt-contract": {
         parameters: {
             query?: never;
@@ -756,6 +791,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}/free-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set Free Access */
+        patch: operations["admin_set_free_access"];
         trace?: never;
     };
     "/api/admin/users/{user_id}/orders": {
@@ -1358,6 +1410,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/promo/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Promo */
+        post: operations["promo_check_promo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/share/{token}": {
         parameters: {
             query?: never;
@@ -1752,6 +1821,23 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** FreeAccessIn */
+        FreeAccessIn: {
+            /** Free Access */
+            free_access: boolean;
+        };
+        /** FreeAccessOut */
+        FreeAccessOut: {
+            /** Email */
+            email: string;
+            /** Free Access */
+            free_access: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** FunnelIn */
         FunnelIn: {
             /**
@@ -1939,6 +2025,8 @@ export interface components {
             };
             /** Product Slug */
             product_slug: string;
+            /** Promo Code */
+            promo_code?: string | null;
         };
         /** OrderListItem */
         OrderListItem: {
@@ -2445,6 +2533,70 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** PromoCheckIn */
+        PromoCheckIn: {
+            /** Code */
+            code: string;
+        };
+        /** PromoCheckOut */
+        PromoCheckOut: {
+            /** Base Price Rub */
+            base_price_rub: number;
+            /** Code */
+            code: string;
+            /** Price Rub */
+            price_rub: number;
+        };
+        /** PromoIn */
+        PromoIn: {
+            /** Code */
+            code: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Price Rub
+             * @default 149
+             */
+            price_rub: number;
+        };
+        /** PromoOut */
+        PromoOut: {
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Note */
+            note: string;
+            /**
+             * Paid Orders
+             * @default 0
+             */
+            paid_orders: number;
+            /** Price Rub */
+            price_rub: number;
+        };
+        /** PromoPatch */
+        PromoPatch: {
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Note */
+            note?: string | null;
+            /** Price Rub */
+            price_rub?: number | null;
+        };
         /** RazborOut */
         RazborOut: {
             /**
@@ -2874,6 +3026,11 @@ export interface components {
             created_at: string;
             /** Email */
             email: string;
+            /**
+             * Free Access
+             * @default false
+             */
+            free_access: boolean;
             /**
              * Id
              * Format: uuid
@@ -4539,6 +4696,136 @@ export interface operations {
             };
         };
     };
+    admin_list_promos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                vg_admin?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoOut"][];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    admin_create_promo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                vg_admin?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    admin_patch_promo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promo_id: string;
+            };
+            cookie?: {
+                vg_admin?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     admin_prompt_contract: {
         parameters: {
             query?: never;
@@ -5158,6 +5445,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    admin_set_free_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                vg_admin?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAccessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessOut"];
+                };
             };
             /** @description validation_failed или бизнес-отказ */
             422: {
@@ -6546,6 +6879,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    promo_check_promo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCheckOut"];
+                };
             };
             /** @description validation_failed или бизнес-отказ */
             422: {

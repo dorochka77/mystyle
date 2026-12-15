@@ -9,7 +9,7 @@ import {
   type PhotoValues,
 } from "@/features/order/product-fields";
 import { getMe, type Me } from "@/features/auth/auth";
-import { createOrder, nav, safeRedirect } from "@/features/order/orders";
+import { checkPromo, createOrder, nav, safeRedirect } from "@/features/order/orders";
 
 export type Step = 1 | 2;
 
@@ -37,7 +37,13 @@ export function useOrderFlow(product: Product) {
       .filter((field) => field.type !== "photo")
       .map((field) => [field.key, fieldValue(field, inputs).trim()]),
   );
-  const price = product.price_rub;
+  const basePrice = product.price_rub;
+  const [promoInput, setPromoInput] = useState("");
+  const [promoCode, setPromoCode] = useState<string | null>(null);
+  const [promoPrice, setPromoPrice] = useState<number | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const price = promoPrice ?? basePrice;
   // undefined — ещё не знаем, null — не вошёл.
   const [me, setMe] = useState<Me | null | undefined>(undefined);
 
@@ -56,10 +62,26 @@ export function useOrderFlow(product: Product) {
     if (fieldsMissing || busy) return;
     setBusy(true);
     setError(null);
+    let code = promoCode;
+    const typed = promoInput.trim();
+    if (product.slug === "razbor" && typed && !code) {
+      const checked = await checkPromo(typed);
+      if (!checked.ok) {
+        setBusy(false);
+        setPromoError(checked.message);
+        setError(checked.message);
+        return;
+      }
+      code = checked.data.code;
+      setPromoCode(checked.data.code);
+      setPromoPrice(checked.data.price_rub);
+      setPromoInput(checked.data.code);
+    }
     const res = await createOrder({
       photo_inputs: photoInputs,
       product_slug: product.slug,
       ...(Object.keys(filled).length ? { inputs: filled } : {}),
+      ...(code ? { promo_code: code } : {}),
     });
     const url = res.ok
       ? safeRedirect(res.data.payment?.confirmation_url)
@@ -86,6 +108,40 @@ export function useOrderFlow(product: Product) {
     );
   }
 
+  async function applyPromo() {
+    const code = promoInput.trim();
+    if (!code || promoBusy) return;
+    setPromoBusy(true);
+    setPromoError(null);
+    const res = await checkPromo(code);
+    setPromoBusy(false);
+    if (!res.ok) {
+      setPromoCode(null);
+      setPromoPrice(null);
+      setPromoError(res.message);
+      return;
+    }
+    setPromoCode(res.data.code);
+    setPromoPrice(res.data.price_rub);
+    setPromoInput(res.data.code);
+  }
+
+  function changePromo(value: string) {
+    setPromoInput(value);
+    setPromoError(null);
+    if (promoCode && value.trim().toUpperCase() !== promoCode) {
+      setPromoCode(null);
+      setPromoPrice(null);
+    }
+  }
+
+  function clearPromo() {
+    setPromoInput("");
+    setPromoCode(null);
+    setPromoPrice(null);
+    setPromoError(null);
+  }
+
   const canOpen = (s: Step) => s === 1 || !fieldsMissing;
 
   function onLoggedIn(m: Me) {
@@ -107,6 +163,14 @@ export function useOrderFlow(product: Product) {
     busy,
     error,
     price,
+    basePrice,
+    promoInput,
+    promoCode,
+    promoBusy,
+    promoError,
+    changePromo,
+    applyPromo,
+    clearPromo,
     me,
     pay,
     canOpen,

@@ -304,6 +304,40 @@ def reconcile_pending(
     return applied
 
 
+
+def _razbor_price(
+    session: Repository, product: Product, promo_code: str | None
+) -> tuple[int, str | None]:
+    """Цена разбора: полная цена товара или цена активного промокода."""
+    price = product.price_kopecks or 0
+    if promo_code is None or not promo_code.strip():
+        return price, None
+    if product.slug != "razbor":
+        raise RejectedError("promo_invalid")
+    from app.application.promo.service import find_active
+
+    db = getattr(session, "session", session)
+    promo = find_active(db, promo_code)
+    return promo.price_kopecks, promo.code
+
+
+def _apply_unpaid_price(
+    session: Repository, order: Order, price: int, promo_code: str | None
+) -> None:
+    """Повторное оформление того же фото может добавить или снять промокод до оплаты."""
+    if order.product_slug != "razbor":
+        return
+    if order.amount_kopecks == price and order.promo_code == promo_code:
+        return
+    order.amount_kopecks = price
+    order.promo_code = promo_code
+    attempt = last_attempt(session, order)
+    if attempt is not None and attempt.status in ("pending", "created", "unknown", "needs_review"):
+        # Старая ссылка Robokassa остаётся на прежнюю сумму: новую попытку создадим отдельно.
+        attempt.status = "canceled"
+    session.flush()
+
+
 def start_payment(
     session: Repository,
     provider: PaymentProvider,
@@ -318,6 +352,7 @@ def start_payment(
     settings: AppConfig,
     receipts: ReceiptsOutbox | None = None,
     reopen: Reopener | None = None,
+    promo_code: str | None = None,
 ) -> tuple[Order, PaymentAttempt | None]:
     """Создать заказ и платёж или вернуть уже начатые. Двойное нажатие не создаёт второй платёж."""
     locked = session.lock_photos([identifier for _, identifier in bindings])
@@ -345,8 +380,8 @@ def start_payment(
     if order is not None and gift and order.status == "awaiting_payment":
         # Повторное нажатие с исправленным текстом — обновляем открытку, платёж тот же.
         order.gift_from, order.gift_message = gift
+    price, applied_promo = _razbor_price(session, product, promo_code)
     if order is None:
-        price = product.price_kopecks or 0
         order = Order(
             id=uuid.uuid4(),
             draft_token_hash=draft_hash,
@@ -366,6 +401,7 @@ def start_payment(
             share_token=secrets.token_urlsafe(24),
             gift_from=gift[0] if gift else None,
             gift_message=gift[1] if gift else None,
+            promo_code=applied_promo,
         )
         order = session.add_order(order)
         session.flush()
@@ -374,6 +410,8 @@ def start_payment(
                 OrderPhoto(order_id=order.id, position=position, field_key=key, photo_id=identifier)
             )
         session.flush()
+    elif order.status == "awaiting_payment" and order.paid_at is None:
+        _apply_unpaid_price(session, order, price, applied_promo)
 
     return ensure_payment(session, provider, order, receipts, reopen=reopen)
 

@@ -695,17 +695,18 @@ def test_generic_order_snapshots_rendered_prompt(
     assert client.post("/api/orders", json=body).json()["id"] != response.json()["id"]
 
 
-def test_removed_discount_contract(env: tuple[TestClient, FlakyProvider, Session]) -> None:
+def test_unknown_promo_is_rejected(env: tuple[TestClient, FlakyProvider, Session]) -> None:
     client, _, s = env
     photo = add_photo(s)
     rejected = client.post("/api/orders", json=order_body(photo) | {"promo_code": "FREE"})
     assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "promo_invalid"
     assert count(s, Order) == 0
-    assert client.post("/api/promo/check", json={"code": "FREE"}).status_code == 404
+    assert client.post("/api/promo/check", json={"code": "FREE"}).status_code == 422
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert not any("promo" in path for path in paths)
-    assert "promo_codes" not in Base.metadata.tables
-    assert "promo_code_id" not in Order.__table__.columns
+    assert "/api/promo/check" in paths
+    assert "promo_codes" in Base.metadata.tables
+    assert "promo_code" in Order.__table__.columns
     assert "discount_kopecks" not in Order.__table__.columns
 
 

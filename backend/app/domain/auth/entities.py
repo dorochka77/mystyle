@@ -10,6 +10,7 @@ class User(Entity):
     id: uuid.UUID
     email: str
     created_at: datetime
+    free_access: bool = False
 
 
 class Consent(Entity):

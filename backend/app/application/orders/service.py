@@ -134,6 +134,7 @@ def place_order(
     settings: AppConfig,
     receipts: ReceiptsOutbox | None = None,
     reopen: Reopener | None = None,
+    promo_code: str | None = None,
 ) -> OrderView:
     # Чек и ссылка на ролик уходят на почту аккаунта, поэтому платить можно только после входа.
     user_id = viewer.user_id
@@ -198,6 +199,7 @@ def place_order(
             rendered=rendered,
             settings=settings,
             receipts=receipts,
+            promo_code=promo_code,
         )
     except PaymentUnavailableError as e:
         raise UnavailableError("payment_unavailable") from e
@@ -205,10 +207,14 @@ def place_order(
 
 
 def _allowlisted(session: Repository, user_id: uuid.UUID, settings: AppConfig) -> bool:
+    user = session.get_user(user_id)
+    if user is None:
+        return False
+    if getattr(user, "free_access", False):
+        return True
     if not settings.free_emails.strip():
         return False
-    user = session.get_user(user_id)
-    return user is not None and settings.is_free_email(user.email)
+    return settings.is_free_email(user.email)
 
 
 def my_orders(

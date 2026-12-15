@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api import deps, health
 from app.api.admin import partners as admin_partners
+from app.api.admin import promos as admin_promos
 from app.api.admin import routes as admin
 from app.api.auth import routes as auth
 from app.api.auth.csrf import CsrfMiddleware
@@ -26,6 +27,7 @@ from app.api.orders import routes as orders
 from app.api.partners import routes as partners
 from app.api.payments import routes as payments
 from app.api.photos import routes as photos
+from app.api.promo import routes as promo
 from app.application.catalog.seal import ExampleMedia
 from app.application.config import Environment
 from app.application.orders.payments import Reopener
@@ -201,6 +203,8 @@ def create_app() -> FastAPI:
     app.include_router(partners.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
     app.include_router(admin_partners.router, prefix="/api")
+    app.include_router(admin_promos.router, prefix="/api")
+    app.include_router(promo.router, prefix="/api")
     app.include_router(payments.router, prefix="/api")
     app.include_router(docs_router(app, admin_only=is_prod), prefix="/api")
     wire(app)

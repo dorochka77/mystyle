@@ -48,3 +48,6 @@ export function safeRedirect(url: string | null | undefined): string | null {
 }
 
 /** «Закрыть доступ по ссылке»: прежняя ссылка перестаёт открываться, видео остаётся у владельца. */
+
+export const checkPromo = (code: string) =>
+  api("post", "/api/promo/check", { body: { code } });

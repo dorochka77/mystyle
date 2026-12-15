@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAdminResource } from "@/features/admin/useAdminResource";
 import { Select } from "@/shared/ui/Select";
 import type { AdminPayment, UserOrder } from "@/features/admin/admin";
-import { deletePayment, deleteUser, getPayment, userOrders } from "@/features/admin/admin";
+import { deletePayment, deleteUser, getPayment, setUserFreeAccess, userOrders } from "@/features/admin/admin";
 import { money, moscowDateTime } from "@/shared/lib/format";
 import { DataTable, Pagination } from "@/features/admin/DataTable";
 import { GenerationDetail } from "@/features/admin/GenerationDetail";
@@ -94,7 +94,7 @@ function ReportFilters({ filter, label, children }: {
 type ReportLayout = Layout;
 const inlineLayout: ReportLayout = (content, options) => <>{options?.toolbar}{content}</>;
 
-type PickedUser = { id: string; email: string; created_at: string; orders: number };
+type PickedUser = { id: string; email: string; created_at: string; orders: number; free_access?: boolean };
 
 const ORDER_PAGE = 20;
 
@@ -116,6 +116,9 @@ function UserDetail({
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [free, setFree] = useState(user.free_access === true);
+  const [freeBusy, setFreeBusy] = useState(false);
+  const [freeError, setFreeError] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
     void userOrders(user.id, ORDER_PAGE, offset).then((result) => {
@@ -160,6 +163,35 @@ function UserDetail({
           <Pagination offset={offset} limit={ORDER_PAGE} total={total} onChange={setOffset} />
         </>
       )}
+      <div className={`${pagePad} mt-6`}>
+        <h3 className="font-semibold">Бесплатный доступ</h3>
+        <p className="mt-1 text-sm text-muted">
+          {free
+            ? "Сейчас разбор и «Образ в других цветах» для этой почты бесплатные."
+            : "Можно выдать этой почте бесплатный разбор и «Образ в других цветах»."}
+        </p>
+        <button
+          type="button"
+          className={`${btnGhost} mt-3`}
+          disabled={freeBusy}
+          onClick={() => {
+            void (async () => {
+              setFreeBusy(true);
+              setFreeError(null);
+              const result = await setUserFreeAccess(user.id, !free);
+              setFreeBusy(false);
+              if (!result.ok) {
+                setFreeError(result.message);
+                return;
+              }
+              setFree(result.data.free_access);
+            })();
+          }}
+        >
+          {free ? "Забрать бесплатный доступ" : "Выдать бесплатный доступ"}
+        </button>
+        {freeError && <ErrorText className="mt-2">{freeError}</ErrorText>}
+      </div>
       <div className={`${pagePad} mt-6`}>
         <h3 className="font-semibold">Настройки</h3>
         <p className="mt-1 text-sm text-muted">Удаление необратимо и стирает все данные этого человека из нашей базы.</p>
@@ -245,7 +277,12 @@ export function Users({ layout = inlineLayout }: { layout?: ReportLayout }) {
             }}
             openLabel={(u) => `Открыть ${u.email}`}
             columns={[
-              { key: "email", label: "Почта", cell: (u) => <span className="break-all">{u.email}</span> },
+              { key: "email", label: "Почта", cell: (u) => (
+                <span className="break-all">
+                  {u.email}
+                  {u.free_access ? <span className="ml-2 text-muted">бесплатно</span> : null}
+                </span>
+              ) },
               {
                 key: "created",
                 label: "Регистрация",

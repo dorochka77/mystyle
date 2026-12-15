@@ -28,6 +28,7 @@ class UserRow:
     email: str
     created_at: datetime
     orders: int
+    free_access: bool = False
 
 
 @dataclass(frozen=True)

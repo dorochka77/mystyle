@@ -130,6 +130,9 @@ const ERRORS: Record<string, string> = {
   payout_amount_invalid: "Впишите сумму выплаты больше нуля.",
   payout_exceeds_balance: "Выплата больше, чем сейчас к выплате.",
   payout_not_found: "Выплата не найдена.",
+  promo_code_invalid: "Код: латиница, цифры и дефис, от 2 до 32 символов.",
+  promo_code_taken: "Такой промокод уже есть.",
+  promo_price_invalid: "Цена по промокоду должна быть больше нуля.",
 };
 
 /** Типизированный клиент админки: путь, тело и ответ — из backend/openapi.json. */
@@ -362,3 +365,28 @@ export function rub(value: number): string {
 }
 
 /** Все модели RouterAI, годные для товаров, с возможностями и прайсом из каталога. */
+
+export type AdminPromo = {
+  id: string;
+  code: string;
+  note: string;
+  price_rub: number;
+  is_active: boolean;
+  created_at: string;
+  paid_orders: number;
+};
+export const listPromos = () =>
+  adminApi("get", "/api/admin/promo-codes", { init: NO_STORE }) as Promise<ApiResult<AdminPromo[]>>;
+export const createPromo = (body: { code: string; note: string; price_rub: number }) =>
+  adminApi("post", "/api/admin/promo-codes", { body, init: NO_STORE }) as Promise<ApiResult<AdminPromo>>;
+export const updatePromo = (
+  id: string,
+  body: { note?: string; price_rub?: number; is_active?: boolean },
+) =>
+  adminApi("patch", "/api/admin/promo-codes/{promo_id}", { path: { promo_id: id }, body, init: NO_STORE }) as Promise<ApiResult<AdminPromo>>;
+export const setUserFreeAccess = (userId: string, free_access: boolean) =>
+  adminApi("patch", "/api/admin/users/{user_id}/free-access", {
+    path: { user_id: userId },
+    body: { free_access },
+    init: NO_STORE,
+  }) as Promise<ApiResult<{ id: string; email: string; free_access: boolean }>>;

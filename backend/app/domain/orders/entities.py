@@ -33,6 +33,7 @@ class Order(Entity):
     gift_from: str | None = None
     gift_message: str | None = None
     source: str = SOURCE_CUSTOMER
+    promo_code: str | None = None
 
 
 class OrderPhoto(Entity):

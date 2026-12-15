@@ -348,7 +348,7 @@ it("содержит пять разделов и открывает табли�
   const nav = await screen.findByRole("navigation", {
     name: "Разделы админки",
   });
-  expect(nav.querySelectorAll("button")).toHaveLength(6);
+  expect(nav.querySelectorAll("button")).toHaveLength(7);
   expect(within(nav).getByRole("button", { name: "Партнёры" })).toBeInTheDocument();
   expect(within(nav).queryByRole("button", { name: "Видео" })).not.toBeInTheDocument();
   expect(within(nav).queryByRole("button", { name: "Шаблоны" })).not.toBeInTheDocument();
@@ -386,7 +386,7 @@ it("puts the current heading and real filters in the top bar, logout in the side
   expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Админка" })).not.toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Разделы админки" });
-  expect(within(nav).getAllByRole("button")).toHaveLength(6);
+  expect(within(nav).getAllByRole("button")).toHaveLength(7);
   fireEvent.click(within(nav).getByRole("button", { name: "Пользователи" }));
   await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Пользователи" })).toHaveFocus());
   expect(within(screen.getByRole("banner")).getByLabelText("Поиск по почте")).toBeInTheDocument();

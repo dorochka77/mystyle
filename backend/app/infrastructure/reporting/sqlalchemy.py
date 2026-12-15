@@ -147,7 +147,13 @@ class SqlReportingRepository:
             statement.order_by(User.created_at.desc(), User.id.desc()).limit(limit).offset(offset)
         ).all()
         return Page(
-            [UserRow(u.id, u.email, u.created_at, n) for u, n in rows], total, limit, offset
+            [
+                UserRow(u.id, u.email, u.created_at, n, bool(u.free_access))
+                for u, n in rows
+            ],
+            total,
+            limit,
+            offset,
         )
 
     def user_orders(self, user_id: uuid.UUID, limit: int, offset: int) -> Page[UserOrderRow]:

@@ -44,6 +44,14 @@ export function ProductFlow({ product }: { product: Product }) {
     busy,
     error,
     price,
+    basePrice,
+    promoInput,
+    promoCode,
+    promoBusy,
+    promoError,
+    changePromo,
+    applyPromo,
+    clearPromo,
     me,
     pay,
     canOpen,
@@ -175,6 +183,50 @@ export function ProductFlow({ product }: { product: Product }) {
                     )}
                     {s === 2 && (
                       <>
+                            {razbor && me !== undefined && (
+                              <div className="mt-4">
+                                <label className="text-sm font-semibold" htmlFor="promo-code">
+                                  Промокод
+                                </label>
+                                <div className="mt-1 flex flex-wrap gap-2">
+                                  <input
+                                    id="promo-code"
+                                    className="form-control min-w-0 flex-1 bg-card px-3 py-2 text-body uppercase"
+                                    value={promoInput}
+                                    maxLength={32}
+                                    autoComplete="off"
+                                    placeholder="Если есть"
+                                    disabled={busy || promoBusy}
+                                    onChange={(e) => changePromo(e.target.value)}
+                                  />
+                                  {promoCode ? (
+                                    <button
+                                      type="button"
+                                      className="rounded-control border border-line px-4 py-2 text-sm font-semibold"
+                                      onClick={clearPromo}
+                                      disabled={busy}
+                                    >
+                                      Убрать
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="rounded-control border border-line px-4 py-2 text-sm font-semibold"
+                                      onClick={() => void applyPromo()}
+                                      disabled={busy || promoBusy || promoInput.trim() === ""}
+                                    >
+                                      {promoBusy ? "Проверяем…" : "Применить"}
+                                    </button>
+                                  )}
+                                </div>
+                                {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
+                                {promoCode && (
+                                  <p className="mt-2 text-sm text-muted">
+                                    Промокод {promoCode} применён: {price} ₽ вместо {basePrice} ₽.
+                                  </p>
+                                )}
+                              </div>
+                            )}
                         {me === null ? (
                           <LoginForm onDone={onLoggedIn} />
                         ) : (
@@ -252,7 +304,16 @@ export function ProductFlow({ product }: { product: Product }) {
           )}
         >
           <span>{busy ? "Открываем оплату…" : "Оплатить"}</span>
-          <span>{price} ₽</span>
+          <span>
+            {promoCode && basePrice !== price ? (
+              <>
+                <s className="mr-2 font-normal opacity-70">{basePrice} ₽</s>
+                {price} ₽
+              </>
+            ) : (
+              <>{price} ₽</>
+            )}
+          </span>
         </button>
       )}
         </div>

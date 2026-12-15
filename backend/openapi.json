@@ -808,6 +808,44 @@
         "title": "FieldOut",
         "type": "object"
       },
+      "FreeAccessIn": {
+        "additionalProperties": false,
+        "properties": {
+          "free_access": {
+            "title": "Free Access",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "free_access"
+        ],
+        "title": "FreeAccessIn",
+        "type": "object"
+      },
+      "FreeAccessOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "free_access": {
+            "title": "Free Access",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "free_access"
+        ],
+        "title": "FreeAccessOut",
+        "type": "object"
+      },
       "FunnelIn": {
         "properties": {
           "step": {
@@ -1265,6 +1303,18 @@
             "pattern": "^[a-z0-9-]{1,64}$",
             "title": "Product Slug",
             "type": "string"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
           }
         },
         "required": [
@@ -2634,6 +2684,162 @@
         "title": "ProductPatch",
         "type": "object"
       },
+      "PromoCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PromoCheckIn",
+        "type": "object"
+      },
+      "PromoCheckOut": {
+        "properties": {
+          "base_price_rub": {
+            "title": "Base Price Rub",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "price_rub": {
+            "title": "Price Rub",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "price_rub",
+          "base_price_rub"
+        ],
+        "title": "PromoCheckOut",
+        "type": "object"
+      },
+      "PromoIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "minLength": 2,
+            "title": "Code",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "price_rub": {
+            "default": 149,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Price Rub",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PromoIn",
+        "type": "object"
+      },
+      "PromoOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "paid_orders": {
+            "default": 0,
+            "title": "Paid Orders",
+            "type": "integer"
+          },
+          "price_rub": {
+            "title": "Price Rub",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "note",
+          "price_rub",
+          "is_active",
+          "created_at"
+        ],
+        "title": "PromoOut",
+        "type": "object"
+      },
+      "PromoPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "price_rub": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Rub"
+          }
+        },
+        "title": "PromoPatch",
+        "type": "object"
+      },
       "RazborOut": {
         "properties": {
           "color_sets": {
@@ -3725,6 +3931,11 @@
           "email": {
             "title": "Email",
             "type": "string"
+          },
+          "free_access": {
+            "default": false,
+            "title": "Free Access",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -6928,6 +7139,241 @@
         ]
       }
     },
+    "/api/admin/promo-codes": {
+      "get": {
+        "operationId": "admin_list_promos",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PromoOut"
+                  },
+                  "title": "Response Admin List Promos",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "List Promos",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "admin_create_promo",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Create Promo",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/promo-codes/{promo_id}": {
+      "patch": {
+        "operationId": "admin_patch_promo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "promo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Promo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Patch Promo",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/prompt-contract": {
       "post": {
         "operationId": "admin_prompt_contract",
@@ -8145,6 +8591,94 @@
           }
         ],
         "summary": "Delete User",
+        "tags": [
+          "admin"
+        ],
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/users/{user_id}/free-access": {
+      "patch": {
+        "operationId": "admin_set_free_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreeAccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeAccessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "admin": [],
+            "csrf": []
+          }
+        ],
+        "summary": "Set Free Access",
         "tags": [
           "admin"
         ],
@@ -10755,6 +11289,63 @@
         "summary": "Product Preview",
         "tags": [
           "catalog"
+        ],
+        "x-roles": [
+          "guest"
+        ]
+      }
+    },
+    "/api/promo/check": {
+      "post": {
+        "operationId": "promo_check_promo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Check Promo",
+        "tags": [
+          "promo"
         ],
         "x-roles": [
           "guest"

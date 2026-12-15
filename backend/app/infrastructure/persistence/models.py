@@ -28,6 +28,7 @@ from app.domain.orders import entities as entities_orders
 from app.domain.partners import entities as entities_partners
 from app.domain.payments import entities as entities_payments
 from app.domain.photos import entities as entities_photos
+from app.domain.promo import entities as entities_promo
 from app.domain.razbor import entities as entities_razbor
 from app.domain.receipts import entities as entities_receipts
 from app.infrastructure.persistence.session import Base
@@ -132,6 +133,10 @@ class User(Base, entities_auth.User):
     email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    # Бесплатный доступ, выданный в админке: разбор и доплата «Образ в других цветах» за 0 ₽.
+    free_access: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
     )
 
 
@@ -238,6 +243,8 @@ class Order(Base, entities_orders.Order):
     source: Mapped[str] = mapped_column(
         String(16), nullable=False, default="customer", server_default="customer"
     )
+    # Промокод, по которому посчитана сумма разбора. Пусто, если платили без промокода.
+    promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
 
 
 class PaymentAttempt(Base, entities_payments.PaymentAttempt):
@@ -563,6 +570,25 @@ class PartnerPayout(Base, entities_partners.PartnerPayout):
     amount_kopecks: Mapped[int] = mapped_column(Integer, nullable=False)
     paid_on: Mapped[date] = mapped_column(Date, nullable=False)
     note: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class PromoCode(Base, entities_promo.PromoCode):
+    """Промокод на разбор: цена после скидки, обычно 149 ₽ при цене 299 ₽."""
+
+    __tablename__ = "promo_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    note: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    price_kopecks: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=14900, server_default="14900"
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
