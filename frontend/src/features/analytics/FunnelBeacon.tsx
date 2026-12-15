@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+import { csrfHeaders } from "@/shared/api/csrf";
+
 const UPLOAD_PATH = "/s/razbor";
 
 async function send(step: "site" | "upload_page") {
@@ -10,7 +12,7 @@ async function send(step: "site" | "upload_page") {
     await fetch("/api/funnel", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...csrfHeaders() },
       body: JSON.stringify({ step }),
       keepalive: true,
     });

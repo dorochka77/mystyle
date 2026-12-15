@@ -4,6 +4,7 @@ import json
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
+from datetime import UTC, datetime, timedelta
 
 from celery import Celery
 from redis import Redis
@@ -434,6 +435,11 @@ def send_queued_mail(key: str) -> None:
     Redis.from_url(str(settings.redis_url)).delete(key)
 
 
+# На стенде загрузку проверяет сам API. Свежее фото ещё может быть у него в работе,
+# поэтому планировщик подхватывает только то, что висит в обработке дольше двух минут.
+PHOTO_UPLOAD_STUCK_AFTER = timedelta(minutes=2)
+
+
 @celery_app.task(name="videograph.enqueue_photo_uploads")
 def enqueue_photo_uploads() -> int:
     """Подхватить подтверждение фото, если задача воркера потерялась."""
@@ -443,8 +449,16 @@ def enqueue_photo_uploads() -> int:
     from app.infrastructure.persistence.models import Photo
     from app.infrastructure.persistence.session import get_sessionmaker
 
+    cutoff = datetime.now(UTC) - PHOTO_UPLOAD_STUCK_AFTER
     with get_sessionmaker()() as session:
-        ids = list(session.scalars(select(Photo.id).where(Photo.status == PROCESSING)))
+        ids = list(
+            session.scalars(
+                select(Photo.id).where(
+                    Photo.status == PROCESSING,
+                    Photo.created_at <= cutoff,
+                )
+            )
+        )
     for photo_id in ids:
         process_photo_upload.delay(str(photo_id))
     return len(ids)

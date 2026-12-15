@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.auth.deps import set_cookie
 from app.api.limits import rate_limit
 from app.application.funnel import service
+from app.infrastructure.alerts import safe_alert
 from app.infrastructure.persistence.deps import get_session
 
 router = APIRouter(tags=["funnel"])
@@ -45,5 +46,12 @@ def track(
     out = Response(status_code=status.HTTP_204_NO_CONTENT)
     token = remember_visitor(request, out, visitor)
     if not service.is_bot(request.headers.get("user-agent")):
-        service.record(session, service.token_hash(token), body.step)
+        visitor_hash = service.token_hash(token)
+        service.record(session, visitor_hash, body.step)
+        if body.step == service.UPLOAD_PAGE:
+            # Один и тот же посетитель за 10 минут не шлёт повтор, если обновил страницу.
+            safe_alert(
+                "👀 Открыл загрузку фото",
+                dedupe=f"upload_page:{visitor_hash}",
+            )
     return out

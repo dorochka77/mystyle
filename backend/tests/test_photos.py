@@ -471,3 +471,31 @@ def test_upload_check_rejects_unknown_gender(monkeypatch) -> None:  # type: igno
 
     monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
     assert face_refusal(b"jpeg") == "gender_unknown"
+
+
+def test_upload_alerts_owner_when_photo_is_accepted(env, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    sent: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        "app.api.photos.routes.safe_alert",
+        lambda text, *, dedupe=None: sent.append((text, dedupe)),
+    )
+    c, _repo, _storage = env
+    r = upload(c, img_bytes())
+    assert r.status_code == 201
+    assert len(sent) == 1
+    assert sent[0][0] == "📷 Загрузил фото\nРезультат: фото принято"
+    assert sent[0][1] is not None
+    assert sent[0][1].startswith("photo_upload:")
+
+
+def test_upload_alerts_owner_when_photo_is_rejected(env, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.api.photos.routes.safe_alert",
+        lambda text, *, dedupe=None: sent.append(text),
+    )
+    monkeypatch.setattr("app.application.photos.service.face_refusal", lambda jpeg: "no_face")
+    c, _repo, _storage = env
+    r = upload(c, img_bytes())
+    assert r.status_code == 422
+    assert sent == ["📷 Загрузил фото\nРезультат: отказ, код no_face"]

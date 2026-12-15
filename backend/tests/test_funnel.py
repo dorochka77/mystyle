@@ -188,3 +188,38 @@ def test_profit_since_hides_old_money_but_keeps_users(session: Session) -> None:
     assert summary.payments_succeeded == 0
     assert summary.users == 1
     assert service.stats(session, "all").revenue_kopecks == 19900
+
+
+def test_upload_page_alerts_owner_once_per_visitor(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[str, str | None]] = []
+
+    def fake(text: str, *, dedupe: str | None = None) -> None:
+        sent.append((text, dedupe))
+
+    monkeypatch.setattr("app.api.funnel.routes.safe_alert", fake)
+    client.post("/api/funnel", json={"step": "site"})
+    assert sent == []
+    client.post("/api/funnel", json={"step": "upload_page"})
+    client.post("/api/funnel", json={"step": "upload_page"})
+    assert [text for text, _ in sent] == ["👀 Открыл загрузку фото", "👀 Открыл загрузку фото"]
+    assert sent[0][1] == sent[1][1]
+    assert sent[0][1] is not None
+    assert sent[0][1].startswith("upload_page:")
+
+
+def test_bot_upload_page_does_not_alert(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.api.funnel.routes.safe_alert",
+        lambda text, *, dedupe=None: sent.append(text),
+    )
+    client.post(
+        "/api/funnel",
+        json={"step": "upload_page"},
+        headers={"user-agent": "Googlebot/2.1"},
+    )
+    assert sent == []

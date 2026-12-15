@@ -23,10 +23,11 @@ from app.application.photos.service import (
 )
 from app.application.photos.storage import ObjectStorage
 from app.application.photos.uploads import UploadFormOut, new_upload_form
-from app.domain.errors import NotFoundError
+from app.domain.errors import AppError, NotFoundError
 from app.domain.photos.drafts import DRAFT_COOKIE, DRAFT_COOKIE_MAX_AGE, draft_token
 from app.domain.photos.entities import Photo
 from app.domain.photos.status import CHECKED, PROCESSING
+from app.infrastructure.alerts import safe_alert
 from app.infrastructure.persistence.deps import get_session
 
 router = APIRouter(tags=["photos"])
@@ -110,6 +111,27 @@ def _remember_upload(
         session.rollback()
 
 
+
+def _upload_result(photo: Photo) -> str:
+    if photo.status == CHECKED:
+        return "фото принято"
+    if photo.status == PROCESSING:
+        return "фото на проверке"
+    if photo.reject_code:
+        return f"отказ, код {photo.reject_code}"
+    return photo.status
+
+
+def _alert_upload(request: Request, upload_id: uuid.UUID, result: str) -> None:
+    """Сообщить владельцу, что человек загрузил фото. Сбой Telegram загрузку не ломает."""
+    if funnel.is_bot(request.headers.get("user-agent")):
+        return
+    safe_alert(
+        f"📷 Загрузил фото\nРезультат: {result}",
+        dedupe=f"photo_upload:{upload_id}",
+    )
+
+
 class PhotoIn(BaseModel):
     upload_id: uuid.UUID
 
@@ -140,17 +162,24 @@ def upload_photo(
     visitor: Annotated[str | None, Cookie(alias=funnel.VISITOR_COOKIE)] = None,
 ) -> PhotoOut:
     """Шаг 2: API регистрирует загрузку; файл нормализует воркер, не этот запрос."""
-    accepted = submit_upload(
-        repo,
-        storage,
-        body.upload_id,
-        user_id,
-        draft,
-        settings=settings,
-        processor=processor,
-    )
+    try:
+        accepted = submit_upload(
+            repo,
+            storage,
+            body.upload_id,
+            user_id,
+            draft,
+            settings=settings,
+            processor=processor,
+        )
+    except AppError as exc:
+        # Нет файла или чужой черновик: человек фото не загружал.
+        if exc.code not in {"photo_upload_missing", "photo_not_found"}:
+            _alert_upload(request, body.upload_id, f"отказ, код {exc.code}")
+        raise
     _set_draft_cookie(request, response, accepted.draft)
     _remember_upload(request, response, session, visitor)
+    _alert_upload(request, body.upload_id, _upload_result(accepted.photo))
     if accepted.photo.status == PROCESSING:
         response.status_code = status.HTTP_202_ACCEPTED
     return PhotoOut.of(accepted.photo)
