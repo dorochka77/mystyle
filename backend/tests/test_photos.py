@@ -411,66 +411,18 @@ def test_immediate_upload_rejects_photo_without_face(env, monkeypatch) -> None: 
 
 
 @pytest.mark.face_check
-def test_upload_check_rejects_male_photo(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Мужское фото отклоняем на загрузке, до оплаты."""
-    from app.application.photos.service import face_refusal
-    from app.infrastructure.razbor.engine_adapter import RazborEngine
-
-    monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
-    monkeypatch.setattr(RazborEngine, "male_refusal", lambda self, data: "male_photo")
-
-    class _Key:
-        def get_secret_value(self) -> str:
-            return "test-key"
-
-    class _Settings:
-        routerai_api_key = _Key()
-
-    monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
-    assert face_refusal(b"jpeg") == "male_photo"
-
-
-@pytest.mark.face_check
-def test_upload_check_keeps_female_photo(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from app.application.photos.service import face_refusal
-    from app.infrastructure.razbor.engine_adapter import RazborEngine
-
-    monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
-    monkeypatch.setattr(RazborEngine, "male_refusal", lambda self, data: None)
-
-    class _Key:
-        def get_secret_value(self) -> str:
-            return "test-key"
-
-    class _Settings:
-        routerai_api_key = _Key()
-
-    monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
-    assert face_refusal(b"jpeg") is None
-
-
-@pytest.mark.face_check
-def test_upload_check_rejects_unknown_gender(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Пол не определился или нейронка упала: фото не принимаем, просим другое."""
+def test_upload_check_does_not_ask_gender(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Пол на загрузке не спрашиваем: нейронка пола держала клиента десятки секунд."""
     from app.application.photos.service import face_refusal
     from app.infrastructure.razbor.engine_adapter import RazborEngine
 
     monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
 
     def boom(self, data):  # type: ignore[no-untyped-def]
-        raise RuntimeError("llm down")
+        raise AssertionError("gender model must not run on upload")
 
     monkeypatch.setattr(RazborEngine, "male_refusal", boom)
-
-    class _Key:
-        def get_secret_value(self) -> str:
-            return "test-key"
-
-    class _Settings:
-        routerai_api_key = _Key()
-
-    monkeypatch.setattr("app.infrastructure.config.get_settings", lambda: _Settings())
-    assert face_refusal(b"jpeg") == "gender_unknown"
+    assert face_refusal(b"jpeg") is None
 
 
 def test_upload_alerts_owner_when_photo_is_accepted(env, monkeypatch) -> None:  # type: ignore[no-untyped-def]

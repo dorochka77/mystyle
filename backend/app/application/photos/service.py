@@ -177,11 +177,10 @@ def mark_failed(repo: PhotoRepo, storage: ObjectStorage, upload_id: uuid.UUID, c
 def face_refusal(jpeg: bytes) -> str | None:
     """Проверка лица при загрузке фото, до оплаты.
 
-    Сначала бесплатные замеры: лицо, резкость, свет. Если они прошли, та же
-    нейронка, что определяет пол в разборе, смотрит пол. Мужское фото: отказ
-    ``male_photo``. Если пол определить не удалось, фото тоже не принимаем: ``gender_unknown``.
+    Только бесплатные замеры: лицо, резкость, свет. Пол на загрузке не спрашиваем:
+    нейронка пола добавляла десятки секунд ожидания. Мужское фото проходит загрузку
+    и после оплаты получает мужской разбор.
     """
-    from app.infrastructure.config import get_settings
     from app.infrastructure.razbor.engine_adapter import RazborEngine
 
     started = time.monotonic()
@@ -193,42 +192,12 @@ def face_refusal(jpeg: bytes) -> str | None:
 
         safe_alert("⚠️ Проверка фото на загрузке упала\nКод: check_failed", dedupe="check_failed")
         return "check_failed"
-    local_s = time.monotonic() - started
-    if reason is not None:
-        log.info("face check local %.1f s, refused %s", local_s, reason)
-        return reason
-    settings = get_settings()
-    key = settings.routerai_api_key.get_secret_value() if settings.routerai_api_key else ""
-    if not key:
-        log.warning("gender check skipped: no routerai key")
-        return None
-    try:
-        gender_started = time.monotonic()
-        verdict = RazborEngine(key).male_refusal(jpeg)
-        log.info(
-            "face check local %.1f s, gender %.1f s, verdict %s",
-            local_s,
-            time.monotonic() - gender_started,
-            verdict or "ok",
-        )
-        if verdict == "gender_unknown":
-            from app.infrastructure.alerts import safe_alert
-
-            safe_alert(
-                "⚠️ Нейронка не определила пол, фото клиентки отклонено\nКод: gender_unknown",
-                dedupe="gender_unknown_answer",
-            )
-        return verdict
-    except Exception:
-        log.exception("gender check failed")
-        from app.infrastructure.alerts import safe_alert
-
-        safe_alert(
-            "⚠️ Нейронка пола не ответила, фото клиентки отклонено. Проверь баланс RouterAI\n"
-            "Код: gender_unknown",
-            dedupe="gender_unknown",
-        )
-        return "gender_unknown"
+    log.info(
+        "face check local %.1f s, %s",
+        time.monotonic() - started,
+        reason or "ok",
+    )
+    return reason
 
 
 def process_accepted_upload(
