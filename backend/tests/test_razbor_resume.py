@@ -115,6 +115,9 @@ def test_orphaned_running_report_without_lock_is_requeued(monkeypatch) -> None:
         def exists(self, key: str) -> int:
             return int(key == f"vg:razbor:{locked}")
 
+        def delete(self, *keys: str) -> int:
+            return 0
+
     monkeypatch.setattr(celery_app.Redis, "from_url", staticmethod(lambda url: FakeRedis()))
 
     class Repo:

@@ -18,6 +18,7 @@ D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 # Одна пара сетей на процесс под замком: по копии на каждый из 12 потоков рисования
 # съели бы сотни мегабайт на сервере с 2 ГБ, а сам замер занимает доли секунды.
 _lock = threading.Lock()
+DETECT_SIDE = 640
 
 
 @functools.cache
@@ -36,13 +37,20 @@ def face_vector(jpeg: bytes) -> np.ndarray | None:
     if im is None:
         return None
     h, w = im.shape[:2]
+    # Детектор на полном кадре 2-3 тыс. px держал сотни мегабайт буферов. Ищем лицо
+    # на копии до DETECT_SIDE px, а вектор считаем по исходнику: точки лица масштабируем.
+    k = min(1.0, DETECT_SIDE / max(h, w))
+    small = (
+        im if k >= 1 else cv2.resize(im, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
+    )
     with _lock:
         det, rec = _models()
-        det.setInputSize((w, h))
-        _, faces = det.detect(im)
+        det.setInputSize((small.shape[1], small.shape[0]))
+        _, faces = det.detect(small)
         if faces is None or len(faces) == 0:
             return None
-        face = faces[int(np.argmax(faces[:, 2] * faces[:, 3]))]
+        face = faces[int(np.argmax(faces[:, 2] * faces[:, 3]))].copy()
+        face[:14] /= k
         return np.asarray(rec.feature(rec.alignCrop(im, face))).copy()
 
 

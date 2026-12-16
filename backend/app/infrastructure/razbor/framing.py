@@ -4,17 +4,15 @@
 выходило «приклеенным», стрижки одинаковыми (разбор 11.12, 10:58). Теперь кадрируем
 по лицу и заменяем фон на студийный.
 
-Контур человека берём у нейронки картинок (flux klein, ~1 ₽): просим её поставить
-зелёный фон, по зелёному строим маску, переносим её на исходник по точкам лица.
-Пиксели лица и волос остаются исходными, нейронка их не перерисовывает. Если она
-упала или ответила не тем, маску делает сегментатор mediapipe (края грубее).
+Всё считается локально и только на вырезанном кадре: сначала кадр 3:4 вокруг лица,
+потом маска человека от сегментатора mediapipe и замена фона. Платную маску от
+нейронки (flux klein) убрали 17.12: на проде её отклоняла проверка совпадения во всех
+разборах, а ожидание стоило 7-50 секунд на шаге рисования.
 """
 
 from __future__ import annotations
 
 import io
-import logging
-from collections.abc import Callable
 
 import cv2
 import mediapipe as mp
@@ -24,31 +22,18 @@ from PIL import Image
 from app.application.razbor.service import Drawn
 from app.infrastructure.razbor.engine.measure import lm, sg
 
-log = logging.getLogger(__name__)
-
-Matte = Callable[[bytes, str], Drawn]
-MATTE_PROMPT = (
-    "Replace the entire background with a flat solid pure green (#00FF00) chroma key backdrop, "
-    "evenly lit, no shadows. Do not change the person at all: identical face, hair strands, "
-    "clothes, pose, position and framing. Keep every hair strand."
-)
-# Мягкий порог по расстоянию от цвета фона: до LO фон, после LO+SPAN человек.
-GREEN_LO = 30.0
-GREEN_SPAN = 50.0
-# Маска нейронки годна, если перенос по лицу почти без масштаба и человек занимает разумную долю.
-MAX_SCALE_DRIFT = 0.15
-PERSON_SHARE = (0.08, 0.95)
-
 BACKGROUND_RGB = (214, 206, 196)  # тёплый серо-бежевый, как в студийных картинках разбора
 # Кадр 3:4 вокруг лица: ширина в долях ширины лица, верх и низ в долях высоты лица.
 WIDTH_K = 2.6
 ABOVE_K = 0.95
 OUT_SIDE = 1600
+# Сегментатор сам работает на 256 px: крупнее кадр ему не нужен, а память растёт квадратично.
+SEG_SIDE = 640
 
 
 def _decode(jpeg: bytes) -> np.ndarray:
-    im = Image.open(io.BytesIO(jpeg)).convert("RGB")
-    return np.asarray(im)
+    with Image.open(io.BytesIO(jpeg)) as im:
+        return np.asarray(im.convert("RGB"))
 
 
 def frame_box(points: np.ndarray, w: int, h: int) -> tuple[int, int, int, int]:
@@ -77,76 +62,44 @@ def _points(rgb: np.ndarray) -> np.ndarray | None:
 
 
 def _segmenter_alpha(rgb: np.ndarray) -> np.ndarray:
+    """Маска человека 0..1 размером с кадр. Сегментатору отдаём уменьшенную копию."""
     h, w = rgb.shape[:2]
+    k = min(1.0, SEG_SIDE / max(h, w))
+    small = (
+        rgb
+        if k >= 1
+        else cv2.resize(rgb, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
+    )
     mask = (
         sg()
-        .segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb)))
+        .segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(small)))
         .category_mask.numpy_view()[:, :, 0]
     )
-    if mask.shape != (h, w):
-        mask = cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
     person = (mask != 0).astype(np.float32)
+    if person.shape != (h, w):
+        person = cv2.resize(person, (w, h), interpolation=cv2.INTER_LINEAR)
     blur = max(3, int(min(w, h) * 0.006) | 1)
     return np.asarray(cv2.GaussianBlur(person, (blur, blur), 0), dtype=np.float32)
 
 
-def green_alpha(green: np.ndarray) -> np.ndarray:
-    """Альфа человека на картинке с зелёным фоном: 0 фон, 1 человек."""
-    h = green.shape[0]
-    ref = np.median(green[: max(4, h // 25)].reshape(-1, 3), axis=0)
-    dist = np.linalg.norm(green.astype(np.float32) - ref, axis=2)
-    return np.asarray(np.clip((dist - GREEN_LO) / GREEN_SPAN, 0, 1), dtype=np.float32)
-
-
-def _matte_alpha(rgb: np.ndarray, points: np.ndarray, green_jpeg: bytes) -> np.ndarray | None:
-    """Маска с зелёной картинки, перенесённая на исходник. None, если не совпало."""
-    green = _decode(green_jpeg)
-    gp = _points(green)
-    if gp is None:
-        return None
-    m, _ = cv2.estimateAffinePartial2D(gp, points)
-    if m is None or abs(float(np.hypot(m[0, 0], m[0, 1])) - 1) > MAX_SCALE_DRIFT:
-        return None
-    h, w = rgb.shape[:2]
-    alpha = cv2.warpAffine(green_alpha(green), m, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
-    alpha = cv2.GaussianBlur(alpha, (3, 3), 0)
-    share = float(alpha.mean())
-    if not PERSON_SHARE[0] <= share <= PERSON_SHARE[1]:
-        return None
-    return np.asarray(alpha, dtype=np.float32)
-
-
-def prepare_for_draw(jpeg: bytes, matte: Matte | None = None) -> Drawn:
+def prepare_for_draw(jpeg: bytes) -> Drawn:
     """Кадр голова-плечи на ровном фоне. Без лица отдаём исходник."""
     rgb = _decode(jpeg)
     h, w = rgb.shape[:2]
     points = _points(rgb)
     if points is None:
         return Drawn(data=jpeg)
-    alpha: np.ndarray | None = None
-    cost = 0
-    if matte is not None:
-        try:
-            got = matte(jpeg, MATTE_PROMPT)
-            cost = got.cost_kopecks
-            alpha = _matte_alpha(rgb, points, got.data)
-            if alpha is None:
-                log.warning("razbor matte rejected, falling back to segmenter")
-        except Exception:
-            log.warning("razbor matte failed, falling back to segmenter", exc_info=True)
-    if alpha is None:
-        alpha = _segmenter_alpha(rgb)
-    bg = np.empty_like(rgb, dtype=np.float32)
-    bg[:] = BACKGROUND_RGB
-    a = alpha[:, :, None]
-    out = rgb.astype(np.float32) * a + bg * (1 - a)
     x0, y0, x1, y1 = frame_box(points, w, h)
-    crop = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)[y0:y1, x0:x1])
-    k = OUT_SIDE / max(crop.size)
+    crop = rgb[y0:y1, x0:x1]
+    del rgb
+    k = OUT_SIDE / max(crop.shape[:2])
     if k < 1:
-        crop = crop.resize(
-            (round(crop.width * k), round(crop.height * k)), Image.Resampling.LANCZOS
-        )
+        size = (round(crop.shape[1] * k), round(crop.shape[0] * k))
+        crop = cv2.resize(crop, size, interpolation=cv2.INTER_AREA)
+    alpha = _segmenter_alpha(crop)[:, :, None]
+    out = crop.astype(np.float32)
+    out *= alpha
+    out += np.asarray(BACKGROUND_RGB, np.float32) * (1 - alpha)
     buf = io.BytesIO()
-    crop.save(buf, "JPEG", quality=92)
-    return Drawn(data=buf.getvalue(), cost_kopecks=cost)
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(buf, "JPEG", quality=92)
+    return Drawn(data=buf.getvalue())

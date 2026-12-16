@@ -158,7 +158,6 @@ def build_deps(session: Session) -> Deps:
         key = s.routerai_api_key.get_secret_value()
         engine = RazborEngine(key)
         drawer = SeedreamDrawer(key)
-        matte = SeedreamDrawer(key, model=RECOLOR_MODEL)
         from app.infrastructure.razbor.wish_llm import make_complete
 
         return Deps(
@@ -168,7 +167,7 @@ def build_deps(session: Session) -> Deps:
             max_parallel=3,
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
             wish_complete=make_complete(key),
-            prepare_for_draw=lambda jpeg: prepare_for_draw(jpeg, matte),
+            prepare_for_draw=prepare_for_draw,
             likeness=likeness,
             regen_look=regen_look,
             colors_prompts=colors_prompts,

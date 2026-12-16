@@ -11,6 +11,8 @@ STEP_ANALYSIS = "analysis"
 STEP_DRAW = "draw"
 STEP_DONE = "done"
 STEPS = (STEP_CHECK, STEP_ANALYSIS, STEP_DRAW, STEP_DONE)
+# Ручная пауза: планировщик такой разбор не отправляет и не перезапускает.
+PAUSED = "paused"
 
 
 RAZBOR_KEY = "razbor"

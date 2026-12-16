@@ -2,6 +2,8 @@
 
 import json
 import logging
+import os
+import socket
 import threading
 import time
 import uuid
@@ -10,6 +12,7 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 
 from celery import Celery
+from celery.signals import worker_process_init
 from redis import Redis
 from redis.exceptions import LockError
 
@@ -52,10 +55,9 @@ celery_app.conf.update(
         "process-receipts": {"task": "videograph.process_receipts", "schedule": 30.0},
         # Подстраховка к ResultURL Robokassa: перечитываем ждущие платежи (боевой режим).
         "reconcile-payments": {"task": "videograph.reconcile_payments", "schedule": 30.0},
-        # GIF-превью для видео, опубликованных до появления превью.
-        "backfill-previews": {"task": "videograph.backfill_previews", "schedule": 120.0},
-        # Карты макияжа для разборов, готовых до их появления (по несколько за раз).
-        "backfill-makeup-maps": {"task": "videograph.backfill_makeup_maps", "schedule": 120.0},
+        # backfill_previews и backfill_makeup_maps из расписания убраны 17.12: старые видео и
+        # разборы давно обработаны, а пустой запуск раз в 2 минуты будил процесс разбора.
+        # Обе задачи остаются для ручного запуска.
     },
 )
 
@@ -284,6 +286,71 @@ RAZBOR_LOCK_TTL = 90
 RAZBOR_LOCK_HEARTBEAT = 20
 # Разбор в работе без замка дольше этого срока считаем брошенным: процесс умер.
 RAZBOR_ORPHAN_SECONDS = 60
+# Задача разбора уже отправлена воркеру: повторно не шлём, пока метка жива. Раньше планировщик
+# каждые 15 с слал задачу на каждый отчёт в очереди, и за один разбор копилось до 10 пустых.
+RAZBOR_SENT_TTL = 180
+
+
+def _sent_key(rid: object) -> str:
+    return f"vg:razbor-sent:{rid}"
+
+
+def _owner_key() -> str:
+    """Какой отчёт сейчас считает дочерний процесс этого контейнера и его pid."""
+    return f"vg:razbor-owner:{socket.gethostname()}"
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def recover_dead_razbor(redis: Redis | None = None) -> str | None:
+    """Новый дочерний процесс воркера: если прошлый умер посреди разбора (OOM), продолжить сразу.
+
+    Без этого замок умершего процесса жил ещё 90 с, а клиент смотрел на застывшие 42%.
+    Замок снимаем только когда процесс-владелец точно мёртв: pid из того же контейнера.
+    """
+    redis = redis or Redis.from_url(str(settings.redis_url))
+    raw = redis.get(_owner_key())
+    if raw is None:
+        return None
+    rid, _, pid = (raw.decode() if isinstance(raw, bytes) else str(raw)).rpartition(":")
+    if not rid or (pid.isdigit() and _pid_alive(int(pid))):
+        return None
+    redis.delete(f"vg:razbor:{rid}", _sent_key(rid), _owner_key())
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.repository import SqlRepository as RazborRepository
+
+    with get_sessionmaker()() as session:
+        repo = RazborRepository(session)
+        repo.requeue_running(uuid.UUID(rid))
+        repo.commit()
+    dispatch_razbors([uuid.UUID(rid)], redis)
+    log.warning("razbor %s: worker process died, requeued at once", rid)
+    from app.infrastructure.alerts import safe_alert
+
+    safe_alert(
+        "⚠️ Процесс разбора упал (скорее всего, не хватило памяти). "
+        f"Разбор сразу продолжен с сохранённого места.\nОтчёт {rid}",
+        dedupe=f"razbor_worker_lost:{rid}:{pid}",
+    )
+    return rid
+
+
+@worker_process_init.connect
+def _on_child_start(**_: object) -> None:
+    try:
+        recover_dead_razbor()
+    except Exception:
+        log.warning("razbor recovery on worker start failed", exc_info=True)
 
 
 def _requeue_orphans(repo: object) -> None:
@@ -296,10 +363,25 @@ def _requeue_orphans(repo: object) -> None:
     for rid in repo.running_report_ids(before):  # type: ignore[attr-defined]
         if not redis.exists(f"vg:razbor:{rid}"):
             repo.requeue_running(rid)  # type: ignore[attr-defined]
+            redis.delete(_sent_key(rid))
             changed = True
             log.warning("razbor %s orphaned, requeued", rid)
     if changed:
         repo.commit()  # type: ignore[attr-defined]
+
+
+def dispatch_razbors(ids: list[uuid.UUID], redis: Redis | None = None) -> int:
+    """Отправить воркеру отчёты из очереди, кроме тех, что уже считаются или уже отправлены."""
+    redis = redis or Redis.from_url(str(settings.redis_url))
+    sent = 0
+    for rid in ids:
+        if redis.exists(f"vg:razbor:{rid}"):
+            continue
+        if not redis.set(_sent_key(rid), "1", nx=True, ex=RAZBOR_SENT_TTL):
+            continue
+        process_razbor.delay(str(rid))
+        sent += 1
+    return sent
 
 
 @celery_app.task(name="videograph.process_razbor_queue")
@@ -318,8 +400,7 @@ def process_razbor_queue() -> int:
         ids = repo.queued_report_ids()
         regen = repo.regen_report_ids()
         colors = repo.colors_report_ids()
-    for rid in ids:
-        process_razbor.delay(str(rid))
+    dispatch_razbors(ids)
     # Перегенерация, потерянная при падении воркера, подхватывается здесь же.
     for rid in regen:
         regenerate_razbor.delay(str(rid))
@@ -343,7 +424,12 @@ def start_paid() -> int:
     return int(process_razbor_queue())
 
 
-@celery_app.task(name="videograph.process_razbor", time_limit=600, soft_time_limit=540)
+RAZBOR_TASK_LIMIT_S = 600
+
+
+@celery_app.task(
+    name="videograph.process_razbor", time_limit=RAZBOR_TASK_LIMIT_S, soft_time_limit=540
+)
 def process_razbor(report_id: str) -> bool:
     from app.application.razbor.service import process_report
     from app.infrastructure.persistence.session import get_sessionmaker
@@ -351,9 +437,13 @@ def process_razbor(report_id: str) -> bool:
     from app.infrastructure.razbor.runner import build_deps
 
     rid = uuid.UUID(report_id)
-    with job_lock("razbor", str(rid), timeout=RAZBOR_LOCK_TTL, heartbeat=RAZBOR_LOCK_HEARTBEAT) as acquired:
+    redis = Redis.from_url(str(settings.redis_url))
+    lock = job_lock("razbor", str(rid), timeout=RAZBOR_LOCK_TTL, heartbeat=RAZBOR_LOCK_HEARTBEAT)
+    with lock as acquired:
         if not acquired:
             return False
+        # Метка владельца: если этот процесс убьют, следующий снимет замок сразу.
+        redis.set(_owner_key(), f"{rid}:{os.getpid()}", ex=RAZBOR_TASK_LIMIT_S)
         try:
             with get_sessionmaker()() as session:
                 process_report(RazborRepository(session), build_deps(session), rid)
@@ -366,6 +456,8 @@ def process_razbor(report_id: str) -> bool:
                 dedupe=f"razbor_crash:{rid}",
             )
             raise
+        finally:
+            redis.delete(_owner_key(), _sent_key(rid))
     return True
 
 

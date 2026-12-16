@@ -15,6 +15,8 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 RUN uv sync --frozen --no-dev && useradd --system --uid 10001 app
 USER app
-ENV PATH="/srv/.venv/bin:$PATH" MPLCONFIGDIR=/tmp/matplotlib
+# XDG_CACHE_HOME: у пользователя app нет домашней папки, fontconfig не мог сохранить кэш шрифтов
+# и перечитывал их на каждом PDF («No writable cache directories»).
+ENV PATH="/srv/.venv/bin:$PATH" MPLCONFIGDIR=/tmp/matplotlib XDG_CACHE_HOME=/tmp/cache
 EXPOSE 8000
 CMD ["python", "-m", "app.infrastructure.serve"]
