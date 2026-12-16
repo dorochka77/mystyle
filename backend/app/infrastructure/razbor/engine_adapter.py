@@ -50,6 +50,41 @@ def _shrink(data: bytes) -> bytes:
     return bytes(buf.tobytes())
 
 
+# Порог мелкого лица из 65b280a: лицо уже 170 px или меньше 13% ширины кадра.
+FACE_MIN_PX = 170
+FACE_MIN_FRAC = 0.13
+
+
+def upload_face_refusal(data: bytes) -> str | None:
+    """Простая проверка на загрузке: есть ли лицо и не мелкое ли оно.
+
+    Только детектор точек лица. Сегментация, резкость, свет и пол не проверяются.
+    Размеры снимка проверяет нормализация файла до этого шага.
+    """
+    import cv2
+    import mediapipe as mp
+    import numpy as np
+
+    from app.infrastructure.razbor.engine import measure as M
+
+    bgr = cv2.imdecode(np.frombuffer(_shrink(data), np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise ValueError("bad_image")
+    h, w = bgr.shape[:2]
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    found = M.lm().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+    faces = found.face_landmarks or []
+    if not faces:
+        return "no_face"
+    if len(faces) > 1:
+        return "many_faces"
+    fw = float(np.ptp(np.array([p.x * w for p in faces[0]])))
+    # Порог в пикселях задан для кадра, уменьшенного до MAX_SIDE, как и в замерах разбора.
+    if fw < FACE_MIN_PX or fw / w < FACE_MIN_FRAC:
+        return "face_small"
+    return None
+
+
 @dataclass
 class _Checked:
     reason: str | None
@@ -104,9 +139,12 @@ class RazborEngine:
         pipeline = _pipeline()
         path, checked, tmp = self._checked(data)
         try:
-            if checked.reason is not None or checked.light is None:
-                raise RuntimeError(f"photo_rejected:{checked.reason}")
-            res, cost = pipeline.analyze(str(path), checked.measure, checked.light)
+            # Фото проверено один раз при загрузке. Здесь замеры нужны только анализу,
+            # отказ по резкости, свету или волосам разбор после оплаты не останавливает.
+            light = checked.light
+            if light is None:
+                light = pipeline.light_check(str(path), checked.measure)
+            res, cost = pipeline.analyze(str(path), checked.measure, light)
         finally:
             tmp.cleanup()
         if res is None:

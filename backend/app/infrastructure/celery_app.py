@@ -36,8 +36,6 @@ celery_app.conf.update(
         "videograph.regenerate_razbor": {"queue": "razbor"},
         "videograph.draw_razbor_colors": {"queue": "razbor"},
         "videograph.backfill_makeup_maps": {"queue": "razbor"},
-        # Проверка загруженного фото тоже тяжёлая: обычному воркеру с лимитом 300 МБ её мало.
-        "videograph.process_photo_upload": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -474,33 +472,6 @@ def _razbor_photo_refusal(jpeg: bytes) -> str | None:
     from app.application.photos.service import face_refusal
 
     return face_refusal(jpeg)
-
-
-def _preload_upload_models() -> None:
-    """Загрузить модели лица при старте процесса разбора.
-
-    Тогда первая проверка не платит холодный старт.
-    """
-    import sys
-
-    if not any("razbor@" in arg or arg == "razbor" for arg in sys.argv):
-        return
-    try:
-        from app.infrastructure.razbor.engine import measure
-
-        measure.lm()
-        measure.sg()
-    except Exception:
-        log.exception("face models preload failed")
-
-
-from celery.signals import worker_process_init  # noqa: E402
-
-
-@worker_process_init.connect
-def _on_worker_start(**_kwargs: object) -> None:
-    _preload_upload_models()
-
 
 
 def _alert_photo_result(upload_id: uuid.UUID) -> None:

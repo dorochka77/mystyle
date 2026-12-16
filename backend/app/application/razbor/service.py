@@ -240,15 +240,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         log.exception("razbor photo load failed order=%s", order.id)
         _fail(session, deps, r, order, "photo_unavailable")
         return
-    try:
-        refusal = deps.check_photo(data)
-    except Exception:
-        log.exception("razbor photo check failed order=%s", order.id)
-        _fail(session, deps, r, order, "check_failed")
-        return
-    if refusal is not None:
-        _fail(session, deps, r, order, f"retake:{refusal}")
-        return
+    # Фото проверяется только при загрузке: после оплаты разбор его не отклоняет.
     try:
         portrait = deps.make_portrait(data) if deps.make_portrait is not None else data
         deps.save_image(image_key(order.id, PORTRAIT), portrait)

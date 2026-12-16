@@ -334,6 +334,10 @@ class OrderReport(Base, entities_razbor.OrderReport):
     regenerations_used: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Сколько раз разбор запускался. После падения воркера повтор ограничен.
+    attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     regen_queue: Mapped[list[str] | None] = mapped_column(JSON)
     color_sets: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
