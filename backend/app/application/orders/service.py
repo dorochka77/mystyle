@@ -23,6 +23,7 @@ from app.application.orders.payments import (
 from app.application.orders.ports import Repository
 from app.application.photos.attachments import owned_sources
 from app.application.receipts.ports import ReceiptsOutbox
+from app.domain.auth.codes import normalize_email
 from app.domain.catalog.entities import Product
 from app.domain.catalog.fields import render
 from app.domain.catalog.media import ordered_photos
@@ -39,7 +40,7 @@ from app.domain.generation.entities import OrderVideo
 from app.domain.orders.entities import SOURCE_ADMIN, Order
 from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
-from app.domain.photos.drafts import owns
+from app.domain.photos.drafts import token_hash, valid_token
 from app.domain.photos.status import is_ready
 from app.domain.razbor.entities import (
     COLORS_AWAITING,
@@ -65,10 +66,11 @@ from app.domain.statuses import ShareState
 
 @dataclass(frozen=True)
 class Viewer:
-    """Кто смотрит: аккаунт и/или черновик браузера."""
+    """Кто смотрит: аккаунт, черновик браузера и/или персональная ссылка из письма."""
 
     user_id: uuid.UUID | None
     draft: str | None
+    share: str | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,53 @@ def _clean_gift(gift: GiftText | None) -> tuple[str, str | None] | None:
     return sender, (gift.message or "").strip() or None
 
 
+
+def _guest_buyer(
+    session: Repository, email: str | None, privacy: bool, pd_consent: bool
+) -> uuid.UUID:
+    """Почта с шага оплаты: находим или создаём пользователя и записываем согласие."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.application.auth.service import DOCUMENTS
+    from app.infrastructure.persistence.models import Consent, User
+
+    if not privacy:
+        raise RejectedError("privacy_required")
+    if not pd_consent:
+        raise RejectedError("consent_required")
+    clean = normalize_email(email or "")
+    if clean is None:
+        raise RejectedError("email_invalid")
+    db = getattr(session, "session", session)
+    user = db.scalars(select(User).where(User.email == clean)).first()
+    if user is None:
+        user = User(id=uuid.uuid4(), email=clean)
+        db.add(user)
+        db.flush()
+    now = datetime.now(UTC)
+    for doc, version in DOCUMENTS.items():
+        exists = db.scalars(
+            select(Consent.id).where(
+                Consent.user_id == user.id,
+                Consent.document == doc,
+                Consent.version == version,
+            )
+        ).first()
+        if exists is None:
+            db.add(
+                Consent(
+                    user_id=user.id,
+                    document=doc,
+                    version=version,
+                    accepted_at=now,
+                )
+            )
+    db.flush()
+    return user.id
+
+
 def place_order(
     session: Repository,
     provider: PaymentProvider,
@@ -135,8 +184,12 @@ def place_order(
     receipts: ReceiptsOutbox | None = None,
     reopen: Reopener | None = None,
     promo_code: str | None = None,
+    email: str | None = None,
+    privacy: bool = False,
+    pd_consent: bool = False,
 ) -> OrderView:
-    # Чек и ссылка на ролик уходят на почту аккаунта, поэтому платить можно только после входа.
+    # Чек и ссылка на разбор уходят на почту. Код из письма больше не нужен:
+    # почту можно указать прямо на шаге оплаты.
     user_id = viewer.user_id
     product = _on_sale(session, product_slug)
     marker = razbor_marker(product.example_snapshot)
@@ -155,12 +208,21 @@ def place_order(
             rendered=rendered,
         )
         return _view(session, order, None)
-    if user_id is None:
-        raise LoginRequiredError("login_required")
+    guest = user_id is None
+    if guest:
+        if marker is None:
+            raise LoginRequiredError("login_required")
+        user_id = _guest_buyer(session, email, privacy, pd_consent)
+    elif email:
+        # Вошедший может указать другую почту для чека и разбора.
+        typed = _guest_buyer(session, email, True, True)
+        user_id = typed
     bindings = ordered_photos(product.fields, photo_inputs)
     if marker is not None and _allowlisted(session, user_id, settings):
         # Аккаунт из списка бесплатных: разбор без оплаты.
-        photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
+        photos = owned_sources(
+            session, bindings, draft=viewer.draft, user_id=None if guest else user_id
+        )
         rendered = render(product.prompt, product.fields, inputs or {})
         order = start_allowlisted_razbor(
             session,
@@ -173,7 +235,10 @@ def place_order(
             gift=_clean_gift(gift),
         )
         return _view(session, order, None)
-    photos = owned_sources(session, bindings, draft=viewer.draft, user_id=user_id)
+    # Гостевая почта не подтверждена, поэтому фото остаётся у браузера, а не у аккаунта.
+    photos = owned_sources(
+        session, bindings, draft=viewer.draft, user_id=None if guest else user_id
+    )
     if razbor_marker(product.example_snapshot) is None:
         recipe = GenerationRecipe.model_validate(product.generation_config)
         selected_model(model_catalog, recipe.model).check(
@@ -234,11 +299,35 @@ def my_order_views(
     return [_view(session, o, None) for o in orders], total
 
 
-def _owned_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Order:
+def _draft_matches(order: Order, draft: str | None) -> bool:
+    return valid_token(draft) and secrets.compare_digest(
+        order.draft_token_hash, token_hash(draft or "")
+    )
+
+
+def _buyer_owns(order: Order, viewer: Viewer) -> bool:
+    """Покупатель: вошедший аккаунт или тот же браузер, который загрузил фото."""
+    if viewer.user_id is not None and order.user_id == viewer.user_id:
+        return True
+    return _draft_matches(order, viewer.draft)
+
+
+def _share_opens(order: Order, viewer: Viewer) -> bool:
+    """Персональная ссылка открывает только уже оплаченный разбор."""
+    if not viewer.share or order.paid_at is None:
+        return False
+    if order.status in ("awaiting_payment", "canceled") or order.source == SOURCE_ADMIN:
+        return False
+    return secrets.compare_digest(order.share_token, viewer.share)
+
+
+def _owned_order(
+    session: Repository, order_id: uuid.UUID, viewer: Viewer, *, shared: bool = False
+) -> Order:
     order = session.get_order(order_id)
     # Чужой и несуществующий заказ неотличимы.
-    if order is None or not owns(
-        order.draft_token_hash, order.user_id, viewer.draft, viewer.user_id
+    if order is None or not (
+        _buyer_owns(order, viewer) or (shared and _share_opens(order, viewer))
     ):
         raise NotFoundError("not_found")
     return order
@@ -246,7 +335,7 @@ def _owned_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> Or
 
 def show_order(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> OrderView:
     """Только чтение из БД: статус оплаты меняет уведомление Robokassa, не этот запрос."""
-    order = _owned_order(session, order_id, viewer)
+    order = _owned_order(session, order_id, viewer, shared=True)
     return _view(session, order, last_attempt(session, order))
 
 
@@ -259,9 +348,9 @@ def resume_order_payment(
     reopen: Reopener | None = None,
     settings: AppConfig | None = None,
 ) -> OrderView:
-    if viewer.user_id is None:
-        raise LoginRequiredError("login_required")
     order = _owned_order(session, order_id, viewer)
+    if order.user_id is None:
+        raise LoginRequiredError("login_required")
     bindings = session.order_bindings(order)
     photos = session.lock_photos([identifier for _, identifier in bindings])
     if order.status == "awaiting_payment" and (
@@ -275,7 +364,8 @@ def resume_order_payment(
             razbor_marker(order.recipe_snapshot) is not None
             or colors_marker(order.recipe_snapshot) is not None
         )
-        and _allowlisted(session, viewer.user_id, settings)
+        and order.user_id is not None
+        and _allowlisted(session, order.user_id, settings)
     ):
         return _view(session, make_free(session, order), None)
     try:
@@ -359,7 +449,7 @@ def _razbor_expired(report: OrderReport) -> bool:
 
 def order_razbor(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> RazborView:
     """Ход и итог разбора, только владельцу уже оплаченного заказа."""
-    order = _owned_order(session, order_id, viewer)
+    order = _owned_order(session, order_id, viewer, shared=True)
     report = session.report_for_order(order.id) if order.paid_at is not None else None
     if report is None:
         raise NotFoundError("not_found")
@@ -449,9 +539,9 @@ def request_colors(
     запечатываются в наборе, чтобы оплаченное совпало с нарисованным. Повторное нажатие
     по неоплаченному набору возобновляет ту же оплату, оплаченный второй раз не продаём.
     """
-    if viewer.user_id is None:
-        raise LoginRequiredError("login_required")
     parent = _owned_order(session, order_id, viewer)
+    if parent.user_id is None:
+        raise LoginRequiredError("login_required")
     report = (
         session.report_for_order(parent.id, with_for_update=True)
         if parent.paid_at is not None
@@ -476,7 +566,7 @@ def request_colors(
             # Оплата уже прошла, набор встанет в очередь вместе с заказом.
             session.commit()
             return _view(session, child, None)
-        if _colors_free(session, viewer.user_id, settings):
+        if _colors_free(session, parent.user_id, settings):
             return _view(session, make_free(session, child), None)
         return _pay(session, provider, child, receipts, reopen)
     base = _look(report.report, look)
@@ -512,7 +602,7 @@ def request_colors(
     }
     report.color_sets = [e for e in sets if e.get("look") != look] + [fresh]
     session.flush()
-    if _colors_free(session, viewer.user_id, settings):
+    if _colors_free(session, parent.user_id, settings):
         return _view(session, make_free(session, child), None)
     return _pay(session, provider, child, receipts, reopen)
 
@@ -557,7 +647,7 @@ def colors_parent(order: Order) -> uuid.UUID | None:
 
 
 def razbor_image_key(session: Repository, order_id: uuid.UUID, variant: str, viewer: Viewer) -> str:
-    order = _owned_order(session, order_id, viewer)
+    order = _owned_order(session, order_id, viewer, shared=True)
     report = session.report_for_order(order.id) if order.paid_at is not None else None
     key = (report.image_keys or {}).get(variant) if report is not None else None
     if variant == PORTRAIT and report is not None:
@@ -580,7 +670,7 @@ class RazborPdfSource:
 
 def razbor_pdf_source(session: Repository, order_id: uuid.UUID, viewer: Viewer) -> RazborPdfSource:
     """Всё, из чего собирается PDF готового разбора, только владельцу."""
-    order = _owned_order(session, order_id, viewer)
+    order = _owned_order(session, order_id, viewer, shared=True)
     report = session.report_for_order(order.id) if order.paid_at is not None else None
     if (
         report is None

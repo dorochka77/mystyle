@@ -45,7 +45,7 @@ class PromoIn(BaseModel):
 
     code: str = Field(min_length=2, max_length=32)
     note: str = Field(default="", max_length=200)
-    price_rub: int = Field(default=149, ge=1, le=100_000)
+    price_rub: int = Field(default=150, ge=1, le=100_000)
 
 
 class PromoPatch(BaseModel):

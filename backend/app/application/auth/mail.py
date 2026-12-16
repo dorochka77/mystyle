@@ -115,12 +115,17 @@ def razbor_ready_mail(
     *,
     site: str = SITE,
     update: bool = False,
+    share_token: str | None = None,
 ) -> Mail:
-    """Письмо клиентке: разбор готов, PDF во вложении и ссылка на заказ.
+    """Письмо клиентке: разбор готов, PDF во вложении и персональная ссылка.
 
     update: письмо после доплаты, в PDF добавились образы в других оттенках.
     """
-    url = f"{site.rstrip('/')}/orders/{order_id}"
+    url = (
+        f"{site.rstrip('/')}/g/{share_token}"
+        if share_token
+        else f"{site.rstrip('/')}/orders/{order_id}"
+    )
     host = site.split("//")[-1].rstrip("/")
     lead = (
         "Готовы образы в других оттенках. Обновлённый разбор с ними в файле "
@@ -143,7 +148,7 @@ def razbor_ready_mail(
         f"border:2px solid {_INK};font:800 15px {_FONT};"
         'text-decoration:none;padding:14px 24px;border-radius:999px">Открыть на сайте</a></div>'
         f'<div style="font:400 13px/1.5 {_FONT};color:{_MUTED};margin-top:14px">'
-        "На сайте нужно войти по этой почте.</div>"
+        "Ссылка открывает разбор без входа, ей можно поделиться.</div>"
     )
     return Mail(
         to=to,
@@ -151,7 +156,7 @@ def razbor_ready_mail(
         text=(
             first + "Главное — файл PDF во вложении (myfacestyle-razbor.pdf): "
             "откройте его из письма, сохраните или покажите мастеру.\n\n"
-            f"Тот же отчёт на сайте (нужен вход по этой почте):\n{url}\n\n"
+            f"Тот же отчёт на сайте, ссылка открывается без входа:\n{url}\n\n"
             f"{BRAND} — {host}\n"
         ),
         html=_shell(

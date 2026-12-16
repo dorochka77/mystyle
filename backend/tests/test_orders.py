@@ -863,7 +863,8 @@ def test_resume_payment_keeps_saved_variables_and_price(
     assert client.post(f"/api/orders/{order_id}/payment").json()["status"] == "paid"
     assert count(session, PaymentAttempt) == 2
     who["id"] = None
-    assert client.post(f"/api/orders/{order_id}/payment").status_code == 401
+    # Тот же браузер продолжает оплату без входа: заказ остаётся у cookie черновика.
+    assert client.post(f"/api/orders/{order_id}/payment").status_code == 200
     who["id"] = OTHER
     client.cookies.clear()
     assert client.post(f"/api/orders/{order_id}/payment").status_code == 404
@@ -1131,7 +1132,8 @@ def test_guest_cannot_create_or_pay_order_as_contract_says(
     assert r.status_code == 401
     assert r.json()["detail"] == "login_required"
     r = client.post(f"/api/orders/{o['id']}/payment")
-    assert r.status_code in (401, 403)
+    # Видео без входа не создать, но свой браузер может продолжить уже созданную оплату.
+    assert r.status_code == 200
 
 
 def test_lost_webhook_is_reconciled_from_provider(
@@ -1347,7 +1349,10 @@ def test_free_razbor_is_off_by_default(env: tuple[TestClient, FlakyProvider, Ses
     )
     s.commit()
     body = {"photo_inputs": {"photo": [str(add_photo(s).id)]}, "product_slug": "razbor"}
-    assert client.post("/api/orders", json=body).status_code == 401
+    # Без почты гостевой разбор не оформляется, но вход по коду больше не требуется.
+    missing = client.post("/api/orders", json=body)
+    assert missing.status_code == 422
+    assert missing.json()["detail"] == "privacy_required"
 
 
 def test_paid_notification_kicks_queue_right_away(
@@ -1366,3 +1371,99 @@ def test_paid_notification_kicks_queue_right_away(
     assert kicks == []
     assert notify(client.app, pid) == 200  # type: ignore[arg-type]
     assert kicks == [1]
+
+
+def _add_razbor(s: Session) -> None:
+    s.add(
+        template(
+            id=2,
+            slug="razbor",
+            prompt="",
+            title="Разбор лица и стиля",
+            price_kopecks=30000,
+            duration_s=0,
+            category_id=1,
+            generation_config={"kind": "video", "model": "razbor/none"},
+            example_snapshot={"razbor": {"version": 1}},
+        )
+    )
+    s.commit()
+
+
+def test_guest_razbor_uses_email_without_code(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _provider, s = env
+    _add_razbor(s)
+    who["id"] = None
+    photo = add_photo(s)
+    body = {
+        "photo_inputs": {"photo": [str(photo.id)]},
+        "product_slug": "razbor",
+        "email": "guest@example.com",
+        "privacy": True,
+        "pd_consent": True,
+    }
+    r = client.post("/api/orders", json=body)
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "awaiting_payment"
+    assert count(s, PaymentAttempt) == 1
+    order = s.get(Order, uuid.UUID(r.json()["id"]))
+    assert order is not None
+    user = s.scalars(select(User).where(User.email == "guest@example.com")).one()
+    assert order.user_id == user.id
+    # Тот же браузер видит заказ, хотя он привязан к почте.
+    assert client.get(f"/api/orders/{order.id}").status_code == 200
+    client.cookies.clear()
+    assert client.get(f"/api/orders/{order.id}").status_code == 404
+
+
+def test_guest_free_access_by_email_starts_without_payment(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _provider, s = env
+    _add_razbor(s)
+    s.add(User(id=uuid.uuid4(), email="free@example.com", free_access=True))
+    s.commit()
+    who["id"] = None
+    r = client.post(
+        "/api/orders",
+        json={
+            "photo_inputs": {"photo": [str(add_photo(s).id)]},
+            "product_slug": "razbor",
+            "email": "Free@example.com",
+            "privacy": True,
+            "pd_consent": True,
+        },
+    )
+    assert r.status_code in (200, 201), r.text
+    assert r.json()["status"] == "paid"
+    assert count(s, PaymentAttempt) == 0
+
+
+def test_personal_link_opens_paid_razbor_only(
+    env: tuple[TestClient, FlakyProvider, Session],
+) -> None:
+    client, _, s = env
+    _add_razbor(s)
+    who["id"] = None
+    r = client.post(
+        "/api/orders",
+        json={
+            "photo_inputs": {"photo": [str(add_photo(s).id)]},
+            "product_slug": "razbor",
+            "email": "guest@example.com",
+            "privacy": True,
+            "pd_consent": True,
+        },
+    )
+    assert r.status_code == 201, r.text
+    order = s.get(Order, uuid.UUID(r.json()["id"]))
+    assert order is not None
+    assert client.get(f"/api/share/{order.share_token}/order").status_code == 404
+    pay(client, s, str(order.id), "succeed")
+    client.cookies.clear()
+    opened = client.get(f"/api/share/{order.share_token}/order")
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["id"] == str(order.id)
+    assert client.get(f"/api/orders/{order.id}").status_code == 200

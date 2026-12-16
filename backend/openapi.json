@@ -1261,6 +1261,18 @@
       "OrderIn": {
         "additionalProperties": false,
         "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "gift": {
             "anyOf": [
               {
@@ -1283,6 +1295,11 @@
             "title": "Inputs",
             "type": "object"
           },
+          "pd_consent": {
+            "default": false,
+            "title": "Pd Consent",
+            "type": "boolean"
+          },
           "photo_inputs": {
             "additionalProperties": {
               "items": {
@@ -1298,6 +1315,11 @@
             },
             "title": "Photo Inputs",
             "type": "object"
+          },
+          "privacy": {
+            "default": false,
+            "title": "Privacy",
+            "type": "boolean"
           },
           "product_slug": {
             "pattern": "^[a-z0-9-]{1,64}$",
@@ -2739,7 +2761,7 @@
             "type": "string"
           },
           "price_rub": {
-            "default": 149,
+            "default": 150,
             "maximum": 100000.0,
             "minimum": 1.0,
             "title": "Price Rub",
@@ -9430,6 +9452,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_ref",
             "required": false,
             "schema": {
@@ -9551,6 +9589,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_session",
             "required": false,
             "schema": {
@@ -9642,6 +9696,22 @@
                 }
               ],
               "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
             }
           },
           {
@@ -9741,6 +9811,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_session",
             "required": false,
             "schema": {
@@ -9833,6 +9919,22 @@
                 }
               ],
               "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
             }
           },
           {
@@ -9952,6 +10054,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_session",
             "required": false,
             "schema": {
@@ -10059,6 +10177,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_session",
             "required": false,
             "schema": {
@@ -10152,6 +10286,22 @@
                 }
               ],
               "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
             }
           },
           {
@@ -10259,6 +10409,22 @@
                 }
               ],
               "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_share",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Share"
             }
           },
           {
@@ -11403,6 +11569,65 @@
           {}
         ],
         "summary": "Get Shared Video",
+        "tags": [
+          "orders"
+        ],
+        "x-roles": [
+          "secret_link"
+        ]
+      }
+    },
+    "/api/share/{token}/order": {
+      "get": {
+        "description": "Персональная ссылка из письма: открывает оплаченный разбор без входа.",
+        "operationId": "orders_open_shared_order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Open Shared Order",
         "tags": [
           "orders"
         ],

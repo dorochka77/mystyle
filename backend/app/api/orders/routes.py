@@ -6,7 +6,17 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Path, Query, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    Path,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -66,6 +76,9 @@ from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
 from app.infrastructure.persistence.deps import get_session
 
+SHARE_COOKIE = "vg_share"
+ShareCookie = Annotated[str | None, Cookie(alias=SHARE_COOKIE)]
+
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["orders"])
 
@@ -112,6 +125,10 @@ class OrderIn(BaseModel):
     inputs: InputValues = Field(default_factory=dict, max_length=MAX_FIELDS)
     # Промокод разбора. Пусто — полная цена. Неверный или выключенный код отклоняет заказ.
     promo_code: str | None = Field(default=None, max_length=32)
+    # Почта для чека и разбора. Код из письма не нужен.
+    email: str | None = Field(default=None, max_length=254)
+    privacy: bool = False
+    pd_consent: bool = False
 
 
 class PaymentOut(BaseModel):
@@ -194,6 +211,7 @@ def create_order(
     partner_db: PartnerDB,
     reopen: Reopen = None,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
     kick: Kick = None,
     ref: RefCookie = None,
 ) -> OrderOut:
@@ -206,7 +224,7 @@ def create_order(
     view = place_order(
         session,
         provider,
-        Viewer(user_id, draft),
+        Viewer(user_id, draft, share),
         photo_inputs=body.photo_inputs,
         product_slug=body.product_slug,
         gift=gift,
@@ -216,6 +234,9 @@ def create_order(
         receipts=receipts,
         reopen=reopen,
         promo_code=body.promo_code,
+        email=body.email,
+        privacy=body.privacy,
+        pd_consent=body.pd_consent,
     )
     if free:
         limiter.hit("free_razbor:86400", 86400)
@@ -284,9 +305,10 @@ def get_order(
     settings: SettingsDep,
     user_id: UserId,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
 ) -> OrderOut:
     """Только чтение из БД. Статус оплаты обновляется уведомлением Robokassa."""
-    return _out(show_order(session, order_id, Viewer(user_id, draft)), settings)
+    return _out(show_order(session, order_id, Viewer(user_id, draft, share)), settings)
 
 
 @router.post(
@@ -302,13 +324,14 @@ def resume_payment(
     background: BackgroundTasks,
     reopen: Reopen = None,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
     kick: Kick = None,
 ) -> OrderOut:
     view = resume_order_payment(
         session,
         provider,
         order_id,
-        Viewer(user_id, draft),
+        Viewer(user_id, draft, share),
         receipts,
         reopen=reopen,
         settings=settings,
@@ -325,10 +348,11 @@ def get_order_video(
     storage: Storage,
     user_id: UserId,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
     download: bool = False,
 ) -> Response:
     """Готовый ролик только владельцу заказа: редирект на подписанную ссылку S3."""
-    video = order_video(session, order_id, Viewer(user_id, draft))
+    video = order_video(session, order_id, Viewer(user_id, draft, share))
     return redirect_to(
         storage,
         video.key,
@@ -347,6 +371,39 @@ class SharedVideoOut(BaseModel):
     video_expires_at: datetime | None
     product_slug: str | None = None
     kind: Literal["video", "photo"] = "video"
+
+
+
+
+@router.get("/share/{token}/order")
+def open_shared_order(
+    token: str,
+    request: Request,
+    response: Response,
+    session: DB,
+    settings: SettingsDep,
+) -> OrderOut:
+    """Персональная ссылка из письма: открывает оплаченный разбор без входа."""
+    from app.application.orders.payments import last_attempt
+    from app.application.orders.service import _shared_order, _view
+
+    order = _shared_order(session, token)
+    from app.domain.razbor.entities import razbor_marker
+
+    if razbor_marker(order.recipe_snapshot) is None:
+        raise NotFoundError("not_found")
+    response.set_cookie(
+        SHARE_COOKIE,
+        token,
+        max_age=30 * 24 * 3600,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+        path="/",
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return _out(_view(session, order, last_attempt(session, order)), settings)
 
 
 @router.get("/share/{token}")
@@ -424,9 +481,10 @@ def get_order_razbor(
     user_id: UserId,
     style: Annotated[StyleGuide, Depends(get_style_guide)],
     draft: DraftCookie = None,
+    share: ShareCookie = None,
 ) -> RazborOut:
     """Ход разбора для экрана ожидания. Текст разбора приходит только когда он готов."""
-    view = order_razbor(session, order_id, Viewer(user_id, draft))
+    view = order_razbor(session, order_id, Viewer(user_id, draft, share))
     return RazborOut(
         status=view.status,  # type: ignore[arg-type]
         step=view.step,  # type: ignore[arg-type]
@@ -463,6 +521,7 @@ def buy_razbor_colors(
     reopen: Reopen = None,
     kick: Kick = None,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
 ) -> OrderOut:
     """Доплата 99 ₽ «Образ в других цветах»: стрижка из разбора в четырёх других оттенках.
 
@@ -473,7 +532,7 @@ def buy_razbor_colors(
         provider,
         order_id,
         body.look,
-        Viewer(user_id, draft),
+        Viewer(user_id, draft, share),
         pick,
         receipts,
         reopen=reopen,
@@ -492,9 +551,12 @@ def regenerate_order_razbor_image(
     user_id: UserId,
     dispatch: Annotated[Callable[[uuid.UUID], None] | None, Depends(get_regen_dispatch)],
     draft: DraftCookie = None,
+    share: ShareCookie = None,
 ) -> RegenerateOut:
     """«Перегенерировать образ»: новый образ: другая стрижка и оттенок. Бесплатно три раза."""
-    report_id, left = request_regeneration(session, order_id, variant, Viewer(user_id, draft))
+    report_id, left = request_regeneration(
+        session, order_id, variant, Viewer(user_id, draft, share)
+    )
     if dispatch is not None:
         try:
             dispatch(report_id)
@@ -512,9 +574,10 @@ def get_order_razbor_image(
     storage: Storage,
     user_id: UserId,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
 ) -> Response:
     """Картинка разбора владельцу: редирект на подписанную ссылку S3."""
-    key = razbor_image_key(session, order_id, variant, Viewer(user_id, draft))
+    key = razbor_image_key(session, order_id, variant, Viewer(user_id, draft, share))
     return redirect_to(storage, key)
 
 
@@ -539,9 +602,10 @@ def get_order_razbor_pdf(
     style: Annotated[StyleGuide, Depends(get_style_guide)],
     user_id: UserId,
     draft: DraftCookie = None,
+    share: ShareCookie = None,
 ) -> Response:
     """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
-    src = razbor_pdf_source(session, order_id, Viewer(user_id, draft))
+    src = razbor_pdf_source(session, order_id, Viewer(user_id, draft, share))
     cache_key = f"orders/{order_id}/razbor/{src.cache_name}"
     try:
         pdf = storage.get(cache_key)

@@ -469,6 +469,10 @@ test("разбор: заполненный запрос уходит в зака
   );
   fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
   await screen.findByText("Шаг 2 из 2");
+  const emailInput = await screen.findByLabelText("Почта для чека и разбора");
+  expect(emailInput).toHaveValue("me@example.com");
+  fireEvent.click(screen.getByRole("checkbox", { name: /политику/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /согласие/ }));
   const payBtn = screen.getByRole("button", { name: /Оплатить/ });
   await vi.waitFor(() => expect(payBtn).toBeEnabled());
   fireEvent.click(payBtn);
@@ -479,6 +483,9 @@ test("разбор: заполненный запрос уходит в зака
     photo_inputs: { photo: ["abc"] },
     product_slug: "razbor",
     inputs: { wish: "каскад, блонд" },
+    email: "me@example.com",
+    privacy: true,
+    pd_consent: true,
   });
   document.cookie = "vg_csrf=; max-age=0";
   go.mockRestore();

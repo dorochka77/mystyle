@@ -37,7 +37,7 @@ def session() -> Iterator[Session]:
                 slug="razbor",
                 prompt="",
                 title="Разбор лица и стиля",
-                price_kopecks=29900,
+                price_kopecks=30000,
                 duration_s=0,
                 category_id=1,
                 generation_config={"kind": "video", "model": "razbor/none"},
@@ -84,34 +84,34 @@ def order(client: TestClient, session: Session, promo: str | None = None):
 def test_without_promo_razbor_costs_full_price(client: TestClient, session: Session) -> None:
     r = order(client, session)
     assert r.status_code == 201, r.text
-    assert r.json()["amount_rub"] == 299
+    assert r.json()["amount_rub"] == 300
     saved = session.get(Order, uuid.UUID(r.json()["id"]))
     assert saved is not None
     assert saved.promo_code is None
 
 
-def test_promo_sets_price_to_149(client: TestClient, session: Session) -> None:
+def test_promo_sets_price_to_150(client: TestClient, session: Session) -> None:
     admin(client)
     created = client.post(
-        "/api/admin/promo-codes", json={"code": "insta", "note": "Threads", "price_rub": 149}
+        "/api/admin/promo-codes", json={"code": "insta", "note": "Threads", "price_rub": 150}
     )
     assert created.status_code == 201, created.text
     assert created.json()["code"] == "INSTA"
     checked = client.post("/api/promo/check", json={"code": " insta "})
     assert checked.status_code == 200, checked.text
-    assert checked.json() == {"code": "INSTA", "price_rub": 149, "base_price_rub": 299}
+    assert checked.json() == {"code": "INSTA", "price_rub": 150, "base_price_rub": 300}
     r = order(client, session, "insta")
     assert r.status_code == 201, r.text
-    assert r.json()["amount_rub"] == 149
+    assert r.json()["amount_rub"] == 150
     saved = session.get(Order, uuid.UUID(r.json()["id"]))
     assert saved is not None
-    assert saved.amount_kopecks == 14900
+    assert saved.amount_kopecks == 15000
     assert saved.promo_code == "INSTA"
 
 
 def test_unknown_or_disabled_promo_is_rejected(client: TestClient, session: Session) -> None:
     admin(client)
-    created = client.post("/api/admin/promo-codes", json={"code": "OFF1", "price_rub": 149})
+    created = client.post("/api/admin/promo-codes", json={"code": "OFF1", "price_rub": 150})
     promo_id = created.json()["id"]
     off = client.patch(f"/api/admin/promo-codes/{promo_id}", json={"is_active": False})
     assert off.status_code == 200, off.text
@@ -125,18 +125,18 @@ def test_unknown_or_disabled_promo_is_rejected(client: TestClient, session: Sess
 
 def test_reapplying_promo_replaces_unpaid_amount(client: TestClient, session: Session) -> None:
     admin(client)
-    client.post("/api/admin/promo-codes", json={"code": "SALE", "price_rub": 149})
+    client.post("/api/admin/promo-codes", json={"code": "SALE", "price_rub": 150})
     photo = add_photo(session)
     body = {"photo_inputs": {"photo": [str(photo.id)]}, "product_slug": "razbor"}
     first = client.post("/api/orders", json=body)
-    assert first.json()["amount_rub"] == 299
+    assert first.json()["amount_rub"] == 300
     second = client.post("/api/orders", json={**body, "promo_code": "SALE"})
     assert second.status_code == 201, second.text
     assert second.json()["id"] == first.json()["id"]
-    assert second.json()["amount_rub"] == 149
+    assert second.json()["amount_rub"] == 150
     attempts = session.scalars(select(PaymentAttempt).order_by(PaymentAttempt.sequence)).all()
     assert [a.status for a in attempts] == ["canceled", "pending"]
-    assert attempts[-1].amount_kopecks == 14900
+    assert attempts[-1].amount_kopecks == 15000
 
 
 def test_admin_grants_free_access(client: TestClient, session: Session) -> None:

@@ -121,7 +121,14 @@ def build_deps(session: Session) -> Deps:
         pdf = render_pdf(with_style_guide(data), photo, images)
         cache_key = f"orders/{order.id}/razbor/{pdf_cache_name(sets)}"
         storage.put(cache_key, pdf, "application/pdf")
-        mail = razbor_ready_mail(user.email, str(order.id), pdf, site=s.public_url, update=update)
+        mail = razbor_ready_mail(
+            user.email,
+            str(order.id),
+            pdf,
+            site=s.public_url,
+            update=update,
+            share_token=order.share_token,
+        )
         get_smtp_mailer().send(mail)
 
     def notify(order: Order) -> None:

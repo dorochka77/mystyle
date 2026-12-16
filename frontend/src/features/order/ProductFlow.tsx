@@ -6,10 +6,36 @@ import { photoFrameUrl } from "@/features/order/photos";
 import { useOrderFlow, type Step } from "@/features/order/useOrderFlow";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { ProductInputs } from "@/features/order/ProductInputs";
-import { cx, primaryButton } from "@/shared/ui/styles";
+import { compactOutlineButton, consumerInput, cx, primaryButton, strongLink } from "@/shared/ui/styles";
 import { ErrorText } from "@/shared/ui/ErrorText";
 import { KindPill } from "@/shared/ui/KindPill";
 import { SiteHeader } from "@/features/site/SiteMenu";
+
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DOMAIN_TYPOS: Record<string, string> = {
+  "gmial.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gmail.ru": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.co": "gmail.com",
+  "yandex.com": "yandex.ru",
+  "yande.ru": "yandex.ru",
+  "yndex.ru": "yandex.ru",
+  "mail.com": "mail.ru",
+  "mai.ru": "mail.ru",
+  "mal.ru": "mail.ru",
+};
+
+function emailHint(email: string, touched: boolean): string | null {
+  const clean = email.trim().toLowerCase();
+  if (!touched || clean === "") return null;
+  if (!EMAIL_RE.test(clean)) return "Проверьте адрес почты.";
+  const domain = clean.split("@")[1] ?? "";
+  const fixed = DOMAIN_TYPOS[domain];
+  if (fixed) return `Похоже, в адресе опечатка. Возможно, имелось в виду ${fixed}.`;
+  return null;
+}
 
 const STEPS: Step[] = [1, 2];
 
@@ -53,9 +79,17 @@ export function ProductFlow({ product }: { product: Product }) {
     applyPromo,
     clearPromo,
     me,
+    email,
+    setEmail,
+    onLoggedIn,
+    emailTouched,
+    setEmailTouched,
+    privacy,
+    setPrivacy,
+    pdConsent,
+    setPdConsent,
     pay,
     canOpen,
-    onLoggedIn,
   } = useOrderFlow(product);
   const w = wordsFor(product.kind);
   const razbor = product.slug === RAZBOR_SLUG;
@@ -202,7 +236,7 @@ export function ProductFlow({ product }: { product: Product }) {
                                   {promoCode ? (
                                     <button
                                       type="button"
-                                      className="rounded-control border border-line px-4 py-2 text-sm font-semibold"
+                                      className={compactOutlineButton}
                                       onClick={clearPromo}
                                       disabled={busy}
                                     >
@@ -211,7 +245,7 @@ export function ProductFlow({ product }: { product: Product }) {
                                   ) : (
                                     <button
                                       type="button"
-                                      className="rounded-control border border-line px-4 py-2 text-sm font-semibold"
+                                      className={compactOutlineButton}
                                       onClick={() => void applyPromo()}
                                       disabled={busy || promoBusy || promoInput.trim() === ""}
                                     >
@@ -227,22 +261,67 @@ export function ProductFlow({ product }: { product: Product }) {
                                 )}
                               </div>
                             )}
-                        {me === null ? (
-                          <LoginForm onDone={onLoggedIn} />
-                        ) : (
-                          <>
-                            {me && (
+                        {razbor ? (
+                          <div className="mt-5">
+                            <label
+                              className="block font-display text-section leading-heading"
+                              htmlFor="guest-email"
+                            >
+                              Почта для чека и разбора
+                            </label>
+                            <input
+                              id="guest-email"
+                              type="email"
+                              inputMode="email"
+                              autoComplete="email"
+                              placeholder="you@mail.ru"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              onBlur={() => setEmailTouched(true)}
+                              className={consumerInput}
+                            />
+                            {emailHint(email, emailTouched) && (
+                              <ErrorText className="mt-2">{emailHint(email, emailTouched)}</ErrorText>
+                            )}
+                            {email.trim() !== "" && !emailHint(email, true) && (
                               <p className="mt-2 text-sm text-muted">
-                                Вы вошли как{" "}
-                                <b className="text-ink">{me.email}</b>
+                                Проверьте почту: чек и разбор придут на{" "}
+                                <b className="text-ink">{email.trim()}</b>
                               </p>
                             )}
+                            <label className="mt-3 flex min-h-11 items-center gap-3 text-sm leading-snug">
+                              <input
+                                type="checkbox"
+                                name="privacy"
+                                checked={privacy}
+                                onChange={(e) => setPrivacy(e.target.checked)}
+                                className="size-6 shrink-0 accent-accent"
+                              />
+                              <span>
+                                Принимаю{" "}
+                                <a href="/privacy" target="_blank" className={strongLink}>
+                                  политику конфиденциальности
+                                </a>
+                              </span>
+                            </label>
+                            <label className="mt-1 flex min-h-11 items-center gap-3 text-sm leading-snug">
+                              <input
+                                type="checkbox"
+                                name="pd_consent"
+                                checked={pdConsent}
+                                onChange={(e) => setPdConsent(e.target.checked)}
+                                className="size-6 shrink-0 accent-accent"
+                              />
+                              <span>
+                                Даю{" "}
+                                <a href="/consent" target="_blank" className={strongLink}>
+                                  согласие на обработку персональных данных
+                                </a>
+                              </span>
+                            </label>
                             <p className="mt-2 text-sm text-muted">
-                              {razbor
-                                ? "Оплата откроется на отдельной странице. После оплаты разбор начнёт собираться сразу, обычно это несколько минут."
-                                : w(
-                                    "Оплата откроется на отдельной странице. Готовое видео появится в вашем профиле: его можно скачать или поделиться ссылкой в течение 30 дней.",
-                                  )}
+                              Оплата откроется на отдельной странице. После оплаты разбор начнёт
+                              собираться сразу, обычно это несколько минут.
                             </p>
                             <p className="mt-2 text-sm text-muted">
                               Нажимая «Оплатить», вы принимаете условия{" "}
@@ -253,7 +332,23 @@ export function ProductFlow({ product }: { product: Product }) {
                               >
                                 публичной оферты
                               </a>
-                              . Статус создания будет доступен в заказе.
+                              .
+                            </p>
+                          </div>
+                        ) : me === null ? (
+                          <LoginForm onDone={onLoggedIn} />
+                        ) : (
+                          <>
+                            {me && (
+                              <p className="mt-2 text-sm text-muted">
+                                Вы вошли как{" "}
+                                <b className="text-ink">{me.email}</b>
+                              </p>
+                            )}
+                            <p className="mt-2 text-sm text-muted">
+                              {w(
+                                "Оплата откроется на отдельной странице. Готовое видео появится в вашем профиле: его можно скачать или поделиться ссылкой в течение 30 дней.",
+                              )}
                             </p>
                           </>
                         )}
@@ -290,12 +385,12 @@ export function ProductFlow({ product }: { product: Product }) {
           <ArrowIcon />
         </button>
       )}
-      {step === 2 && me !== null && (
+      {step === 2 && (razbor || me !== null) && (
         <button
           type="button"
           onClick={pay}
           disabled={
-            busy || me === undefined || fieldsMissing
+            busy || (!razbor && me === undefined) || fieldsMissing
           }
           aria-busy={busy}
           className={cx(

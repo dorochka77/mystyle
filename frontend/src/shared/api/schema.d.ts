@@ -1447,6 +1447,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/share/{token}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Shared Order
+         * @description Персональная ссылка из письма: открывает оплаченный разбор без входа.
+         */
+        get: operations["orders_open_shared_order"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/share/{token}/video": {
         parameters: {
             query?: never;
@@ -2014,15 +2034,27 @@ export interface components {
         };
         /** OrderIn */
         OrderIn: {
+            /** Email */
+            email?: string | null;
             gift?: components["schemas"]["GiftIn"] | null;
             /** Inputs */
             inputs?: {
                 [key: string]: string;
             };
+            /**
+             * Pd Consent
+             * @default false
+             */
+            pd_consent: boolean;
             /** Photo Inputs */
             photo_inputs?: {
                 [key: string]: string[];
             };
+            /**
+             * Privacy
+             * @default false
+             */
+            privacy: boolean;
             /** Product Slug */
             product_slug: string;
             /** Promo Code */
@@ -2558,7 +2590,7 @@ export interface components {
             note: string;
             /**
              * Price Rub
-             * @default 149
+             * @default 150
              */
             price_rub: number;
         };
@@ -5951,6 +5983,7 @@ export interface operations {
             path?: never;
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_ref?: string | null;
                 vg_session?: string | null;
             };
@@ -5999,6 +6032,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6042,6 +6076,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6085,6 +6120,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6128,6 +6164,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6176,6 +6213,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6219,6 +6257,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6262,6 +6301,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6306,6 +6346,7 @@ export interface operations {
             };
             cookie?: {
                 vg_draft?: string | null;
+                vg_share?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6960,6 +7001,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharedVideoOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    orders_open_shared_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
                 };
             };
             /** @description validation_failed или бизнес-отказ */

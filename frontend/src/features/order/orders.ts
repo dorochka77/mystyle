@@ -11,8 +11,10 @@ export const orderVideoUrl = (id: string, download = false) =>
 
 import { api } from "@/shared/api/public-api";
 
-export const createOrder = (body: Schemas["OrderIn"]) =>
-  api("post", "/api/orders", { body });
+export const createOrder = (
+  body: Omit<Schemas["OrderIn"], "privacy" | "pd_consent"> &
+    Partial<Pick<Schemas["OrderIn"], "privacy" | "pd_consent">>,
+) => api("post", "/api/orders", { body: body as Schemas["OrderIn"] });
 
 /** Повтор относится к уже сохранённой покупке, а не к текущей версии шаблона. */
 export const resumePayment = (id: string) =>

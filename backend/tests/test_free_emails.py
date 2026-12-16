@@ -149,7 +149,8 @@ def test_guest_still_needs_login(env) -> None:
     client, _, s = env
     client.who["id"] = None  # type: ignore[attr-defined]
     r, _ = _order(client, s)
-    assert r.status_code == 401
+    assert r.status_code == 422
+    assert r.json()["detail"] == "privacy_required"
 
 
 def test_empty_allowlist_changes_nothing(env) -> None:
