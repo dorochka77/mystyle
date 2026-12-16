@@ -56,6 +56,25 @@
         "title": "Body_payments_robokassa_result",
         "type": "object"
       },
+      "Body_photos_upload_file_fallback": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_photos_upload_file_fallback",
+        "type": "object"
+      },
       "CarouselOut": {
         "properties": {
           "slides": {
@@ -3857,6 +3876,20 @@
           "type"
         ],
         "title": "TextField",
+        "type": "object"
+      },
+      "UploadFileOut": {
+        "properties": {
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id"
+        ],
+        "title": "UploadFileOut",
         "type": "object"
       },
       "UploadFormOut": {
@@ -10885,6 +10918,92 @@
           {}
         ],
         "summary": "Start Upload",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest"
+        ]
+      }
+    },
+    "/api/photos/uploads/{upload_id}/file": {
+      "post": {
+        "description": "Запасной шаг 1: если браузер не смог положить файл в хранилище сам (обрыв мобильной\nсети), он шлёт тот же файл сюда. Лимит размера тот же, проверку делает воркер как обычно.",
+        "operationId": "photos_upload_file_fallback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_photos_upload_file_fallback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadFileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Upload File Fallback",
         "tags": [
           "photos"
         ],

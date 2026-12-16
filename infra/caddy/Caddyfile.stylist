@@ -9,6 +9,28 @@ myfacestyle.ru {
 	request_body {
 		max_size 30MB
 	}
+	# Журнал доступа только для загрузки фото: хранилище /stylist и /api/photos*.
+	# Без тела запроса, cookie и подписей ссылок; файл в томе caddy_data, ротация по 10 МБ.
+	log {
+		output file /data/access/upload.log {
+			roll_size 10MiB
+			roll_keep 5
+			roll_keep_for 336h
+		}
+		format filter {
+			request>headers delete
+			resp_headers delete
+			request>tls delete
+			request>uri query {
+				replace X-Amz-Signature REDACTED
+				replace X-Amz-Credential REDACTED
+				replace X-Amz-Security-Token REDACTED
+			}
+			wrap json
+		}
+	}
+	@not_upload not path /stylist /stylist/* /api/photos /api/photos/*
+	log_skip @not_upload
 	header {
 		-Server
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"

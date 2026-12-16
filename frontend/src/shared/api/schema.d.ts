@@ -1271,6 +1271,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/photos/uploads/{upload_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File Fallback
+         * @description Запасной шаг 1: если браузер не смог положить файл в хранилище сам (обрыв мобильной
+         *     сети), он шлёт тот же файл сюда. Лимит размера тот же, проверку делает воркер как обычно.
+         */
+        post: operations["photos_upload_file_fallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/photos/{photo_id}": {
         parameters: {
             query?: never;
@@ -1514,6 +1535,16 @@ export interface components {
              * @default
              */
             SignatureValue: string;
+        };
+        /** Body_photos_upload_file_fallback */
+        Body_photos_upload_file_fallback: {
+            /** File */
+            file: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** CarouselOut */
         CarouselOut: {
@@ -3009,6 +3040,14 @@ export interface components {
              * @enum {string}
              */
             type: "text";
+        };
+        /** UploadFileOut */
+        UploadFileOut: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
         };
         /** UploadFormOut */
         UploadFormOut: {
@@ -6606,6 +6645,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadFormOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_upload_file_fallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_photos_upload_file_fallback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadFileOut"];
                 };
             };
             /** @description validation_failed или бизнес-отказ */

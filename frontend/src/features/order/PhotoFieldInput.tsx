@@ -2,7 +2,7 @@
 import { ErrorText } from "@/shared/ui/ErrorText";
 /* eslint-disable @next/next/no-img-element -- private normalized source, cookie authorized */
 import { useId, useState } from "react";
-import { uploadPhoto, precheck, ACCEPTED_TYPES } from "@/features/order/photos";
+import { uploadPhoto, precheck, readPicked, ACCEPTED_TYPES } from "@/features/order/photos";
 import { compressPhoto } from "@/features/order/compress";
 import type { PhotoVariable } from "@/features/order/product-fields";
 import { FileUpload } from "@/shared/ui/FileUpload";
@@ -34,11 +34,15 @@ export function PhotoFieldInput({
       return setError(`Можно добавить ещё ${field.count - value.length} фото. Всего нужно ${field.count}.`);
     const problem = files.map(precheck).find(Boolean);
     if (problem) return setError(problem);
+    // Читаем файлы в память сразу, пока выбор ещё жив: позже Safari может их не отдать.
+    const picked = readPicked(files);
     setBusy(true);
     onBusy?.(true);
     setError(null);
+    const copies = await picked;
     const next = replace ? [] : [...value];
-    for (const file of files) {
+    if (!copies.ok) setError(copies.message);
+    for (const file of copies.ok ? copies.files : []) {
       const result = await uploadPhoto(await compressPhoto(file));
       if (!result.ok) {
         setError(result.message);
@@ -80,9 +84,13 @@ export function PhotoFieldInput({
             aria-describedby={[statusId, error && errorId].filter(Boolean).join(" ")}
             aria-invalid={Boolean(error) || undefined}
             onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              event.target.value = "";
-              if (files.length) void add(files.slice(0, 1), true);
+              const input = event.target;
+              const files = Array.from(input.files ?? []).slice(0, 1);
+              if (!files.length) return;
+              // Сбрасываем выбор только после того, как файл прочитан в память.
+              void add(files, true).finally(() => {
+                input.value = "";
+              });
             }}
           />
           {photoId ? (

@@ -1,15 +1,16 @@
 """HTTP-слой фото: загрузка в два шага и выдача превью владельцу черновика."""
 
+import logging
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, File, Form, Request, Response, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.auth.deps import UserId, set_cookie
 from app.api.deps import SettingsDep, get_photo_processor, get_photo_repo, get_storage
-from app.api.limits import PHOTO_UPLOAD
+from app.api.limits import PHOTO_UPLOAD, PHOTO_UPLOAD_FALLBACK
 from app.api.photos.media import redirect_to
 from app.application.funnel import service as funnel
 from app.application.photos.ports import PhotoRepo
@@ -22,15 +23,17 @@ from app.application.photos.service import (
     submit_upload,
 )
 from app.application.photos.storage import ObjectStorage
-from app.application.photos.uploads import UploadFormOut, new_upload_form
+from app.application.photos.uploads import UploadFormOut, new_upload_form, store_upload
 from app.domain.errors import AppError, NotFoundError
 from app.domain.photos.drafts import DRAFT_COOKIE, DRAFT_COOKIE_MAX_AGE, draft_token
 from app.domain.photos.entities import Photo
 from app.domain.photos.status import CHECKED, PROCESSING
+from app.domain.photos.validation import MAX_UPLOAD_BYTES
 from app.infrastructure.alerts import safe_alert
 from app.infrastructure.persistence.deps import get_session
 
 router = APIRouter(tags=["photos"])
+log = logging.getLogger(__name__)
 
 
 class FaceOut(BaseModel):
@@ -111,7 +114,6 @@ def _remember_upload(
         session.rollback()
 
 
-
 def _upload_result(photo: Photo) -> str:
     if photo.status == CHECKED:
         return "фото принято"
@@ -145,6 +147,38 @@ def start_upload(
     """Establish the anonymous owner before upload/confirmation, including response retries."""
     _set_draft_cookie(request, response, draft_token(draft))
     return new_upload_form(storage)
+
+
+class UploadFileOut(BaseModel):
+    upload_id: uuid.UUID
+
+
+@router.post(
+    "/photos/uploads/{upload_id}/file",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PHOTO_UPLOAD_FALLBACK)],
+)
+def upload_file_fallback(
+    upload_id: uuid.UUID,
+    storage: Storage,
+    file: Annotated[UploadFile, File()],
+    reason: Annotated[str, Form()] = "",
+    draft: DraftCookie = None,
+) -> UploadFileOut:
+    """Запасной шаг 1: если браузер не смог положить файл в хранилище сам (обрыв мобильной
+    сети), он шлёт тот же файл сюда. Лимит размера тот же, проверку делает воркер как обычно."""
+    if not draft:
+        # Форму выдаёт POST /photos/uploads, он же ставит cookie черновика.
+        raise NotFoundError("photo_upload_missing")
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    log.warning(
+        "photo upload fallback upload_id=%s bytes=%s reason=%s",
+        upload_id,
+        len(data),
+        reason[:80].replace("\n", " "),
+    )
+    store_upload(storage, upload_id, data, file.content_type)
+    return UploadFileOut(upload_id=upload_id)
 
 
 @router.post("/photos", status_code=status.HTTP_201_CREATED)

@@ -123,7 +123,6 @@ def _clean_gift(gift: GiftText | None) -> tuple[str, str | None] | None:
     return sender, (gift.message or "").strip() or None
 
 
-
 def _guest_buyer(
     session: Repository, email: str | None, privacy: bool, pd_consent: bool
 ) -> uuid.UUID:
@@ -218,7 +217,9 @@ def place_order(
         typed = _guest_buyer(session, email, True, True)
         user_id = typed
     bindings = ordered_photos(product.fields, photo_inputs)
-    if marker is not None and _allowlisted(session, user_id, settings):
+    # Бесплатно только для подтверждённого входа: почта, введённая на шаге оплаты,
+    # не подтверждена, и по ней нельзя получить чужой бесплатный доступ.
+    if marker is not None and not guest and _allowlisted(session, viewer.user_id, settings):
         # Аккаунт из списка бесплатных: разбор без оплаты.
         photos = owned_sources(
             session, bindings, draft=viewer.draft, user_id=None if guest else user_id
@@ -364,8 +365,8 @@ def resume_order_payment(
             razbor_marker(order.recipe_snapshot) is not None
             or colors_marker(order.recipe_snapshot) is not None
         )
-        and order.user_id is not None
-        and _allowlisted(session, order.user_id, settings)
+        and viewer.user_id is not None
+        and _allowlisted(session, viewer.user_id, settings)
     ):
         return _view(session, make_free(session, order), None)
     try:
@@ -566,7 +567,7 @@ def request_colors(
             # Оплата уже прошла, набор встанет в очередь вместе с заказом.
             session.commit()
             return _view(session, child, None)
-        if _colors_free(session, parent.user_id, settings):
+        if _colors_free(session, viewer.user_id, settings):
             return _view(session, make_free(session, child), None)
         return _pay(session, provider, child, receipts, reopen)
     base = _look(report.report, look)
@@ -602,7 +603,7 @@ def request_colors(
     }
     report.color_sets = [e for e in sets if e.get("look") != look] + [fresh]
     session.flush()
-    if _colors_free(session, parent.user_id, settings):
+    if _colors_free(session, viewer.user_id, settings):
         return _view(session, make_free(session, child), None)
     return _pay(session, provider, child, receipts, reopen)
 
@@ -610,7 +611,10 @@ def request_colors(
 def _colors_free(
     session: Repository, user_id: uuid.UUID | None, settings: AppConfig | None
 ) -> bool:
-    """Доплата «Образ в других цветах» бесплатна для аккаунтов из VG_FREE_EMAILS."""
+    """Доплата «Образ в других цветах» бесплатна для аккаунтов из VG_FREE_EMAILS.
+
+    Смотрим только на подтверждённый вход, а не на почту заказа: гость мог ввести любую.
+    """
     return settings is not None and user_id is not None and _allowlisted(session, user_id, settings)
 
 
