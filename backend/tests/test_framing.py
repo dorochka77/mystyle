@@ -1,4 +1,4 @@
-"""Кадрирование перед рисованием: маска от нейронки и откат на сегментатор."""
+"""Кадрирование перед рисованием: кадр вокруг лица и студийный фон без платных вызовов."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from app.application.razbor.service import Drawn
 from app.infrastructure.razbor import framing
 
 
@@ -18,18 +17,11 @@ def _jpeg(arr: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def _scene() -> np.ndarray:
+def _scene(h: int = 400, w: int = 300) -> np.ndarray:
     """Пёстрый фон и тёмный «человек» в центре."""
     rng = np.random.default_rng(1)
-    arr = rng.integers(0, 255, (400, 300, 3)).astype(np.float32)
-    arr[120:400, 90:210] = (60, 40, 30)
-    return arr
-
-
-def _green(shift: int = 0) -> np.ndarray:
-    arr = np.zeros((400, 300, 3), np.float32)
-    arr[:] = (0, 255, 0)
-    arr[120:400, 90 + shift : 210 + shift] = (60, 40, 30)
+    arr = rng.integers(0, 255, (h, w, 3)).astype(np.float32)
+    arr[int(h * 0.3) :, int(w * 0.3) : int(w * 0.7)] = (60, 40, 30)
     return arr
 
 
@@ -38,52 +30,31 @@ FACE = np.array([[110, 150], [190, 150], [150, 250], [150, 200]], np.float32)
 
 @pytest.fixture
 def fake_face(monkeypatch: pytest.MonkeyPatch) -> None:
-    def points(rgb: np.ndarray) -> np.ndarray | None:
-        dark = (rgb.astype(np.float32).sum(axis=2) < 200)[150]
-        cols = np.nonzero(dark)[0]
-        if len(cols) == 0:
-            return None
-        dx = float(cols.mean()) - 150
-        return FACE + np.array([dx, 0], np.float32)
+    monkeypatch.setattr(framing, "_points", lambda rgb: FACE * (rgb.shape[1] / 300))
 
-    monkeypatch.setattr(framing, "_points", points)
-    monkeypatch.setattr(framing, "_segmenter_alpha", lambda rgb: np.ones(rgb.shape[:2], np.float32))
+    def person_only(rgb: np.ndarray) -> np.ndarray:
+        return (rgb.astype(np.float32).sum(axis=2) < 200).astype(np.float32)
+
+    monkeypatch.setattr(framing, "_segmenter_alpha", person_only)
 
 
-def test_green_alpha_separates_person() -> None:
-    a = framing.green_alpha(_green().astype(np.uint8))
-    assert a[10, 10] == 0
-    assert a[300, 150] == 1
-
-
-def test_no_face_returns_original_without_calling_matte() -> None:
-    called = []
+def test_no_face_returns_original() -> None:
     src = _jpeg(np.full((200, 200, 3), 128))
-    got = framing.prepare_for_draw(src, lambda j, p: called.append(1) or Drawn(b""))
+    got = framing.prepare_for_draw(src)
     assert got.data == src
     assert got.cost_kopecks == 0
-    assert not called
 
 
-def test_matte_mask_replaces_background(fake_face: None) -> None:
-    green = _jpeg(_green(shift=12))  # нейронка чуть сдвинула кадр
-    got = framing.prepare_for_draw(_jpeg(_scene()), lambda j, p: Drawn(green, 97))
-    assert got.cost_kopecks == 97
-    out = np.asarray(Image.open(io.BytesIO(got.data)).convert("RGB")).astype(int)
-    corner = out[5, 5]
-    assert np.abs(corner - np.array(framing.BACKGROUND_RGB)).max() < 12
-
-
-def test_broken_matte_falls_back_to_segmenter(fake_face: None) -> None:
-    def boom(jpeg: bytes, prompt: str) -> Drawn:
-        raise RuntimeError("routerai down")
-
-    got = framing.prepare_for_draw(_jpeg(_scene()), boom)
+def test_background_is_replaced_and_free(fake_face: None) -> None:
+    got = framing.prepare_for_draw(_jpeg(_scene()))
     assert got.cost_kopecks == 0
-    assert got.data
+    out = np.asarray(Image.open(io.BytesIO(got.data)).convert("RGB")).astype(int)
+    assert np.abs(out[3, 3] - np.array(framing.BACKGROUND_RGB)).max() < 14
 
 
-def test_matte_without_face_is_rejected_but_paid(fake_face: None) -> None:
-    empty = _jpeg(np.full((400, 300, 3), (0, 255, 0)))
-    got = framing.prepare_for_draw(_jpeg(_scene()), lambda j, p: Drawn(empty, 97))
-    assert got.cost_kopecks == 97
+def test_frame_is_three_by_four_and_capped(fake_face: None) -> None:
+    got = framing.prepare_for_draw(_jpeg(_scene(4000, 3000)))
+    with Image.open(io.BytesIO(got.data)) as im:
+        w, h = im.size
+    assert max(w, h) <= framing.OUT_SIDE
+    assert abs(w / h - 3 / 4) < 0.02

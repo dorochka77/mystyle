@@ -132,9 +132,9 @@ def _dispatch_regen(report_id: uuid.UUID) -> None:
 
 
 def _regen_dispatch() -> Callable[[uuid.UUID], None] | None:
-    if get_settings().environment is Environment.PRODUCTION:
-        return _dispatch_regen
-    return None
+    if get_settings().environment is Environment.TEST:
+        return None
+    return _dispatch_regen
 
 
 def _start_paid_now() -> None:
@@ -144,9 +144,11 @@ def _start_paid_now() -> None:
 
 
 def _paid_kick() -> Callable[[], None] | None:
-    if get_settings().environment is Environment.PRODUCTION:
-        return _start_paid_now
-    return None
+    # Прод на Aeza работает с VG_ENVIRONMENT=local, и раньше толчок там был выключен:
+    # отчёт создавал планировщик раз в 15 с, задачу слал ещё через 15 с (до 30 с простоя).
+    if get_settings().environment is Environment.TEST:
+        return None
+    return _start_paid_now
 
 
 def wire(app: FastAPI) -> None:

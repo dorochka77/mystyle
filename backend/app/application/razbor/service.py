@@ -253,6 +253,29 @@ def _saved_analysis(r: OrderReport) -> Analysis | None:
     return Analysis(report=dict(r.report), jobs=jobs, cost_kopecks=0)
 
 
+def _draw_source(deps: Deps, order: Order, data: bytes, resumed: bool) -> bytes:
+    """Кадр голова-плечи для нейронки. При продолжении берём сохранённый, не считаем заново."""
+    if resumed:
+        try:
+            return deps.load_photo(image_key(order.id, DRAW_SOURCE))
+        except Exception:
+            log.warning("razbor resume: draw source missing order=%s", order.id)
+    src = data
+    if deps.prepare_for_draw is not None:
+        try:
+            src = deps.prepare_for_draw(data).data
+        except Exception:
+            log.warning(
+                "razbor framing failed order=%s, drawing from original", order.id, exc_info=True
+            )
+    try:
+        # Кадр храним для кнопки «Перегенерировать образ» и для продолжения после падения.
+        deps.save_image(image_key(order.id, DRAW_SOURCE), src)
+    except Exception:
+        log.warning("razbor draw source save failed order=%s", order.id, exc_info=True)
+    return src
+
+
 def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> None:
     """Один разбор от проверки фото до готовых картинок. Платный вызов не повторяется."""
     if session.claim_report(report_id) is None:
@@ -292,6 +315,9 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         log.exception("razbor portrait failed order=%s", order.id)
         _fail(session, deps, r, order, "portrait_failed")
         return
+    # Кадр для рисования готовим до анализа: шаг рисования начинается сразу с картинок,
+    # а полоса готовности не стоит на месте, пока сервер вырезает фон.
+    draw_src = _draw_source(deps, order, data, resume is not None)
     if resume is not None:
         # Продолжение после падения воркера: анализ уже оплачен и сохранён.
         analysis = resume
@@ -312,29 +338,6 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         r.image_keys = {}
         r.step = STEP_DRAW
         session.commit()
-    draw_src: bytes | None = None
-    if resume is not None:
-        try:
-            draw_src = deps.load_photo(image_key(order.id, DRAW_SOURCE))
-        except Exception:
-            draw_src = None
-    if draw_src is None:
-        draw_src = data
-    if (resume is None or draw_src is data) and deps.prepare_for_draw is not None:
-        try:
-            prepared = deps.prepare_for_draw(data)
-            draw_src = prepared.data
-            r.cost_kopecks += prepared.cost_kopecks
-        except Exception:
-            log.warning(
-                "razbor framing failed order=%s, drawing from original", order.id, exc_info=True
-            )
-    try:
-        # Кадр храним для кнопки «Перегенерировать образ»: без него пришлось бы платить
-        # за вырезание фона ещё раз. Не сохранился, разбор всё равно продолжаем.
-        deps.save_image(image_key(order.id, DRAW_SOURCE), draw_src)
-    except Exception:
-        log.warning("razbor draw source save failed order=%s", order.id, exc_info=True)
     keys: dict[str, str] = {}
     drawn_cache: dict[str, bytes] = {}
     failed: list[str] = []

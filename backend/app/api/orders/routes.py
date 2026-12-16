@@ -71,7 +71,7 @@ from app.domain.errors import LimitError, NotFoundError
 from app.domain.orders.entities import Order
 from app.domain.payments.entities import PaymentAttempt
 from app.domain.payments.provider import PaymentProvider
-from app.domain.razbor.entities import RAZBOR_SLUG
+from app.domain.razbor.entities import PAUSED, RAZBOR_SLUG
 from app.domain.retention.policy import aware
 from app.domain.statuses import OrderStatus, PaymentAttemptStatus, ShareState
 from app.infrastructure.persistence.deps import get_session
@@ -373,8 +373,6 @@ class SharedVideoOut(BaseModel):
     kind: Literal["video", "photo"] = "video"
 
 
-
-
 @router.get("/share/{token}/order")
 def open_shared_order(
     token: str,
@@ -486,7 +484,8 @@ def get_order_razbor(
     """Ход разбора для экрана ожидания. Текст разбора приходит только когда он готов."""
     view = order_razbor(session, order_id, Viewer(user_id, draft, share))
     return RazborOut(
-        status=view.status,  # type: ignore[arg-type]
+        # Пауза ставится вручную; клиенту это просто «в очереди».
+        status="queued" if view.status == PAUSED else view.status,  # type: ignore[arg-type]
         step=view.step,  # type: ignore[arg-type]
         images_done=view.images_done,
         images_total=view.images_total,
