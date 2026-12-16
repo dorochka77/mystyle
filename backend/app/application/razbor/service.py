@@ -217,6 +217,33 @@ def _with_wishes(
     return Analysis(report=report, jobs=jobs, cost_kopecks=cost)
 
 
+# Сколько раз разбор может запускаться, считая первый. Дальше сбой и алерт, без платного цикла.
+MAX_ATTEMPTS = 3
+
+
+def _saved_analysis(r: OrderReport) -> Analysis | None:
+    """Сохранённый анализ прошлого запуска, если воркер упал уже на рисовании."""
+    if r.step != STEP_DRAW or not isinstance(r.report, dict):
+        return None
+    looks = r.report.get("looks")
+    if not isinstance(looks, list) or not looks:
+        return None
+    from app.infrastructure.razbor import studio
+
+    try:
+        jobs = [
+            DrawJob(str(lk["key"]), studio.prompt(lk))
+            for lk in looks
+            if isinstance(lk, dict) and lk.get("key")
+        ]
+    except Exception:
+        log.warning("razbor resume: cannot rebuild jobs", exc_info=True)
+        return None
+    if not jobs:
+        return None
+    return Analysis(report=dict(r.report), jobs=jobs, cost_kopecks=0)
+
+
 def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> None:
     """Один разбор от проверки фото до готовых картинок. Платный вызов не повторяется."""
     if session.claim_report(report_id) is None:
@@ -225,8 +252,16 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     if row is None:
         return
     r, order = row
+    r.attempts = r.attempts or 1
+    if r.attempts > MAX_ATTEMPTS:
+        _fail(session, deps, r, order, f"attempts_exhausted:{r.attempts - 1}")
+        return
     r.started_at = _now()
-    _step(session, r, STEP_CHECK)
+    resume = _saved_analysis(r)
+    if resume is None:
+        _step(session, r, STEP_CHECK)
+    else:
+        session.commit()
     photo = session.get_photo(order.photo_id) if order.photo_id else None
     if photo is None:
         _fail(session, deps, r, order, "photo_missing")
@@ -240,15 +275,7 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         log.exception("razbor photo load failed order=%s", order.id)
         _fail(session, deps, r, order, "photo_unavailable")
         return
-    try:
-        refusal = deps.check_photo(data)
-    except Exception:
-        log.exception("razbor photo check failed order=%s", order.id)
-        _fail(session, deps, r, order, "check_failed")
-        return
-    if refusal is not None:
-        _fail(session, deps, r, order, f"retake:{refusal}")
-        return
+    # Фото проверяется только при загрузке: после оплаты разбор его не отклоняет.
     try:
         portrait = deps.make_portrait(data) if deps.make_portrait is not None else data
         deps.save_image(image_key(order.id, PORTRAIT), portrait)
@@ -256,23 +283,35 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
         log.exception("razbor portrait failed order=%s", order.id)
         _fail(session, deps, r, order, "portrait_failed")
         return
-    _step(session, r, STEP_ANALYSIS)
-    try:
-        analysis = deps.analyze(data)
-        analysis = _with_wishes(analysis, order, complete=deps.wish_complete)
-    except Exception:
-        log.exception("razbor analysis failed order=%s", order.id)
-        _fail(session, deps, r, order, "analysis_failed")
-        return
-    r.report = analysis.report
-    r.cost_kopecks += analysis.cost_kopecks
-    r.images_total = len(analysis.jobs)
-    r.images_done = 0
-    r.image_keys = {}
-    r.step = STEP_DRAW
-    session.commit()
-    draw_src = data
-    if deps.prepare_for_draw is not None:
+    if resume is not None:
+        # Продолжение после падения воркера: анализ уже оплачен и сохранён.
+        analysis = resume
+        log.info("razbor resume order=%s attempt=%s", order.id, r.attempts)
+    else:
+        _step(session, r, STEP_ANALYSIS)
+        try:
+            analysis = deps.analyze(data)
+            analysis = _with_wishes(analysis, order, complete=deps.wish_complete)
+        except Exception:
+            log.exception("razbor analysis failed order=%s", order.id)
+            _fail(session, deps, r, order, "analysis_failed")
+            return
+        r.report = analysis.report
+        r.cost_kopecks += analysis.cost_kopecks
+        r.images_total = len(analysis.jobs)
+        r.images_done = 0
+        r.image_keys = {}
+        r.step = STEP_DRAW
+        session.commit()
+    draw_src: bytes | None = None
+    if resume is not None:
+        try:
+            draw_src = deps.load_photo(image_key(order.id, DRAW_SOURCE))
+        except Exception:
+            draw_src = None
+    if draw_src is None:
+        draw_src = data
+    if (resume is None or draw_src is data) and deps.prepare_for_draw is not None:
         try:
             prepared = deps.prepare_for_draw(data)
             draw_src = prepared.data
@@ -292,15 +331,30 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
     failed: list[str] = []
     workers = max(1, deps.max_parallel)
     waiting: dict[str, list[DrawJob]] = {}
+    saved = dict(r.image_keys or {}) if resume is not None else {}
     for j in analysis.jobs:
+        if j.key in saved:
+            keys[j.key] = saved[j.key]
+            continue
         if j.base is not None:
             waiting.setdefault(j.base, []).append(j)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures: dict[Future[Drawn], DrawJob] = {
             pool.submit(_draw_checked, deps, draw_src, j): j
             for j in analysis.jobs
-            if j.base is None
+            if j.base is None and j.key not in keys
         }
+        # Перекраска, чья основа уже была готова до падения.
+        for base_key in [k for k in waiting if k in keys]:
+            try:
+                base_img = deps.load_photo(keys[base_key])
+            except Exception:
+                base_img = None
+            for child in waiting.pop(base_key):
+                if base_img is None:
+                    futures[pool.submit(_draw_checked, deps, draw_src, DrawJob(child.key, child.fallback or child.prompt))] = child
+                else:
+                    futures[pool.submit(_recolor_checked, deps, draw_src, base_img, child)] = child
         while futures:
             done, _ = wait(futures, return_when=FIRST_COMPLETED)
             for f in done:

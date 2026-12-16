@@ -416,7 +416,9 @@ def test_upload_check_does_not_ask_gender(monkeypatch) -> None:  # type: ignore[
     from app.application.photos.service import face_refusal
     from app.infrastructure.razbor.engine_adapter import RazborEngine
 
-    monkeypatch.setattr(RazborEngine, "check", lambda self, data: None)
+    monkeypatch.setattr(
+        "app.infrastructure.razbor.engine_adapter.upload_face_refusal", lambda data: None
+    )
 
     def boom(self, data):  # type: ignore[no-untyped-def]
         raise AssertionError("gender model must not run on upload")

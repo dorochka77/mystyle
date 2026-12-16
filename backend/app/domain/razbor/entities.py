@@ -95,6 +95,8 @@ class OrderReport(Entity):
     purged_at: datetime | None = None
     # Перегенерации: сколько уже потрачено из REGEN_FREE и какие картинки ждут перерисовки.
     regenerations_used: int = 0
+    # Сколько раз разбор запускался, считая повторы после падения воркера.
+    attempts: int = 0
     regen_queue: list[str] | None = None
     # Купленные доплаты «Образ в других цветах»: [{look, order_id, status, looks: [...]}].
     color_sets: list[dict[str, object]] | None = None

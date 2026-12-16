@@ -175,17 +175,16 @@ def mark_failed(repo: PhotoRepo, storage: ObjectStorage, upload_id: uuid.UUID, c
 
 
 def face_refusal(jpeg: bytes) -> str | None:
-    """Проверка лица при загрузке фото, до оплаты.
+    """Проверка фото при загрузке, до оплаты: есть ли лицо и не слишком ли оно мелкое.
 
-    Только бесплатные замеры: лицо, резкость, свет. Пол на загрузке не спрашиваем:
-    нейронка пола добавляла десятки секунд ожидания. Мужское фото проходит загрузку
-    и после оплаты получает мужской разбор.
+    Размеры снимка проверяет нормализация (короткая сторона от 512 px). Резкость, свет
+    и пол не проверяем: клиенту нужна быстрая проверка, подходит фото или нет.
     """
-    from app.infrastructure.razbor.engine_adapter import RazborEngine
+    from app.infrastructure.razbor.engine_adapter import upload_face_refusal
 
     started = time.monotonic()
     try:
-        reason = RazborEngine("").check(jpeg)
+        reason = upload_face_refusal(jpeg)
     except Exception:
         log.exception("face check failed")
         from app.infrastructure.alerts import safe_alert
@@ -193,7 +192,7 @@ def face_refusal(jpeg: bytes) -> str | None:
         safe_alert("⚠️ Проверка фото на загрузке упала\nКод: check_failed", dedupe="check_failed")
         return "check_failed"
     log.info(
-        "face check local %.1f s, %s",
+        "face check %.2f s, %s",
         time.monotonic() - started,
         reason or "ok",
     )

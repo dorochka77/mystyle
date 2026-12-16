@@ -2,6 +2,7 @@
 
 import json
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Iterator
@@ -36,8 +37,6 @@ celery_app.conf.update(
         "videograph.regenerate_razbor": {"queue": "razbor"},
         "videograph.draw_razbor_colors": {"queue": "razbor"},
         "videograph.backfill_makeup_maps": {"queue": "razbor"},
-        # Проверка загруженного фото тоже тяжёлая: обычному воркеру с лимитом 300 МБ её мало.
-        "videograph.process_photo_upload": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -219,16 +218,39 @@ def process_receipts() -> int:
 
 
 @contextmanager
-def job_lock(kind: str, job_id: str, timeout: int = 240) -> Iterator[bool]:
+def job_lock(
+    kind: str, job_id: str, timeout: int = 240, heartbeat: int | None = None
+) -> Iterator[bool]:
     # TTL больше жёсткого срока жизни задачи (180 с). Зависший процесс завершится раньше,
     # чем другой worker получит замок. Чужой замок никогда не снимаем.
+    # heartbeat: короткий TTL, который живой процесс продлевает каждые heartbeat секунд.
+    # Убитый процесс продлевать перестаёт, и замок освобождается за timeout секунд.
     lock = Redis.from_url(str(settings.redis_url)).lock(
-        f"vg:{kind}:{job_id}", timeout=timeout, blocking=False
+        f"vg:{kind}:{job_id}",
+        timeout=timeout,
+        blocking=False,
+        thread_local=heartbeat is None,
     )
     acquired = lock.acquire()
+    stop = threading.Event()
+    beat: threading.Thread | None = None
+    if acquired and heartbeat is not None:
+
+        def keep_alive() -> None:
+            while not stop.wait(heartbeat):
+                try:
+                    lock.extend(timeout, replace_ttl=True)
+                except Exception:
+                    log.warning("lock heartbeat failed %s:%s", kind, job_id, exc_info=True)
+
+        beat = threading.Thread(target=keep_alive, daemon=True)
+        beat.start()
     try:
         yield acquired
     finally:
+        stop.set()
+        if beat is not None:
+            beat.join(timeout=5)
         if acquired:
             with suppress(LockError):
                 lock.release()
@@ -257,6 +279,27 @@ def process_generation(generation_id: str) -> bool:
 
 
 RAZBOR_STALE_MINUTES = 12
+# Замок разбора живёт 90 с и продлевается живым процессом каждые 20 с.
+RAZBOR_LOCK_TTL = 90
+RAZBOR_LOCK_HEARTBEAT = 20
+# Разбор в работе без замка дольше этого срока считаем брошенным: процесс умер.
+RAZBOR_ORPHAN_SECONDS = 60
+
+
+def _requeue_orphans(repo: object) -> None:
+    """Разбор, чей процесс умер, остаётся running без замка. Вернуть его в очередь сразу."""
+    from datetime import UTC, datetime, timedelta
+
+    redis = Redis.from_url(str(settings.redis_url))
+    before = datetime.now(UTC) - timedelta(seconds=RAZBOR_ORPHAN_SECONDS)
+    changed = False
+    for rid in repo.running_report_ids(before):  # type: ignore[attr-defined]
+        if not redis.exists(f"vg:razbor:{rid}"):
+            repo.requeue_running(rid)  # type: ignore[attr-defined]
+            changed = True
+            log.warning("razbor %s orphaned, requeued", rid)
+    if changed:
+        repo.commit()  # type: ignore[attr-defined]
 
 
 @celery_app.task(name="videograph.process_razbor_queue")
@@ -271,6 +314,7 @@ def process_razbor_queue() -> int:
         repo = RazborRepository(session)
         repo.requeue_stale(datetime.now(UTC) - timedelta(minutes=RAZBOR_STALE_MINUTES))
         repo.commit()
+        _requeue_orphans(repo)
         ids = repo.queued_report_ids()
         regen = repo.regen_report_ids()
         colors = repo.colors_report_ids()
@@ -307,7 +351,7 @@ def process_razbor(report_id: str) -> bool:
     from app.infrastructure.razbor.runner import build_deps
 
     rid = uuid.UUID(report_id)
-    with job_lock("razbor", str(rid), timeout=660) as acquired:
+    with job_lock("razbor", str(rid), timeout=RAZBOR_LOCK_TTL, heartbeat=RAZBOR_LOCK_HEARTBEAT) as acquired:
         if not acquired:
             return False
         try:
@@ -474,33 +518,6 @@ def _razbor_photo_refusal(jpeg: bytes) -> str | None:
     from app.application.photos.service import face_refusal
 
     return face_refusal(jpeg)
-
-
-def _preload_upload_models() -> None:
-    """Загрузить модели лица при старте процесса разбора.
-
-    Тогда первая проверка не платит холодный старт.
-    """
-    import sys
-
-    if not any("razbor@" in arg or arg == "razbor" for arg in sys.argv):
-        return
-    try:
-        from app.infrastructure.razbor.engine import measure
-
-        measure.lm()
-        measure.sg()
-    except Exception:
-        log.exception("face models preload failed")
-
-
-from celery.signals import worker_process_init  # noqa: E402
-
-
-@worker_process_init.connect
-def _on_worker_start(**_kwargs: object) -> None:
-    _preload_upload_models()
-
 
 
 def _alert_photo_result(upload_id: uuid.UUID) -> None:
