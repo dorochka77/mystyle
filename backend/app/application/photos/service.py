@@ -1,6 +1,7 @@
 """Сценарии работы с фото: принять загрузку, найти своё фото, отдать готовый кадр."""
 
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -183,6 +184,7 @@ def face_refusal(jpeg: bytes) -> str | None:
     from app.infrastructure.config import get_settings
     from app.infrastructure.razbor.engine_adapter import RazborEngine
 
+    started = time.monotonic()
     try:
         reason = RazborEngine("").check(jpeg)
     except Exception:
@@ -191,7 +193,9 @@ def face_refusal(jpeg: bytes) -> str | None:
 
         safe_alert("⚠️ Проверка фото на загрузке упала\nКод: check_failed", dedupe="check_failed")
         return "check_failed"
+    local_s = time.monotonic() - started
     if reason is not None:
+        log.info("face check local %.1f s, refused %s", local_s, reason)
         return reason
     settings = get_settings()
     key = settings.routerai_api_key.get_secret_value() if settings.routerai_api_key else ""
@@ -199,7 +203,14 @@ def face_refusal(jpeg: bytes) -> str | None:
         log.warning("gender check skipped: no routerai key")
         return None
     try:
+        gender_started = time.monotonic()
         verdict = RazborEngine(key).male_refusal(jpeg)
+        log.info(
+            "face check local %.1f s, gender %.1f s, verdict %s",
+            local_s,
+            time.monotonic() - gender_started,
+            verdict or "ok",
+        )
         if verdict == "gender_unknown":
             from app.infrastructure.alerts import safe_alert
 

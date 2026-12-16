@@ -117,6 +117,8 @@ services:
     image: stylist-api
     restart: unless-stopped
     mem_limit: 900m
+    # Не отдавать процесс разбора в подкачку: после ответа нейронки пола он десятки секунд читал себя с диска.
+    memswap_limit: 900m
     stop_grace_period: 10m
     environment: *env
     command: ["celery", "-A", "worker", "worker", "-Q", "razbor", "-c", "1", "--hostname=razbor@%h", "--loglevel=INFO"]

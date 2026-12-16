@@ -561,6 +561,7 @@ def process_photo_upload(upload_id: str) -> bool:
             repo.commit()
         try:
             normalized = normalize_upload(storage, pid)
+            log.info("photo upload %s normalized in %.1f s", pid, time.monotonic() - started)
             try:
                 refusal = _razbor_photo_refusal(normalized.jpeg)
             except Exception:
@@ -577,6 +578,7 @@ def process_photo_upload(upload_id: str) -> bool:
                 )
                 return False
             key = store_normalized(storage, pid, normalized)
+            log.info("photo upload %s stored in %.1f s", pid, time.monotonic() - started)
         except (TooLargeError, RejectedError) as e:
             with get_sessionmaker()() as session:
                 mark_failed(SqlPhotoRepo(session), storage, pid, e.code)
