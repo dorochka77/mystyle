@@ -179,7 +179,9 @@ def upload_photo(
         raise
     _set_draft_cookie(request, response, accepted.draft)
     _remember_upload(request, response, session, visitor)
-    _alert_upload(request, body.upload_id, _upload_result(accepted.photo))
+    # Пока фото проверяет процесс разбора, итог ещё неизвестен. Его пришлёт воркер.
+    if accepted.photo.status != PROCESSING:
+        _alert_upload(request, body.upload_id, _upload_result(accepted.photo))
     if accepted.photo.status == PROCESSING:
         response.status_code = status.HTTP_202_ACCEPTED
     return PhotoOut.of(accepted.photo)

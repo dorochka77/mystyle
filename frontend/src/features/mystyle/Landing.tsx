@@ -26,7 +26,7 @@ const card = "rounded-card border-heavy border-ink p-5 shadow-pop";
 export function Landing() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-site flex-col px-5 md:px-8">
-      <SiteHeader logoClass="text-heading sm:text-title" className="py-4" />
+      <SiteHeader logoClass="text-2xl sm:text-title" className="py-4" />
 
       <main className="flex-1">
         <section className="grid items-center gap-10 pt-6 pb-12 lg:grid-cols-hero lg:pt-12 lg:pb-16">

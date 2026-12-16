@@ -104,9 +104,13 @@ def _example_media(storage: Annotated[ObjectStorage, Depends(get_storage)]) -> E
 
 
 def _photo_processor() -> ImmediatePhotoProcessor | CeleryPhotoProcessor:
-    if get_settings().environment is Environment.PRODUCTION:
-        return CeleryPhotoProcessor()
-    return ImmediatePhotoProcessor()
+    # На стенде VG_ENVIRONMENT=local, и раньше проверка шла внутри API.
+    # API упирался в лимит 512 МБ, уходил в подкачку и после ответа нейронки
+    # поднимал себя с диска десятки секунд. Проверку забирает процесс разбора:
+    # у него лимит 900 МБ. В тестах оставляем проверку в том же процессе.
+    if get_settings().environment is Environment.TEST:
+        return ImmediatePhotoProcessor()
+    return CeleryPhotoProcessor()
 
 
 @contextmanager

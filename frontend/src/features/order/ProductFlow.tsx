@@ -202,11 +202,25 @@ export function ProductFlow({ product }: { product: Product }) {
                     {s === 1 && (
                       <>
                         <ProductInputs
-                          fields={product.fields ?? []}
+                          fields={
+                            razbor
+                              ? (product.fields ?? []).filter((field) => field.type === "photo")
+                              : (product.fields ?? [])
+                          }
                           inputs={inputs}
                           setInputs={setInputs}
                           photoInputs={photoInputs}
-                          setPhotoInputs={setPhotoInputs}
+                          setPhotoInputs={(values) => {
+                            setPhotoInputs(values);
+                            // Разбор: принятое фото сразу открывает оплату.
+                            // Пожелание остаётся на шаге оплаты, чтобы его не пропустить.
+                            if (
+                              razbor &&
+                              !free &&
+                              Object.values(values).some((ids) => ids.length > 0)
+                            )
+                              setStep(2);
+                          }}
                           onBusy={setBusy}
                           disabled={busy}
                         />
@@ -217,6 +231,14 @@ export function ProductFlow({ product }: { product: Product }) {
                     )}
                     {s === 2 && (
                       <>
+                            {razbor && (
+                              <ProductInputs
+                                fields={(product.fields ?? []).filter((field) => field.type !== "photo")}
+                                inputs={inputs}
+                                setInputs={setInputs}
+                                disabled={busy}
+                              />
+                            )}
                             {razbor && me !== undefined && (
                               <div className="mt-4">
                                 <label className="text-sm font-semibold" htmlFor="promo-code">

@@ -8,7 +8,7 @@ import { cx } from "@/shared/ui/styles";
 
 /** Ссылка-кнопка в шапке: «Войти» или «Мои разборы». Высота 44 px под палец. */
 export const pillLink =
-  "inline-flex min-h-11 items-center rounded-pill border-control border-ink bg-card px-5 font-extrabold shadow-pop-sm transition-colors hover:bg-highlight";
+  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-pill border-control border-ink bg-card px-3 font-extrabold shadow-pop-sm transition-colors hover:bg-highlight sm:px-5";
 
 export const DOCS = [
   ["/offer", "Оферта"],

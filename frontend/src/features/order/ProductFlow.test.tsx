@@ -432,14 +432,11 @@ test("разбор: поле запроса необязательно, пуст
       }}
     />,
   );
+  expect(screen.queryByLabelText("Хотите что-то конкретное?")).toBeNull();
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Шаг 2 из 2");
   expect(screen.getByLabelText("Хотите что-то конкретное?")).toBeTruthy();
   expect(screen.getByText("(необязательно)")).toBeTruthy();
-  pick(file("me.jpg", "image/jpeg"));
-  await vi.waitFor(() =>
-    expect(screen.getByRole("button", { name: "Продолжить" })).toBeEnabled(),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
-  await screen.findByText("Шаг 2 из 2");
 });
 
 test("разбор: заполненный запрос уходит в заказ", async () => {
@@ -461,14 +458,10 @@ test("разбор: заполненный запрос уходит в зака
     />,
   );
   pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Шаг 2 из 2");
   fireEvent.change(screen.getByLabelText("Хотите что-то конкретное?"), {
     target: { value: "каскад, блонд" },
   });
-  await vi.waitFor(() =>
-    expect(screen.getByRole("button", { name: "Продолжить" })).toBeEnabled(),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
-  await screen.findByText("Шаг 2 из 2");
   const emailInput = await screen.findByLabelText("Почта для чека и разбора");
   expect(emailInput).toHaveValue("me@example.com");
   fireEvent.click(screen.getByRole("checkbox", { name: /политику/ }));

@@ -1,6 +1,8 @@
 """Celery worker. Задачи подтверждаются после выполнения, чтобы пережить падение worker."""
 
 import json
+import logging
+import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -20,6 +22,7 @@ from app.infrastructure.process_size import worker_concurrency
 from app.infrastructure.retention.repository import SqlRepository as RetentionRepository
 
 settings = get_settings()
+log = logging.getLogger(__name__)
 
 celery_app = Celery("videograph", broker=str(settings.redis_url), backend=None)
 celery_app.conf.update(
@@ -33,6 +36,8 @@ celery_app.conf.update(
         "videograph.regenerate_razbor": {"queue": "razbor"},
         "videograph.draw_razbor_colors": {"queue": "razbor"},
         "videograph.backfill_makeup_maps": {"queue": "razbor"},
+        # Проверка загруженного фото тоже тяжёлая: обычному воркеру с лимитом 300 МБ её мало.
+        "videograph.process_photo_upload": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -471,6 +476,59 @@ def _razbor_photo_refusal(jpeg: bytes) -> str | None:
     return face_refusal(jpeg)
 
 
+def _preload_upload_models() -> None:
+    """Загрузить модели лица при старте процесса разбора.
+
+    Тогда первая проверка не платит холодный старт.
+    """
+    import sys
+
+    if not any("razbor@" in arg or arg == "razbor" for arg in sys.argv):
+        return
+    try:
+        from app.infrastructure.razbor.engine import measure
+
+        measure.lm()
+        measure.sg()
+    except Exception:
+        log.exception("face models preload failed")
+
+
+from celery.signals import worker_process_init  # noqa: E402
+
+
+@worker_process_init.connect
+def _on_worker_start(**_kwargs: object) -> None:
+    _preload_upload_models()
+
+
+
+def _alert_photo_result(upload_id: uuid.UUID) -> None:
+    """Сообщить владельцу итог проверки, которую API уже не ждёт."""
+    from app.domain.photos.status import CHECKED
+    from app.infrastructure.alerts import safe_alert
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.photos.repo import SqlPhotoRepo
+
+    try:
+        with get_sessionmaker()() as session:
+            photo = SqlPhotoRepo(session).get(upload_id)
+        if photo is None:
+            return
+        if photo.status == CHECKED:
+            result = "фото принято"
+        elif photo.reject_code:
+            result = f"отказ, код {photo.reject_code}"
+        else:
+            result = photo.status
+        safe_alert(
+            f"📷 Загрузил фото\nРезультат: {result}",
+            dedupe=f"photo_upload:{upload_id}",
+        )
+    except Exception:
+        log.exception("photo upload alert failed")
+
+
 @celery_app.task(name="videograph.process_photo_upload", time_limit=180, soft_time_limit=150)
 def process_photo_upload(upload_id: str) -> bool:
     from app.application.photos.service import (
@@ -489,6 +547,7 @@ def process_photo_upload(upload_id: str) -> bool:
 
     del get_settings
     pid = uuid.UUID(upload_id)
+    started = time.monotonic()
     with job_lock("photo", str(pid)) as acquired:
         if not acquired:
             return False
@@ -509,13 +568,23 @@ def process_photo_upload(upload_id: str) -> bool:
             if refusal is not None:
                 with get_sessionmaker()() as session:
                     mark_failed(SqlPhotoRepo(session), storage, pid, refusal)
+                _alert_photo_result(pid)
+                log.info(
+                    "photo upload %s rejected in %.1f s: %s",
+                    pid,
+                    time.monotonic() - started,
+                    refusal,
+                )
                 return False
             key = store_normalized(storage, pid, normalized)
         except (TooLargeError, RejectedError) as e:
             with get_sessionmaker()() as session:
                 mark_failed(SqlPhotoRepo(session), storage, pid, e.code)
+            _alert_photo_result(pid)
             return False
         with get_sessionmaker()() as session:
             mark_checked(SqlPhotoRepo(session), pid, normalized, key)
         storage.delete(upload_key(pid))
+    _alert_photo_result(pid)
+    log.info("photo upload %s checked in %.1f s", pid, time.monotonic() - started)
     return True
