@@ -11,15 +11,23 @@ function stateOf(i: number, razbor: Razbor): State {
   return i === current ? "now" : "next";
 }
 
-/** Опорные точки готовности: что уже точно сделано (floor) и до какой отметки можно ползти, пока ждём следующий шаг (ceil). */
-function milestonesOf(razbor: Razbor): { floor: number; ceil: number } {
+/** Сколько картинок сервер рисует одновременно (max_parallel в runner.py). */
+export const DRAWING_AT_ONCE = 3;
+
+/**
+ * Опорные точки готовности: что уже точно сделано (floor) и до какой отметки можно ползти, пока ждём следующий шаг (ceil).
+ * На рисовании потолок честно учитывает картинки, которые рисуются прямо сейчас: раньше полоса
+ * упиралась в 42% и стояла, пока не придёт первая картинка.
+ */
+export function milestonesOf(razbor: Razbor): { floor: number; ceil: number } {
   if (razbor.status === "succeeded" || razbor.step === "done") return { floor: 100, ceil: 100 };
   if (razbor.step === "check") return { floor: 3, ceil: 20 };
   if (razbor.step === "analysis") return { floor: 20, ceil: 34 };
   const total = Math.max(razbor.images_total, 1);
   const per = 60 / total;
   const floor = 35 + razbor.images_done * per;
-  return { floor: Math.round(floor), ceil: Math.min(97, Math.round(floor + per - 1)) };
+  const inFlight = Math.min(total, razbor.images_done + DRAWING_AT_ONCE);
+  return { floor: Math.round(floor), ceil: Math.min(97, Math.round(35 + inFlight * per - 1)) };
 }
 
 /** Плавная готовность: каждую секунду прибавляем немного, не обгоняя следующий шаг и никогда не откатываясь назад. */
@@ -33,7 +41,8 @@ export function useSmoothProgress(razbor: Razbor): number {
       setShown((v) => {
         const base = Math.max(v, floor);
         if (base >= ceil) return base;
-        return Math.min(ceil, base + Math.max(0.25, (ceil - base) * 0.05));
+        // Чем ближе к потолку, тем медленнее, но без полной остановки, пока он не достигнут.
+        return Math.min(ceil, base + Math.max(0.15, (ceil - base) * 0.04));
       });
     }, 1000);
     return () => clearInterval(timer);

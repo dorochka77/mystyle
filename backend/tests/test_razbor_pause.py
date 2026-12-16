@@ -44,11 +44,13 @@ def test_paused_report_is_not_dispatched_and_resume_returns_it(session: Session)
     assert pause.pause(session, oid)
     assert SqlRepository(session).queued_report_ids() == []
     row = session.scalar(select(OrderReport).where(OrderReport.order_id == oid))
-    assert row is not None and row.status == PAUSED
+    assert row is not None
+    assert row.status == PAUSED
 
     assert pause.resume(session, oid)
     session.refresh(row)
-    assert row.status == "queued" and row.attempts == 0
+    assert row.status == "queued"
+    assert row.attempts == 0
     assert SqlRepository(session).queued_report_ids() == [row.id]
 
 

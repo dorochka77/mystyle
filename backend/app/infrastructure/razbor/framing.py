@@ -65,7 +65,11 @@ def _segmenter_alpha(rgb: np.ndarray) -> np.ndarray:
     """Маска человека 0..1 размером с кадр. Сегментатору отдаём уменьшенную копию."""
     h, w = rgb.shape[:2]
     k = min(1.0, SEG_SIDE / max(h, w))
-    small = rgb if k >= 1 else cv2.resize(rgb, (round(w * k), round(h * k)), cv2.INTER_AREA)
+    small = (
+        rgb
+        if k >= 1
+        else cv2.resize(rgb, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
+    )
     mask = (
         sg()
         .segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(small)))

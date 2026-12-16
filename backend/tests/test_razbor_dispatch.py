@@ -96,7 +96,8 @@ def test_dead_worker_lock_is_released_and_report_requeued_at_once(
     assert db == [rid]
     assert sent == [str(rid)]
     assert not redis.exists(celery_app._owner_key())
-    assert len(alerts) == 1 and "упал" in alerts[0]
+    assert len(alerts) == 1
+    assert "упал" in alerts[0]
 
 
 def test_live_owner_is_left_alone(sent: list[str], db: list[uuid.UUID]) -> None:
@@ -106,7 +107,8 @@ def test_live_owner_is_left_alone(sent: list[str], db: list[uuid.UUID]) -> None:
     redis.set(celery_app._owner_key(), f"{rid}:{os.getppid()}")
     assert celery_app.recover_dead_razbor(redis) is None  # type: ignore[arg-type]
     assert redis.exists(f"vg:razbor:{rid}")
-    assert db == [] and sent == []
+    assert db == []
+    assert sent == []
 
 
 def test_no_owner_means_nothing_to_recover(sent: list[str]) -> None:

@@ -40,7 +40,9 @@ def face_vector(jpeg: bytes) -> np.ndarray | None:
     # Детектор на полном кадре 2-3 тыс. px держал сотни мегабайт буферов. Ищем лицо
     # на копии до DETECT_SIDE px, а вектор считаем по исходнику: точки лица масштабируем.
     k = min(1.0, DETECT_SIDE / max(h, w))
-    small = im if k >= 1 else cv2.resize(im, (round(w * k), round(h * k)), cv2.INTER_AREA)
+    small = (
+        im if k >= 1 else cv2.resize(im, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
+    )
     with _lock:
         det, rec = _models()
         det.setInputSize((small.shape[1], small.shape[0]))

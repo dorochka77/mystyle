@@ -72,3 +72,64 @@ it("читает выбранный файл в память", async () => {
     expect(await r.files[0]!.text()).toBe("jpeg");
   }
 });
+
+it("старт загрузки и регистрация фото переживают обрыв связи", async () => {
+  const calls: string[] = [];
+  const failed = new Set<string>();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      // Каждый путь API первый раз обрывается, второй раз отвечает.
+      if (!failed.has(url) && url.startsWith("/api/")) {
+        failed.add(url);
+        throw new TypeError("Load failed");
+      }
+      if (url === "/api/photos/uploads") return json(201, form);
+      if (url === form.url) return new Response(null, { status: 204 });
+      if (url === "/api/photos") return json(202, { ...checked, status: "processing" });
+      if (url === "/api/photos/u1") return json(200, checked);
+      throw new Error(url);
+    }),
+  );
+  const r = await uploadPhoto(file, { ...fast, apiRetryMs: [0, 0] });
+  expect(r).toEqual({ ok: true, photo: checked });
+  expect(calls.filter((c) => c === "POST /api/photos/uploads")).toHaveLength(2);
+  expect(calls.filter((c) => c === "POST /api/photos")).toHaveLength(2);
+  // Обрыв во время опроса готовности тоже не ломает загрузку.
+  expect(calls.filter((c) => c === "GET /api/photos/u1")).toHaveLength(2);
+});
+
+it("при перегрузке (429) повторяет дважды и честно сдаётся", async () => {
+  let starts = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/photos/uploads") {
+        starts += 1;
+        return json(429, { error: { code: "rate_limited" } });
+      }
+      throw new Error(url);
+    }),
+  );
+  const r = await uploadPhoto(file, { ...fast, apiRetryMs: [0, 0] });
+  expect(r.ok).toBe(false);
+  expect(starts).toBe(3);
+});
+
+it("отказ с кодом 4xx не повторяет", async () => {
+  let starts = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/photos/uploads") {
+        starts += 1;
+        return json(403, { error: { code: "forbidden" } });
+      }
+      throw new Error(url);
+    }),
+  );
+  const r = await uploadPhoto(file, { ...fast, apiRetryMs: [0, 0] });
+  expect(r.ok).toBe(false);
+  expect(starts).toBe(1);
+});

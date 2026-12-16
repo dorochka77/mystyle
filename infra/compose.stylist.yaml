@@ -136,8 +136,13 @@ services:
     # теперь простая и живёт в обычном worker.
     memswap_limit: 1200m
     stop_grace_period: 10m
-    environment: *env
-    command: ["celery", "-A", "worker", "worker", "-Q", "razbor", "-c", "1", "--hostname=razbor@%h", "--loglevel=INFO"]
+    environment:
+      <<: *env
+      # Меньше арен malloc у потоков рисования: память не дробится.
+      MALLOC_ARENA_MAX: "2"
+    # После задачи, раздувшей процесс больше 300 МБ (то есть после каждого разбора), дочерний
+    # процесс заменяется свежим: память не копится от разбора к разбору (OOM 16.12).
+    command: ["celery", "-A", "worker", "worker", "-Q", "razbor", "-c", "1", "--max-memory-per-child=300000", "--hostname=razbor@%h", "--loglevel=INFO"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

@@ -66,6 +66,31 @@ async function wait(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+type Result<T> = { ok: true; data: T } | { ok: false; message: string; code?: string; status?: number };
+
+/** Обрыв связи, таймаут прокси или перегрузка: такой запрос стоит повторить. 4xx с кодом окончательны. */
+export function isTransient(r: { ok: boolean; status?: number }): boolean {
+  if (r.ok) return false;
+  return r.status === undefined || r.status === 0 || r.status === 429 || r.status >= 500;
+}
+
+/** Паузы перед повторами коротких запросов API: две попытки сверх первой. */
+const API_RETRY_MS = [800, 2_000] as const;
+
+/** Короткий запрос к API с повторами при обрыве. На телефоне связь моргает, и одна неудача ломала загрузку. */
+export async function withRetry<T>(
+  call: () => Promise<Result<T>>,
+  delays: readonly number[] = API_RETRY_MS,
+): Promise<Result<T>> {
+  let last = await call();
+  for (const d of delays) {
+    if (!isTransient(last)) return last;
+    await wait(d);
+    last = await call();
+  }
+  return last;
+}
+
 /** Тексты, когда файл так и не дошёл до нас. */
 export const UPLOAD_FAILED =
   "Фото не загрузилось: связь оборвалась. Проверьте интернет (лучше Wi‑Fi) и попробуйте ещё раз.";
@@ -105,6 +130,8 @@ export type UploadOptions = {
   retryDelaysMs?: readonly number[];
   /** Сколько ждать одну отправку в хранилище, прежде чем считать её оборванной. */
   attemptTimeoutMs?: number;
+  /** Паузы перед повторами коротких запросов API (старт, регистрация). */
+  apiRetryMs?: readonly number[];
 };
 const RETRY_DELAYS_MS = [1_500, 3_000] as const;
 const ATTEMPT_TIMEOUT_MS = 60_000;
@@ -157,7 +184,7 @@ export async function uploadPhoto(
 ): Promise<
   { ok: true; photo: UploadedPhoto } | { ok: false; message: string }
 > {
-  const start = await photosApi("post", "/api/photos/uploads");
+  const start = await withRetry(() => photosApi("post", "/api/photos/uploads"), opts.apiRetryMs);
   if (!start.ok) return { ok: false, message: start.message };
   const form = start.data;
 
@@ -177,7 +204,11 @@ export async function uploadPhoto(
     }
   }
 
-  const saved = await photosApi("post", "/api/photos", { body: { upload_id: form.upload_id } });
+  // Повтор безопасен: тот же upload_id API регистрирует один раз и возвращает ту же запись.
+  const saved = await withRetry(
+    () => photosApi("post", "/api/photos", { body: { upload_id: form.upload_id } }),
+    opts.apiRetryMs,
+  );
   if (!saved.ok) return { ok: false, message: saved.message };
   let photo = saved.data;
   const deadline = Date.now() + PROCESS_TIMEOUT_MS;
@@ -192,7 +223,11 @@ export async function uploadPhoto(
     const next = await photosApi("get", "/api/photos/{photo_id}", {
       path: { photo_id: photo.id },
     });
-    if (!next.ok) return { ok: false, message: next.message };
+    // Обрыв во время опроса не ошибка загрузки: файл уже у нас, спросим ещё раз до общего срока.
+    if (!next.ok) {
+      if (isTransient(next)) continue;
+      return { ok: false, message: next.message };
+    }
     photo = next.data;
   }
   if (photo.status === "failed") {
