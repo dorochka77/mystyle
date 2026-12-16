@@ -30,13 +30,25 @@ def sg():
 
 
 SHARP_MIN = 15
-USE_SCLERA_GAINS = False
+# Опорный белый: белок глаза приводим к типичному цвету белка (чуть тёплый, не чисто серый)
+# и к типичной яркости. Это убирает оттенок света и экспозицию: кожа, волосы и глаза
+# мерятся относительно белка того же человека, а он от фото к фото один и тот же.
+# Цель (R/G 1.17, B/G 0.93 в линейном RGB) взята между типичным цветом белка из литературы
+# и средним по сгенерированным лицам, на которых настраивались пороги.
+SCLERA_TARGET = np.array([1.17, 1.0, 0.93])
+SCLERA_TARGET_G = 0.38  # линейная яркость белка после поправки, около 165 в sRGB
+GAIN_MIN, GAIN_MAX = 0.45, 2.4
+# если белок дальше этого от типичного по цвету, свет экзотический: поправка частичная
+SCLERA_RATIO_OK = (0.45, 2.2)
+SHADOW_DL = 8.0
+SKIN_R = 0.06  # радиус участка кожи в долях ширины лица
+LBROW = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46]
+RBROW = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]
+SKIN_POINTS = [205, 425, 50, 280, 187, 411, 151, 9, 108, 337, 199]
 LEYE = [33, 160, 158, 133, 153, 144]
 REYE = [362, 385, 387, 263, 373, 380]
 LIRIS = [468, 469, 470, 471, 472]
 RIRIS = [473, 474, 475, 476, 477]
-CHEEKS = [205, 425, 50, 280]
-FOREHEAD = [151, 9]
 
 
 def srgb2lin(x):
@@ -56,6 +68,69 @@ def lab(rgb):  # rgb uint8 Nx3 -> Lab (D65), используем OpenCV float
 
 def med(a):
     return np.median(a, axis=0)
+
+
+def sclera_ref(rgb, eyes):
+    """Опорный белый по белкам обоих глаз.
+
+    Пиксели белка: самые богатые синим внутри контура глаза без радужки (кожа века и ресницы
+    бедны синим). Порядок пикселей по одному каналу не меняется от оттенка света и экспозиции,
+    поэтому при любом свете берутся одни и те же пиксели. Пересвеченные (блик) не берём.
+    Цвет белка считаем медианой отношений R/G и B/G по пикселям обоих глаз (от яркости
+    не зависят), яркость по более светлому глазу: при боковом свете второй в тени.
+    """
+    ratios, greens, rgbs = [], [], []
+    for m in eyes:
+        px = rgb[m]
+        if len(px) < 30:
+            continue
+        px = px[px.max(axis=1) < 250]
+        if len(px) < 20:
+            continue
+        blue = px[:, 2].astype(np.float32)
+        sel = px[blue >= np.percentile(blue, 60)]
+        if len(sel) < 12:
+            continue
+        lin = srgb2lin(sel.astype(np.float32))
+        g = np.maximum(lin[:, 1], 1e-4)
+        ratios.append(np.stack([lin[:, 0] / g, lin[:, 2] / g], axis=1))
+        greens.append(float(np.median(lin[:, 1])))
+        rgbs.append(sel)
+    if not ratios:
+        return None
+    rr = np.median(np.concatenate(ratios), axis=0)
+    G = max(greens)
+    allpx = np.concatenate(rgbs)
+    return {
+        "lin": np.array([rr[0] * G, G, rr[1] * G]),
+        "px": int(len(allpx)),
+        "rgb": [int(v) for v in allpx.mean(axis=0)],
+    }
+
+
+def white_balance(sclera):
+    """Множители по каналам в линейном RGB, чтобы белок стал типичным белком типичной яркости.
+
+    Без белка поправки нет (reliable False): тогда цветотип по-старому меньше верит подтону.
+    При очень цветном свете поправка только наполовину, и тоже reliable False.
+    """
+    if sclera is None or sclera[1] < 0.02:
+        return {"gains": np.ones(3), "applied": False, "reliable": False, "exposure": 1.0}
+    ratio = sclera / max(float(sclera[1]), 1e-4)
+    chroma = SCLERA_TARGET / np.maximum(ratio, 1e-4)
+    lo, hi = SCLERA_RATIO_OK
+    reliable = bool(np.all(ratio >= lo) and np.all(ratio <= hi))
+    if not reliable:
+        chroma = np.sqrt(chroma)
+    expo = float(np.clip(SCLERA_TARGET_G / float(sclera[1]), GAIN_MIN, GAIN_MAX))
+    g = np.clip(chroma * expo, GAIN_MIN, GAIN_MAX)
+    return {
+        "gains": g,
+        "applied": True,
+        "reliable": reliable,
+        "exposure": round(expo, 2),
+        "chroma_gains": [round(float(x), 2) for x in chroma],
+    }
 
 
 def measure(path):
@@ -108,52 +183,75 @@ def measure(path):
     yy, xx = np.mgrid[:h, :w]
     iris = np.zeros((h, w), bool)
     irisr = []
-    for ids in (LIRIS, RIRIS):
+    eyes = []
+    for ids, lid in ((LIRIS, LEYE), (RIRIS, REYE)):
         c = P[ids[0]]
         rad = np.mean([np.hypot(*(P[i] - c)) for i in ids[1:]])
         irisr.append(rad)
-        iris |= ((xx - c[0]) ** 2 + (yy - c[1]) ** 2) <= (rad * 1.05) ** 2
-    scl = eye & ~iris
-    px = rgb[scl].astype(np.float32)
+        disk = ((xx - c[0]) ** 2 + (yy - c[1]) ** 2) <= (rad * 1.05) ** 2
+        iris |= disk
+        wide = ((xx - c[0]) ** 2 + (yy - c[1]) ** 2) <= (rad * 1.15) ** 2
+        eyes.append(poly(lid) & ~wide)
+    ref = sclera_ref(rgb, eyes)
     sclera = None
-    if len(px) >= 25:
-        L = lab(px)[:, 0]
-        keep = L >= np.percentile(L, 50)
-        px = px[keep]
-        # отсеиваем блики (почти белые) и тёмные ресницы
-        lin = srgb2lin(px).mean(axis=0)
-        sclera = lin
-        out["sclera_px"] = int(len(px))
-        out["sclera_rgb"] = [int(v) for v in px.mean(axis=0)]
+    if ref is not None:
+        sclera = ref["lin"]
+        out["sclera_px"] = ref["px"]
+        out["sclera_rgb"] = ref["rgb"]
     else:
         out["problems"].append("no_sclera")
-    gains = np.ones(3)
     if sclera is not None:
-        # белок должен стать нейтральным: приводим к серому той же яркости
+        # прежняя шкала цветного света: насколько белок далёк от серого (её читает light_check)
         g = sclera.mean() / np.maximum(sclera, 1e-4)
-        gains = np.clip(g, 0.6, 1.7)
-        out["gains"] = [round(float(x), 2) for x in gains]
+        out["gains"] = [round(float(x), 2) for x in np.clip(g, 0.6, 1.7)]
         out["cast_ratio_RB"] = round(float(sclera[0] / max(sclera[2], 1e-4)), 2)
-    if not USE_SCLERA_GAINS:
-        gains = np.ones(3)
-    lin_img = srgb2lin(rgb.astype(np.float32)) * gains
+    wb = white_balance(sclera)
+    out["wb"] = {k: v for k, v in wb.items() if k != "gains"}
+    lin_img = srgb2lin(rgb.astype(np.float32)) * wb["gains"].astype(np.float32)
     corr = lin2srgb(lin_img).astype(np.uint8)
-    # кожа: щёки и лоб внутри маски лица
+    del lin_img
+    # кожа: щёки, лоб и подбородок внутри маски лица, по каждому участку отдельно.
+    # Участки в тени (боковой свет) отбрасываем, блики и тени внутри участка срезаем перцентилями.
     skin_m = seg == 3
-    pm = np.zeros((h, w), bool)
-    rad = int(fw * 0.045)
-    for i in CHEEKS + FOREHEAD:
+    # пересвеченные пиксели (любой канал у потолка) цвет кожи уже не несут
+    unclipped = rgb.max(axis=2) < 250
+    rad = int(fw * SKIN_R)
+    patches = []
+    n_all = n_clip = 0
+    for i in SKIN_POINTS:
         c = P[i]
-        pm |= ((xx - c[0]) ** 2 + (yy - c[1]) ** 2) <= rad**2
-    sk = pm & skin_m & ~eye
-    if sk.sum() < 200:
-        sk = pm
-    # исключаем блики и тени по яркости
-    S = lab(corr[sk])
-    keep = (S[:, 0] > np.percentile(S[:, 0], 15)) & (S[:, 0] < np.percentile(S[:, 0], 92))
-    S = S[keep]
-    # openCV Lab float: L 0..100, a,b ~ -127..127
-    skin = med(S)
+        pm = (((xx - c[0]) ** 2 + (yy - c[1]) ** 2) <= rad**2) & ~eye
+        n_all += int(pm.sum())
+        n_clip += int((pm & ~unclipped).sum())
+        m_ = pm & skin_m & unclipped
+        if m_.sum() < 40:
+            m_ = pm & unclipped
+        if m_.sum() < 20:
+            continue
+        S = lab(corr[m_])
+        keep = (S[:, 0] > np.percentile(S[:, 0], 15)) & (S[:, 0] < np.percentile(S[:, 0], 92))
+        if keep.sum() < 10:
+            continue
+        patches.append(med(S[keep]))
+    if not patches:
+        out["problems"].append("no_skin")
+        return out
+    Pt = np.array(patches)
+    # вес участка плавно падает, если он темнее светлых участков (тень от бокового света);
+    # плавный вес, а не отбор по порогу: иначе цвет кожи скачет, когда участок то входит, то нет
+    wt = np.clip(1 - (np.percentile(Pt[:, 0], 75) - Pt[:, 0]) / SHADOW_DL, 0.05, 1)
+    skin = (Pt * wt[:, None]).sum(axis=0) / wt.sum()
+    out["skin_patches"] = int((wt > 0.5).sum())
+    # доля пересвеченной кожи: при большой цвет кожи читается по остаткам, верим меньше
+    out["skin_clipped"] = round(n_clip / max(1, n_all), 3)
+    # брови: тёмные пиксели внутри контура брови, дополняют волосы (окрашивание, шапка)
+    bm = poly(LBROW) | poly(RBROW)
+    brow = None
+    if bm.sum() >= 60:
+        B = lab(corr[bm])
+        dark = B[:, 0] <= np.percentile(B[:, 0], 40)
+        if dark.sum() >= 20:
+            brow = med(B[dark])
     # волосы
     hm = seg == 1
     box = np.zeros((h, w), bool)
@@ -201,8 +299,14 @@ def measure(path):
             "hue": round(hue(hair), 1),
             "chroma": round(ch(hair), 1),
         }
+    if brow is not None:
+        out["brow"] = {
+            "L": round(float(brow[0]), 1),
+            "hue": round(hue(brow), 1),
+            "chroma": round(ch(brow), 1),
+        }
     # без поправки (для сравнения)
-    S0 = lab(rgb[sk])
+    S0 = lab(rgb[skin_m & ~eye]) if (skin_m & ~eye).sum() >= 50 else lab(rgb[eye])
     out["skin_raw"] = {"L": round(float(np.median(S0[:, 0])), 1), "hue": round(hue(med(S0)), 1)}
     out["ok"] = not out["problems"]
     return out

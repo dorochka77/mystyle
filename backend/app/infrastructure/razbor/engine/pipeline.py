@@ -94,14 +94,19 @@ def axes(m, cast):
     и не должны ни гасить настоящую яркую зиму, ни создавать её.
     Подтон по оттенку чуть менее крутой, чем раньше (делитель 8 вместо 6).
     """
-    s, e, h = m["skin"], m["eye"], m.get("hair") or m["eye"]
-    V = 0.35 * s["L"] + 0.45 * h["L"] + 0.2 * e["L"]
+    s, e, h = m["skin"], m["eye"], m.get("hair") or m.get("brow") or m["eye"]
+    br = m.get("brow")
+    if br and m.get("hair"):
+        # брови дополняют волосы: окрашивание или шапка меньше сбивают глубину
+        V = 0.35 * s["L"] + 0.35 * h["L"] + 0.1 * br["L"] + 0.2 * e["L"]
+    else:
+        V = 0.35 * s["L"] + 0.45 * h["L"] + 0.2 * e["L"]
     depth = float(np.clip((52 - V) / 24, 0, 1))
     contrast = s["L"] - min(h["L"], e["L"])
-    ch_parts = [s["chroma"], e["chroma"]]
-    if h["chroma"] > 10:
-        ch_parts.append(h["chroma"])
-    meanch = sum(ch_parts) / len(ch_parts)
+    # Волосы участвуют плавно: вес растёт с хромой от 6 до 14. Жёсткий порог «больше 10»
+    # давал скачок цветотипа, когда хрома волос гуляла около порога от фото к фото.
+    w_hair = float(np.clip((h["chroma"] - 6) / 8, 0, 1))
+    meanch = (s["chroma"] + e["chroma"] + w_hair * h["chroma"]) / (2 + w_hair)
     contrast_term = float(np.clip((contrast - 25) / 35, 0, 1))
     chroma_term = float(np.clip((meanch - 8) / 16, 0, 1))
     bright = contrast_term * 0.35 + chroma_term * 0.65
@@ -109,8 +114,11 @@ def axes(m, cast):
     # Олива при холодном свете теряет b*, но a* остаётся скромным — не путать с розовым холодом.
     hue_s = float(np.clip((s["hue"] - 55) / 8, -1, 1))
     yb_s = float(np.clip((s["b"] - 0.8 * s["a"]) / 10, -1, 1))
-    u_skin = 0.5 * hue_s + 0.5 * yb_s
-    u = 0.6 * u_skin + 0.4 * (np.clip((h["hue"] - 60) / 8, -1, 1) if h["chroma"] > 10 else 0)
+    # у бледной кожи (хрома меньше 14) угол оттенка шумит: пара единиц a/b дают 10 градусов.
+    # Тогда опираемся больше на жёлтый против красного, он линейный и не шумит.
+    w_h = float(np.clip((s["chroma"] - 4) / 10, 0, 1))
+    u_skin = (0.5 * w_h * hue_s + 0.5 * yb_s) / (0.5 * w_h + 0.5)
+    u = 0.6 * u_skin + 0.4 * w_hair * float(np.clip((h["hue"] - 60) / 8, -1, 1))
     shrink = 1 - min(1, cast / 25) * 0.8  # при цветном свете подтону верим меньше
     return (
         float(np.clip(u * shrink, -1, 1)),
@@ -334,7 +342,7 @@ ANALYSIS_MODEL = "openai/gpt-5.6-luna-pro"
 CHEAP_MODEL = "qwen/qwen3.7-flash"
 
 
-def call_llm(path, prompt, model=CHEAP_MODEL):
+def call_llm(path, prompt, model=CHEAP_MODEL, temperature=0.2):
     im = cv2.imread(path)
     hh, ww = im.shape[:2]
     k = 1280 / max(hh, ww)
@@ -354,7 +362,7 @@ def call_llm(path, prompt, model=CHEAP_MODEL):
                 ],
             }
         ],
-        "temperature": 0.2,
+        "temperature": temperature,
         "response_format": {"type": "json_object"},
     }
     r = httpx.post(
@@ -642,14 +650,42 @@ def measured_shape(path):
         return None
 
 
-def color_candidates(m, cast):
-    """Цветотип по замеру цвета: один кандидат при уверенном замере, два при сомнении."""
-    if not m.get("skin"):
+# больше этой доли пересвеченной кожи: замер кожи ненадёжен, уверенность режем
+SKIN_CLIPPED_MAX = 0.2
+
+
+def effective_cast(m, lc):
+    """Цветной свет, который остался после поправки по белкам.
+
+    Если поправка по белку прошла (белок найден и свет не экзотический), оттенок света
+    уже убран из пикселей, и подтону верим полностью. Иначе как раньше: чем цветнее свет,
+    тем ближе подтон к нейтральному.
+    """
+    wb = m.get("wb") or {}
+    if wb.get("applied") and wb.get("reliable"):
+        return 0.0
+    return float(lc.get("cast", 0.0))
+
+
+def color_type_of(m, lc):
+    """Итоговый цветотип считают правила по нормализованным замерам, модель его не выбирает.
+
+    Возвращает id, ближайший запасной тип, уверенность и флаг reliable (была ли надёжная
+    поправка света по белкам). Одежда и фон сюда не попадают: замер идёт по маскам лица,
+    волос, бровей и глаз.
+    """
+    if not m.get("skin") or not m.get("eye"):
         return None
-    c = classify(m, cast)
-    if c["confidence"] >= 0.85:
-        return [c["id"]]
-    return [c["id"], c["second"]]
+    c = classify(m, effective_cast(m, lc))
+    wb = m.get("wb") or {}
+    c["reliable"] = bool(
+        wb.get("applied")
+        and wb.get("reliable")
+        and float(m.get("skin_clipped") or 0) <= SKIN_CLIPPED_MAX
+    )
+    if not c["reliable"]:
+        c["confidence"] = round(min(c["confidence"], 0.6), 2)
+    return c
 
 
 def analyze(path, m, lc, gender="female"):
@@ -660,19 +696,28 @@ def analyze(path, m, lc, gender="female"):
     res = {"measure": m, "light_warning": lc.get("cast_warn", 0) > 12}
     res["gender"] = gender
     shape_ids = measured_shape(path)
-    types = color_candidates(m, lc["cast"])
+    verdict = color_type_of(m, lc)
+    # цветотип решают правила, модели даём ровно один: так одежда на фото и случайность
+    # модели не могут его поменять
+    types = [verdict["id"]] if verdict else None
     res["shape_measured"] = shape_ids
     res["types_measured"] = types
+    res["color_measured"] = verdict
+    if verdict and verdict["reliable"]:
+        # свет уже выровнен по белкам, жёлтое предупреждение не нужно
+        res["light_warning"] = False
     hm = m.get("hair")
     level = level_from_L(hm["L"]) if hm else None
     prompt = build_prompt(gender, shape_ids, types, level)
     total = 0.0
     a = None
     for _attempt in range(3):
-        a, c = call_llm(path, prompt, ANALYSIS_MODEL)
+        a, c = call_llm(path, prompt, ANALYSIS_MODEL, temperature=0)
         total += c
         if a is None:
             continue
+        if verdict and isinstance(a.get("color_type"), dict):
+            a["color_type"]["id"] = verdict["id"]
         if level is not None:
             a["hair_level_now"] = level
         errs = validate(a, gender, shape_ids, types)
@@ -686,8 +731,19 @@ def analyze(path, m, lc, gender="female"):
     if a is None or validate(a, gender, shape_ids, types):
         return None, total
     ctype = a["color_type"]["id"]
-    conf = a["color_type"].get("confidence")
-    res["color_type"] = {"id": ctype, "confidence": conf if isinstance(conf, (int, float)) else 0.5}
+    if verdict:
+        res["color_type"] = {
+            "id": ctype,
+            "confidence": verdict["confidence"],
+            "second": verdict["second"],
+            "reliable": verdict["reliable"],
+        }
+    else:
+        conf = a["color_type"].get("confidence")
+        res["color_type"] = {
+            "id": ctype,
+            "confidence": conf if isinstance(conf, (int, float)) else 0.5,
+        }
     level = a.get("hair_level_now")
     res["hair_level"] = level
     res["hair_length_now"] = a.get("hair_length_now")

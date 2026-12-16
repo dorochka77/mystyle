@@ -70,7 +70,7 @@ def upload_face_refusal(data: bytes) -> str | None:
     bgr = cv2.imdecode(np.frombuffer(_shrink(data), np.uint8), cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError("bad_image")
-    h, w = bgr.shape[:2]
+    _h, w = bgr.shape[:2]
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     found = M.lm().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
     faces = found.face_landmarks or []
@@ -214,6 +214,10 @@ def build_analysis(res: dict[str, Any], cost_kopecks: int) -> Analysis:
             "avoid": ctype.get("avoid", []),
             "confidence": res["color_type"]["confidence"],
             "light_warning": res.get("light_warning", False),
+            # для разбора жалоб: ближайший тип, оси замера и была ли надёжная поправка света
+            "second": res["color_type"].get("second"),
+            "reliable": res["color_type"].get("reliable"),
+            "axes": (res.get("color_measured") or {}).get("axes"),
         },
         "haircuts": haircuts,
         "haircuts_avoid": avoid,
