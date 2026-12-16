@@ -189,8 +189,7 @@ def face_refusal(jpeg: bytes) -> str | None:
         log.exception("face check failed")
         from app.infrastructure.alerts import safe_alert
 
-        safe_alert("⚠️ Проверка фото на загрузке упала
-Код: check_failed", dedupe="check_failed")
+        safe_alert("⚠️ Проверка фото на загрузке упала\nКод: check_failed", dedupe="check_failed")
         return "check_failed"
     log.info(
         "face check %.2f s, %s",

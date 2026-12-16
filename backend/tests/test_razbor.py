@@ -125,22 +125,15 @@ def test_success_goes_through_steps_and_fulfils_order() -> None:
     assert ("running", "draw", 3) in repo.steps
 
 
-def test_photo_refusal_fails_before_any_paid_call() -> None:
+def test_razbor_does_not_reject_photo_after_payment() -> None:
+    """Фото проверяется только на загрузке: после оплаты разбор его не отклоняет."""
     photo = _photo()
     order = _order(photo.id)
     repo = FakeRepo(_report(order), order, photo)
-    called: list[str] = []
-    deps = _deps(
-        check_photo=lambda d: "too_dark",
-        analyze=lambda d: called.append("analyze"),
-        draw=lambda d, p: called.append("draw"),
-    )
+    deps = _deps(check_photo=lambda d: "too_dark")
     process_report(repo, deps, repo.report.id)
-    assert repo.report.status == "failed"
-    assert repo.report.error == "retake:too_dark"
-    assert order.status == "failed"
-    assert called == []
-    assert deps.cleaned == [order.id]  # type: ignore[attr-defined]
+    assert repo.report.status == "succeeded"
+    assert order.status == "fulfilled"
 
 
 def test_analysis_failure_cleans_source_photo() -> None:

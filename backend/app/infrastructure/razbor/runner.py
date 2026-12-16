@@ -165,7 +165,7 @@ def build_deps(session: Session) -> Deps:
             check_photo=engine.check,
             analyze=engine.analyze,
             draw=drawer,
-            max_parallel=12,
+            max_parallel=3,
             recolor=SeedreamDrawer(key, model=RECOLOR_MODEL),
             wish_complete=make_complete(key),
             prepare_for_draw=lambda jpeg: prepare_for_draw(jpeg, matte),

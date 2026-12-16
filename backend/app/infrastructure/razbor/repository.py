@@ -71,7 +71,7 @@ class SqlRepository(SqlTransaction):
         return self.session.scalar(
             update(OrderReport)
             .where(OrderReport.id == report_id, OrderReport.status == "queued")
-            .values(status="running")
+            .values(status="running", attempts=OrderReport.attempts + 1)
             .returning(OrderReport.id)
         )
 
@@ -96,3 +96,20 @@ class SqlRepository(SqlTransaction):
             .returning(OrderReport.id)
         ).all()
         return len(ids)
+
+    def running_report_ids(self, before: datetime) -> list[uuid.UUID]:
+        """Разборы в работе, которые не обновлялись с указанного времени."""
+        return list(
+            self.session.scalars(
+                select(OrderReport.id).where(
+                    OrderReport.status == "running", OrderReport.updated_at < before
+                )
+            ).all()
+        )
+
+    def requeue_running(self, report_id: uuid.UUID) -> None:
+        self.session.execute(
+            update(OrderReport)
+            .where(OrderReport.id == report_id, OrderReport.status == "running")
+            .values(status="queued")
+        )
