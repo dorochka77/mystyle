@@ -46,5 +46,6 @@ def rate_limit(bucket: str, *rules: tuple[int, int]) -> Callable[[Request, Limit
 LOGIN_REQUEST = rate_limit("auth_request", (5, 60), (20, 3600))
 LOGIN_VERIFY = rate_limit("auth_verify", (10, 60), (40, 3600))
 PHOTO_UPLOAD = rate_limit("photo_upload", (10, 60), (60, 3600))
+PHOTO_UPLOAD_FALLBACK = rate_limit("photo_upload_fallback", (10, 60), (60, 3600))
 ORDER_CREATE = rate_limit("order_create", (10, 60), (40, 3600))
 ADMIN_LOGIN = rate_limit("admin_login", (5, 60), (30, 3600))

@@ -5,7 +5,7 @@ import uuid
 from pydantic import BaseModel
 
 from app.application.photos.storage import ObjectNotFoundError, ObjectStorage
-from app.domain.errors import RejectedError
+from app.domain.errors import RejectedError, TooLargeError
 from app.domain.photos.validation import MAX_UPLOAD_BYTES, PhotoError, PhotoRejectedError
 
 
@@ -27,6 +27,24 @@ def new_upload_form(storage: ObjectStorage) -> UploadFormOut:
     upload_id = uuid.uuid4()
     url, fields = storage.upload_form(upload_key(upload_id), MAX_UPLOAD_BYTES)
     return UploadFormOut(upload_id=upload_id, url=url, fields=fields)
+
+
+def store_upload(
+    storage: ObjectStorage, upload_id: uuid.UUID, data: bytes, content_type: str | None
+) -> None:
+    """Запасной путь: файл пришёл через API, кладём его туда же, куда его кладёт браузер.
+
+    Дальше всё как обычно: подтверждение POST /api/photos и проверка воркером.
+    Если прямая загрузка всё-таки дошла до хранилища, ничего не перезаписываем.
+    """
+    if not data:
+        raise RejectedError(PhotoError.EMPTY.value)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise TooLargeError(PhotoError.TOO_BIG_FILE.value)
+    key = upload_key(upload_id)
+    if storage.exists(key):
+        return
+    storage.put(key, data, (content_type or "application/octet-stream")[:100])
 
 
 def take_upload(storage: ObjectStorage, upload_id: uuid.UUID) -> bytes:

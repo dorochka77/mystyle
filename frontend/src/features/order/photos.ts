@@ -66,13 +66,94 @@ async function wait(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Тексты, когда файл так и не дошёл до нас. */
+export const UPLOAD_FAILED =
+  "Фото не загрузилось: связь оборвалась. Проверьте интернет (лучше Wi‑Fi) и попробуйте ещё раз.";
+export const READ_FAILED =
+  "Не получилось открыть фото на телефоне. Выберите его ещё раз или сохраните в галерею и загрузите оттуда.";
+
+async function readBytes(file: File): Promise<ArrayBuffer> {
+  if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 /**
- * Загрузка: API выдаёт подписанную форму, браузер кладёт файл прямо в хранилище,
- * затем API только регистрирует загрузку, а воркер проверяет и сохраняет фото.
- * Браузер коротко опрашивает готовность.
+ * Копия выбранных файлов в памяти. Делать сразу после выбора, до сброса input.value:
+ * Safari на iPhone иногда теряет доступ к файлу из галереи, и позже его уже не прочитать.
+ */
+export async function readPicked(
+  files: File[],
+): Promise<{ ok: true; files: File[] } | { ok: false; message: string }> {
+  try {
+    const copies = await Promise.all(
+      files.map(async (f) => new File([await readBytes(f)], f.name, { type: f.type, lastModified: f.lastModified })),
+    );
+    if (copies.some((c, i) => c.size === 0 && files[i]!.size > 0)) return { ok: false, message: READ_FAILED };
+    return { ok: true, files: copies };
+  } catch {
+    return { ok: false, message: READ_FAILED };
+  }
+}
+
+export type UploadOptions = {
+  /** Паузы перед повторами отправки в хранилище: две попытки сверх первой. */
+  retryDelaysMs?: readonly number[];
+  /** Сколько ждать одну отправку в хранилище, прежде чем считать её оборванной. */
+  attemptTimeoutMs?: number;
+};
+const RETRY_DELAYS_MS = [1_500, 3_000] as const;
+const ATTEMPT_TIMEOUT_MS = 60_000;
+
+type PutResult = { ok: true } | { ok: false; reason: string; tooBig?: boolean };
+
+async function putOnce(url: string, body: FormData, timeoutMs: number): Promise<PutResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: "POST", body, signal: controller.signal });
+    if (res.ok) return { ok: true };
+    return { ok: false, reason: `s3_status_${res.status}` };
+  } catch {
+    return { ok: false, reason: controller.signal.aborted ? "s3_timeout" : "s3_network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Файл прямо в хранилище; при обрыве повторяем с паузой. */
+async function putToStorage(
+  form: { url: string; fields: Record<string, string> },
+  file: File,
+  opts: UploadOptions,
+): Promise<PutResult> {
+  const delays = opts.retryDelaysMs ?? RETRY_DELAYS_MS;
+  let last: PutResult = { ok: false, reason: "s3_network" };
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    if (attempt > 0) await wait(delays[attempt - 1]!);
+    const body = new FormData();
+    for (const [k, v] of Object.entries(form.fields)) body.append(k, v);
+    body.append("file", file);
+    last = await putOnce(form.url, body, opts.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS);
+    if (last.ok) return last;
+    // S3 отвечает 400, если файл больше лимита из подписанной формы: повтор не поможет.
+    if (last.reason === "s3_status_400" && file.size > MAX_PHOTO_BYTES) return { ...last, tooBig: true };
+  }
+  return last;
+}
+
+/**
+ * Загрузка: API выдаёт подписанную форму, браузер кладёт файл прямо в хранилище
+ * (с повторами), а если хранилище недоступно, шлёт тот же файл через API.
+ * Затем API регистрирует загрузку, воркер проверяет фото, браузер коротко опрашивает готовность.
  */
 export async function uploadPhoto(
   file: File,
+  opts: UploadOptions = {},
 ): Promise<
   { ok: true; photo: UploadedPhoto } | { ok: false; message: string }
 > {
@@ -80,26 +161,21 @@ export async function uploadPhoto(
   if (!start.ok) return { ok: false, message: start.message };
   const form = start.data;
 
-  const body = new FormData();
-  for (const [k, v] of Object.entries(form.fields)) body.append(k, v);
-  body.append("file", file);
-  // Файл уходит прямо в хранилище (не API из контракта): если запрос оборвался,
-  // связь с сайтом при этом может быть в порядке, поэтому не пишем «нет связи».
-  const put = await fetch(form.url, { method: "POST", body }).catch(() => null);
-  if (!put)
-    return {
-      ok: false,
-      message:
-        "Фото не загрузилось. Попробуйте ещё раз — если не выйдет, выберите другое фото.",
-    };
-  if (!put.ok)
-    return {
-      ok: false,
-      // S3 отвечает 400, если файл больше лимита из подписанной формы.
-      message: photoErrorMessage(
-        put.status === 400 && file.size > MAX_PHOTO_BYTES ? "photo_too_big" : undefined,
-      ),
-    };
+  const put = await putToStorage(form, file, opts);
+  if (!put.ok) {
+    if (put.tooBig) return { ok: false, message: MESSAGES.photo_too_big };
+    const body = new FormData();
+    body.append("file", file);
+    body.append("reason", put.reason);
+    const viaApi = await photosApi("post", "/api/photos/uploads/{upload_id}/file", {
+      path: { upload_id: form.upload_id },
+      init: { body },
+    });
+    if (!viaApi.ok) {
+      const known = viaApi.code && viaApi.code in MESSAGES;
+      return { ok: false, message: known || viaApi.status === 413 ? viaApi.message : UPLOAD_FAILED };
+    }
+  }
 
   const saved = await photosApi("post", "/api/photos", { body: { upload_id: form.upload_id } });
   if (!saved.ok) return { ok: false, message: saved.message };

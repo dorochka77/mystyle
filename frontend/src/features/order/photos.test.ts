@@ -1,0 +1,74 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { readPicked, uploadPhoto, UPLOAD_FAILED } from "@/features/order/photos";
+
+const form = { upload_id: "u1", url: "https://s3.test/stylist", fields: { key: "uploads/u1" } };
+const checked = { id: "u1", status: "checked", width: 800, height: 1000, face: null, crop: null };
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const file = new File(["jpeg"], "me.jpg", { type: "image/jpeg" });
+const fast = { retryDelaysMs: [0, 0], attemptTimeoutMs: 1000 };
+
+function server(s3: () => Promise<Response>) {
+  const calls: string[] = [];
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? "GET"} ${url}`);
+    if (url === "/api/photos/uploads") return json(201, form);
+    if (url === form.url) return s3();
+    if (url === "/api/photos/uploads/u1/file") return json(201, { upload_id: "u1" });
+    if (url === "/api/photos") return json(201, checked);
+    throw new Error(url);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return calls;
+}
+afterEach(() => vi.unstubAllGlobals());
+
+it("повторяет отправку в хранилище при обрыве сети и не трогает запасной путь", async () => {
+  let n = 0;
+  const calls = server(async () => {
+    n += 1;
+    if (n < 3) throw new TypeError("Load failed");
+    return new Response(null, { status: 204 });
+  });
+  const r = await uploadPhoto(file, fast);
+  expect(r.ok).toBe(true);
+  expect(calls.filter((c) => c.includes("s3.test"))).toHaveLength(3);
+  expect(calls).not.toContain("POST /api/photos/uploads/u1/file");
+});
+
+it("после трёх обрывов шлёт файл через наш API и идёт дальше обычным путём", async () => {
+  const calls = server(async () => {
+    throw new TypeError("Load failed");
+  });
+  const r = await uploadPhoto(file, fast);
+  expect(r).toEqual({ ok: true, photo: checked });
+  expect(calls).toEqual([
+    "POST /api/photos/uploads",
+    "POST https://s3.test/stylist",
+    "POST https://s3.test/stylist",
+    "POST https://s3.test/stylist",
+    "POST /api/photos/uploads/u1/file",
+    "POST /api/photos",
+  ]);
+});
+
+it("понятный текст, если не дошёл ни один путь", async () => {
+  server(async () => {
+    throw new TypeError("Load failed");
+  });
+  const original = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "/api/photos/uploads/u1/file" ? Promise.reject(new TypeError("Load failed")) : original(url, init),
+  );
+  const r = await uploadPhoto(file, fast);
+  expect(r).toEqual({ ok: false, message: UPLOAD_FAILED });
+});
+
+it("читает выбранный файл в память", async () => {
+  const r = await readPicked([file]);
+  expect(r.ok).toBe(true);
+  if (r.ok) {
+    expect(r.files[0]).not.toBe(file);
+    expect(await r.files[0]!.text()).toBe("jpeg");
+  }
+});

@@ -453,3 +453,49 @@ def test_upload_alerts_owner_when_photo_is_rejected(env, monkeypatch) -> None:  
     r = upload(c, img_bytes())
     assert r.status_code == 422
     assert sent == ["📷 Загрузил фото\nРезультат: отказ, код no_face"]
+
+
+def test_fallback_upload_through_api_goes_the_usual_way(env) -> None:  # type: ignore[no-untyped-def]
+    """Обрыв сети до хранилища: тот же файл идёт через API и дальше обычным путём."""
+    c, repo, storage = env
+    form = c.post("/api/photos/uploads").json()
+    r = c.post(
+        f"/api/photos/uploads/{form['upload_id']}/file",
+        files={"file": ("me.jpg", img_bytes(), "image/jpeg")},
+        data={"reason": "s3_network"},
+    )
+    assert r.status_code == 201, r.text
+    assert storage.exists(form["fields"]["key"])
+    done = c.post("/api/photos", json={"upload_id": form["upload_id"]})
+    assert done.status_code == 201
+    assert done.json()["status"] == "checked"
+
+
+def test_fallback_upload_keeps_file_that_reached_storage(env) -> None:  # type: ignore[no-untyped-def]
+    c, _, storage = env
+    form = c.post("/api/photos/uploads").json()
+    storage.put(form["fields"]["key"], b"direct", "image/jpeg")
+    r = c.post(
+        f"/api/photos/uploads/{form['upload_id']}/file",
+        files={"file": ("me.jpg", b"fallback", "image/jpeg")},
+    )
+    assert r.status_code == 201
+    assert storage.get(form["fields"]["key"]) == b"direct"
+
+
+def test_fallback_upload_same_limits(env) -> None:  # type: ignore[no-untyped-def]
+    c, _, storage = env
+    form = c.post("/api/photos/uploads").json()
+    url = f"/api/photos/uploads/{form['upload_id']}/file"
+    empty = c.post(url, files={"file": ("me.jpg", b"", "image/jpeg")})
+    assert empty.status_code == 422
+    assert empty.json()["detail"] == "photo_empty"
+    from app.domain.photos.validation import MAX_UPLOAD_BYTES
+
+    big = c.post(url, files={"file": ("me.jpg", b"x" * (MAX_UPLOAD_BYTES + 1), "image/jpeg")})
+    assert big.status_code == 413
+    assert big.json()["detail"] == "photo_too_big"
+    assert not storage.exists(form["fields"]["key"])
+    stranger = TestClient(c.app)
+    r = stranger.post(url, files={"file": ("me.jpg", img_bytes(), "image/jpeg")})
+    assert r.status_code == 404
