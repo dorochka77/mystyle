@@ -457,7 +457,7 @@ def test_upload_alerts_owner_when_photo_is_rejected(env, monkeypatch) -> None:  
 
 def test_fallback_upload_through_api_goes_the_usual_way(env) -> None:  # type: ignore[no-untyped-def]
     """Обрыв сети до хранилища: тот же файл идёт через API и дальше обычным путём."""
-    c, repo, storage = env
+    c, _repo, storage = env
     form = c.post("/api/photos/uploads").json()
     r = c.post(
         f"/api/photos/uploads/{form['upload_id']}/file",

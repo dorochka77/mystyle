@@ -271,3 +271,29 @@ def test_unpaid_colors_order_becomes_free_on_resume(env) -> None:
     assert again.json()["status"] == "paid"
     assert again.json()["payment"] is None
     assert provider.created == 2
+
+
+def test_guest_order_on_free_email_is_not_made_free_on_resume(env) -> None:
+    """Гость ввёл почту из списка: ни заказ, ни повтор оплаты не становятся бесплатными."""
+    client, _provider, s = env
+    client.who["id"] = None  # type: ignore[attr-defined]
+    photo = add_photo(s)
+    r = client.post(
+        "/api/orders",
+        json={
+            "photo_inputs": {"photo": [str(photo.id)]},
+            "product_slug": "razbor",
+            "email": "free@example.com",
+            "privacy": True,
+            "pd_consent": True,
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "awaiting_payment"
+    again = client.post(f"/api/orders/{r.json()['id']}/payment")
+    assert again.status_code == 200, again.text
+    assert again.json()["status"] == "awaiting_payment"
+    # После входа по коду тот же аккаунт получает разбор бесплатно.
+    client.who["id"] = FREE  # type: ignore[attr-defined]
+    signed = client.post(f"/api/orders/{r.json()['id']}/payment")
+    assert signed.json()["status"] == "paid"

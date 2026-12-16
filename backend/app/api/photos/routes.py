@@ -1,9 +1,8 @@
 """HTTP-слой фото: загрузка в два шага и выдача превью владельцу черновика."""
 
+import logging
 import uuid
 from typing import Annotated
-
-import logging
 
 from fastapi import APIRouter, Cookie, Depends, File, Form, Request, Response, UploadFile, status
 from pydantic import BaseModel
@@ -113,7 +112,6 @@ def _remember_upload(
         funnel.record(session, funnel.token_hash(token), funnel.PHOTO_UPLOADED)
     except Exception:
         session.rollback()
-
 
 
 def _upload_result(photo: Photo) -> str:

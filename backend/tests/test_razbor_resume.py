@@ -1,12 +1,11 @@
-"""Продолжение разбора после падения воркера, предел запусков и возврат брошенного разбора в очередь."""
+"""Продолжение разбора после падения воркера, предел запусков, возврат в очередь."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.razbor import service
-from app.application.razbor.service import MAX_ATTEMPTS, Analysis, DrawJob, Drawn, process_report
+from app.application.razbor.service import MAX_ATTEMPTS, Analysis, Drawn, process_report
 from tests.test_razbor import FakeRepo, _deps, _order, _photo, _report
 
 LOOKS = [{"key": k} for k in ("lob", "bob", "honey")]
@@ -60,7 +59,8 @@ def test_resume_uses_saved_analysis_and_skips_drawn_images(monkeypatch) -> None:
     deps = _deps(load_photo=load, analyze=analyze, draw=draw, prepare_for_draw=prepare)
     process_report(repo, deps, repo.report.id)
     r = repo.report
-    assert "analyze" not in calls and "prepare" not in calls
+    assert "analyze" not in calls
+    assert "prepare" not in calls
     assert sorted(c for c in calls if c.startswith("draw")) == [
         "draw:bob:draw-src",
         "draw:honey:draw-src",
@@ -75,10 +75,14 @@ def test_attempts_exhausted_fails_with_alert(monkeypatch) -> None:
     order = _order(photo.id)
     repo = ClaimRepo(_interrupted(order, {}, attempts=MAX_ATTEMPTS), order, photo)
     sent: list[str] = []
-    monkeypatch.setattr("app.infrastructure.alerts.safe_alert", lambda text, **kw: sent.append(text))
+    monkeypatch.setattr(
+        "app.infrastructure.alerts.safe_alert", lambda text, **kw: sent.append(text)
+    )
     monkeypatch.setattr("app.infrastructure.alerts.client_email", lambda uid: "нет")
     called: list[str] = []
-    deps = _deps(analyze=lambda d: called.append("analyze"), draw=lambda d, p: called.append("draw"))
+    deps = _deps(
+        analyze=lambda d: called.append("analyze"), draw=lambda d, p: called.append("draw")
+    )
     process_report(repo, deps, repo.report.id)
     assert called == []
     assert repo.report.status == "failed"

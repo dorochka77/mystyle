@@ -73,6 +73,9 @@ def _apply(
     session.get_order(order.id, with_for_update=True, populate_existing=True)
     session.get_paymentattempt(attempt.id, with_for_update=True, populate_existing=True)
     already_paid = attempt.status == "succeeded"
+    # Заказ уже оплачен другой попыткой (старая ссылка Robokassa после смены цены
+    # или второе окно оплаты): деньги пришли дважды, нужен возврат.
+    paid_by_other = order.paid_at is not None and not already_paid
     if apply_payment(order, attempt, p, datetime.now(UTC)):
         log.error("payment amount mismatch attempt=%s", attempt.id)
         from app.infrastructure.alerts import client_email, safe_alert
@@ -85,6 +88,17 @@ def _apply(
         user = session.get_user(order.user_id) if order.user_id else None
         ensure_for_succeeded_payment(receipts, order, attempt, user.email if user else None)
     session.commit()
+    if paid_by_other and attempt.status == "succeeded":
+        from app.infrastructure.alerts import client_email, safe_alert
+
+        log.error("double payment order=%s attempt=%s", order.id, attempt.id)
+        safe_alert(
+            f"⚠️ Заказ оплачен второй раз, нужен возврат\nЗаказ {order.id}\n"
+            f"Сумма второй оплаты: {attempt.amount_kopecks / 100:.2f} ₽\n"
+            f"Клиент: {client_email(order.user_id)}\nКод: double_payment",
+            dedupe=f"double_payment:{attempt.id}",
+        )
+        return
     if not already_paid and attempt.status == "succeeded":
         from app.application.partners.service import alert_line as partner_alert_line
         from app.infrastructure.alerts import client_email, safe_alert
@@ -302,7 +316,6 @@ def reconcile_pending(
             session.rollback()
             log.warning("payment_reconcile_unavailable", extra={"payment_id": payment_id})
     return applied
-
 
 
 def _razbor_price(

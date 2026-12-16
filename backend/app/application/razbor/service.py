@@ -165,7 +165,7 @@ def _fail(session: Repository, deps: Deps, r: OrderReport, order: Order, error: 
 
     if error.startswith("attempts_exhausted"):
         safe_alert(
-            f"🛑 Разбор остановлен: разбор запускался {MAX_ATTEMPTS} раза и каждый раз прерывался, повторы исчерпаны\n"
+            f"🛑 Разбор остановлен, повторы исчерпаны: {MAX_ATTEMPTS} запуска подряд прервались\n"
             f"Заказ {order.id}\nКлиент: {client_email(order.user_id)}\n"
             "Автоматических повторов больше не будет, чтобы не платить за генерацию по кругу. "
             "Проверь память worker-razbor, потом реши: повтор вручную или возврат.\n"
@@ -361,7 +361,14 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
                 base_img = None
             for child in waiting.pop(base_key):
                 if base_img is None:
-                    futures[pool.submit(_draw_checked, deps, draw_src, DrawJob(child.key, child.fallback or child.prompt))] = child
+                    futures[
+                        pool.submit(
+                            _draw_checked,
+                            deps,
+                            draw_src,
+                            DrawJob(child.key, child.fallback or child.prompt),
+                        )
+                    ] = child
                 else:
                     futures[pool.submit(_recolor_checked, deps, draw_src, base_img, child)] = child
         while futures:

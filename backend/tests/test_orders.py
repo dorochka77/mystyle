@@ -1418,7 +1418,7 @@ def test_guest_razbor_uses_email_without_code(
     assert client.get(f"/api/orders/{order.id}").status_code == 404
 
 
-def test_guest_free_access_by_email_starts_without_payment(
+def test_guest_typing_free_email_still_pays(
     env: tuple[TestClient, FlakyProvider, Session],
 ) -> None:
     client, _provider, s = env
@@ -1436,9 +1436,10 @@ def test_guest_free_access_by_email_starts_without_payment(
             "pd_consent": True,
         },
     )
+    # Почта на шаге оплаты не подтверждена: чужой бесплатный доступ так не получить.
     assert r.status_code in (200, 201), r.text
-    assert r.json()["status"] == "paid"
-    assert count(s, PaymentAttempt) == 0
+    assert r.json()["status"] == "awaiting_payment"
+    assert count(s, PaymentAttempt) == 1
 
 
 def test_personal_link_opens_paid_razbor_only(

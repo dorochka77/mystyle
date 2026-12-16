@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.api.limits import PROMO_CHECK
 from app.application.promo import service
 from app.infrastructure.persistence.deps import get_session
 
@@ -25,7 +26,8 @@ class PromoCheckOut(BaseModel):
     base_price_rub: int
 
 
-@router.post("/promo/check")
+# Лимит: без него коды можно перебирать.
+@router.post("/promo/check", dependencies=[Depends(PROMO_CHECK)])
 def check_promo(body: PromoCheckIn, session: DbSession) -> PromoCheckOut:
     promo = service.find_active(session, body.code)
     return PromoCheckOut(
