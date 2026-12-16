@@ -40,7 +40,7 @@ export const razborPdfUrl = (id: string, version?: string) =>
   `/api/orders/${encodeURIComponent(id)}/razbor/pdf${version ? `?v=${encodeURIComponent(version)}` : ""}`;
 
 export const STEPS = [
-  { id: "check", title: "Проверяем фото", note: "Лицо, свет и резкость" },
+  { id: "check", title: "Проверяем фото", note: "Лицо и размер снимка" },
   { id: "analysis", title: "Определяем цветотип и форму лица", note: "По точкам лица и цвету кожи" },
   { id: "draw", title: "Рисуем стрижки и оттенки на вашем лице", note: "" },
   { id: "done", title: "Собираем разбор", note: "" },
@@ -61,7 +61,7 @@ export const RETAKE_TEXTS: Record<string, string> = {
 };
 
 export const retakeText = (reason: string) =>
-  RETAKE_TEXTS[reason] ?? "Это фото не подошло для разбора. Попробуйте снять другое при дневном свете.";
+  RETAKE_TEXTS[reason] ?? "Это фото не подошло для разбора. Попробуйте снять другое: лицо крупно и целиком в кадре.";
 
 const STEP_IDS: string[] = STEPS.map((s) => s.id);
 

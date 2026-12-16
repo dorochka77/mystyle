@@ -117,8 +117,10 @@ services:
     image: stylist-api
     restart: unless-stopped
     mem_limit: 900m
-    # Не отдавать процесс разбора в подкачку: после ответа нейронки пола он десятки секунд читал себя с диска.
-    memswap_limit: 900m
+    # Подкачка снова разрешена, до 300 МБ сверх лимита: всплеск памяти уходит в подкачку,
+    # а не убивает разбор. Причина запрета, нейронка пола на загрузке, убрана: проверка фото
+    # теперь простая и живёт в обычном worker.
+    memswap_limit: 1200m
     stop_grace_period: 10m
     environment: *env
     command: ["celery", "-A", "worker", "worker", "-Q", "razbor", "-c", "1", "--hostname=razbor@%h", "--loglevel=INFO"]
