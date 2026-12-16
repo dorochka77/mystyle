@@ -163,10 +163,19 @@ def _fail(session: Repository, deps: Deps, r: OrderReport, order: Order, error: 
     session.commit()
     from app.infrastructure.alerts import client_email, safe_alert
 
-    safe_alert(
-        f"❌ Разбор упал после оплаты, нужен возврат или повтор\nЗаказ {order.id}\n"
-        f"Клиент: {client_email(order.user_id)}\nКод: {error[:300]}"
-    )
+    if error.startswith("attempts_exhausted"):
+        safe_alert(
+            f"🛑 Разбор остановлен: разбор запускался {MAX_ATTEMPTS} раза и каждый раз прерывался, повторы исчерпаны\n"
+            f"Заказ {order.id}\nКлиент: {client_email(order.user_id)}\n"
+            "Автоматических повторов больше не будет, чтобы не платить за генерацию по кругу. "
+            "Проверь память worker-razbor, потом реши: повтор вручную или возврат.\n"
+            f"Код: {error[:300]}"
+        )
+    else:
+        safe_alert(
+            f"❌ Разбор упал после оплаты, нужен возврат или повтор\nЗаказ {order.id}\n"
+            f"Клиент: {client_email(order.user_id)}\nКод: {error[:300]}"
+        )
     # Исходное фото убираем и при неудаче: иначе оно ждёт фоновую уборку.
     _cleanup(deps, order)
 
