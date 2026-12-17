@@ -580,7 +580,7 @@ class PartnerPayout(Base, entities_partners.PartnerPayout):
 
 
 class PromoCode(Base, entities_promo.PromoCode):
-    """Промокод на разбор: цена после скидки, обычно 150 ₽ при цене 300 ₽."""
+    """Промокод на разбор: цена после скидки, обычно 100 ₽ при цене 200 ₽."""
 
     __tablename__ = "promo_codes"
 
@@ -588,7 +588,7 @@ class PromoCode(Base, entities_promo.PromoCode):
     code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
     note: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     price_kopecks: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=15000, server_default="15000"
+        Integer, nullable=False, default=10000, server_default="10000"
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()

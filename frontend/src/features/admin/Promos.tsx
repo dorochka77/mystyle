@@ -23,7 +23,7 @@ const inlineLayout: Layout = (content, options) => (
 function CreateForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
-  const [price, setPrice] = useState("150");
+  const [price, setPrice] = useState("100");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const normalized = code.trim().toUpperCase();

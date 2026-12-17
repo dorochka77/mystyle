@@ -2621,7 +2621,7 @@ export interface components {
             note: string;
             /**
              * Price Rub
-             * @default 150
+             * @default 100
              */
             price_rub: number;
         };
