@@ -11,7 +11,7 @@ from app.domain.errors import NotFoundError, RejectedError
 from app.infrastructure.persistence.models import Order, Product, PromoCode
 
 CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,31}$")
-DEFAULT_PRICE_KOPECKS = 15000
+DEFAULT_PRICE_KOPECKS = 10000
 RAZBOR_SLUG = "razbor"
 
 

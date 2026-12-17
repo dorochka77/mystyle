@@ -13,7 +13,7 @@ test("лендинг ведёт на загрузку фото, а цена ес
   expect(title.closest("section")?.className).toMatch(/lg:grid-cols-hero/);
   const cta = screen.getByRole("link", { name: /Сделать разбор/ });
   expect(cta.getAttribute("href")).toBe(RAZBOR_PATH);
-  const prices = screen.getAllByText(/300/);
+  const prices = screen.getAllByText(/200/);
   expect(prices).toHaveLength(1);
   expect(prices[0]?.closest("details")).toBeTruthy();
   expect(screen.getByRole("heading", { name: /Так выглядит разбор/ })).toBeTruthy();

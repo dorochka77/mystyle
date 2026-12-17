@@ -2780,7 +2780,7 @@
             "type": "string"
           },
           "price_rub": {
-            "default": 150,
+            "default": 100,
             "maximum": 100000.0,
             "minimum": 1.0,
             "title": "Price Rub",
