@@ -196,6 +196,8 @@ def upload_photo(
     visitor: Annotated[str | None, Cookie(alias=funnel.VISITOR_COOKIE)] = None,
 ) -> PhotoOut:
     """Шаг 2: API регистрирует загрузку; файл нормализует воркер, не этот запрос."""
+    v_token = funnel.visitor_token(visitor)
+    v_hash = funnel.token_hash(v_token)
     try:
         accepted = submit_upload(
             repo,
@@ -205,10 +207,16 @@ def upload_photo(
             draft,
             settings=settings,
             processor=processor,
+            visitor_hash=v_hash,
         )
     except AppError as exc:
         # Нет файла или чужой черновик: человек фото не загружал.
         if exc.code not in {"photo_upload_missing", "photo_not_found"}:
+            if not funnel.is_bot(request.headers.get("user-agent")):
+                try:
+                    funnel.record(session, v_hash, funnel.PHOTO_REJECTED, reason=exc.code)
+                except Exception:
+                    session.rollback()
             _alert_upload(request, body.upload_id, f"отказ, код {exc.code}")
         raise
     _set_draft_cookie(request, response, accepted.draft)

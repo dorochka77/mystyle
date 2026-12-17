@@ -400,11 +400,43 @@ test("текстовый шаблон не навязывает скрытую �
   expect(await screen.findByRole("button", { name: /Оплатить/ })).toBeEnabled();
 });
 
-test("разбор: без примера видео, шаги «Ваше фото» и «Оплата», ссылка на главную", () => {
-  server({ "GET /api/me": ANON });
+const PREVIEW_OK = {
+  status: 200,
+  body: {
+    id: "fp1",
+    photo_id: "abc",
+    status: "succeeded",
+    limit_reason: null,
+    error_code: null,
+    result: {
+      face_shape_name: "Овальная",
+      face_shape_note: "Сбалансированные пропорции.",
+      color_type_name: "Мягкая осень",
+      color_type_signs: "Тёплый приглушённый подтон.",
+      summary: "Мягкий образ.",
+      palette: [
+        { name: "Персик", hex: "#E8B49A" },
+        { name: "Олива", hex: "#7D8B5B" },
+      ],
+      look: {
+        cut_name: "Удлинённое каре",
+        cut_description: "Мягкие слои у лица.",
+        shade_name: "Медово-русый",
+        shade_hex: "#B88A58",
+        technique_name: "Эйртач",
+      },
+      image_url: "/api/photos/abc/free-preview/image",
+    },
+  },
+};
+
+test("разбор: без примера видео, 3 шага с бесплатным мини-разбором, ссылка на главную", () => {
+  server({ "GET /api/auth/me": ANON });
   render(<ProductFlow product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля" }} />);
   expect(screen.queryByText("Пример видео")).toBeNull();
+  expect(screen.getByText("Шаг 1 из 3")).toBeTruthy();
   expect(screen.getByText("Ваше фото")).toBeTruthy();
+  expect(screen.getByText("Мини-разбор")).toBeTruthy();
   expect(screen.getByText("Оплата")).toBeTruthy();
   expect(screen.getByRole("link", { name: "MyFace Style" }).getAttribute("href")).toBe("/");
 });
@@ -420,23 +452,87 @@ const WISH_FIELD = {
   default: "",
 };
 
-test("разбор: поле запроса необязательно, пустое не блокирует оплату", async () => {
-  server({ ...UPLOAD_OK, "GET /api/auth/me": ME });
+test("разбор: после фото показывает бесплатный мини-разбор и открывает оплату по кнопке", async () => {
+  const fn = server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": PREVIEW_OK,
+    "POST /api/funnel": [{ status: 204, body: {} }, { status: 204, body: {} }],
+    "GET /api/auth/me": ME,
+  });
   render(
     <ProductFlow
       product={{
         ...PRODUCT,
         slug: "razbor",
         title: "Разбор лица и стиля",
+        price_rub: 200,
         fields: [...PRODUCT.fields, WISH_FIELD],
       }}
     />,
   );
   expect(screen.queryByLabelText("Хотите что-то конкретное?")).toBeNull();
   pick(file("me.jpg", "image/jpeg"));
-  await screen.findByText("Шаг 2 из 2");
+  await screen.findByText("Шаг 2 из 3");
+  expect(await screen.findByText("Бесплатный мини-разбор готов")).toBeTruthy();
+  expect(screen.getByText("Овальная")).toBeTruthy();
+  expect(screen.getByText("Мягкая осень")).toBeTruthy();
+  expect(screen.getByAltText(/с водяным знаком/)).toHaveAttribute(
+    "src",
+    "/api/photos/abc/free-preview/image",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+  await screen.findByText("Шаг 3 из 3");
   expect(screen.getByLabelText("Хотите что-то конкретное?")).toBeTruthy();
   expect(screen.getByText("(необязательно)")).toBeTruthy();
+  expect(fn.mock.calls.some(([u]) => u === "/api/funnel")).toBe(true);
+});
+
+test("разбор: при лимите мини-разбора спокойно переводит к оплате с пояснением", async () => {
+  server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": {
+      status: 200,
+      body: {
+        id: "fp2",
+        photo_id: "abc",
+        status: "limited",
+        limit_reason: "device_limit",
+        error_code: null,
+        result: null,
+      },
+    },
+    "POST /api/funnel": { status: 204, body: {} },
+    "GET /api/auth/me": ME,
+  });
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Шаг 3 из 3");
+  expect(screen.getByText(/уже был использован на этом устройстве/)).toBeTruthy();
+});
+
+test("разбор: промокод из ?promo=WINTER27 применяется автоматически", async () => {
+  window.history.replaceState({}, "", "/s/razbor?promo=WINTER27");
+  window.sessionStorage.clear();
+  server({
+    "POST /api/promo/check": {
+      status: 200,
+      body: { code: "WINTER27", price_rub: 100, base_price_rub: 200 },
+    },
+  });
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  expect(await screen.findByText(/Промокод WINTER27 применён/)).toBeTruthy();
+  expect(screen.getByText(/100 ₽/)).toBeTruthy();
+  window.history.replaceState({}, "", "/");
+  window.sessionStorage.clear();
 });
 
 test("разбор: заполненный запрос уходит в заказ", async () => {
@@ -444,6 +540,8 @@ test("разбор: заполненный запрос уходит в зака
   document.cookie = "vg_csrf=tok123";
   const fetchMock = server({
     ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": PREVIEW_OK,
+    "POST /api/funnel": [{ status: 204, body: {} }, { status: 204, body: {} }],
     "GET /api/auth/me": ME,
     "POST /api/orders": ORDER,
   });
@@ -458,11 +556,13 @@ test("разбор: заполненный запрос уходит в зака
     />,
   );
   pick(file("me.jpg", "image/jpeg"));
-  await screen.findByText("Шаг 2 из 2");
+  await screen.findByText("Бесплатный мини-разбор готов");
+  fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+  await screen.findByText("Шаг 3 из 3");
   fireEvent.change(screen.getByLabelText("Хотите что-то конкретное?"), {
     target: { value: "каскад, блонд" },
   });
-  const emailInput = await screen.findByLabelText("Почта для чека и разбора");
+  const emailInput = await screen.findByLabelText("Почта для чека и PDF-разбора");
   expect(emailInput).toHaveValue("me@example.com");
   fireEvent.click(screen.getByRole("checkbox", { name: /политику/ }));
   fireEvent.click(screen.getByRole("checkbox", { name: /согласие/ }));

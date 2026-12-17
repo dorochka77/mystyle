@@ -7,13 +7,19 @@ import { csrfHeaders } from "@/shared/api/csrf";
 
 const UPLOAD_PATH = "/s/razbor";
 
-async function send(step: "site" | "upload_page") {
+export type PublicFunnelStep =
+  | "site"
+  | "upload_page"
+  | "pay_step_opened"
+  | "free_preview_to_pay";
+
+export async function trackFunnelStep(step: PublicFunnelStep, reason?: string) {
   try {
     await fetch("/api/funnel", {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json", ...csrfHeaders() },
-      body: JSON.stringify({ step }),
+      body: JSON.stringify(reason ? { step, reason } : { step }),
       keepalive: true,
     });
   } catch {
@@ -29,8 +35,8 @@ export function FunnelBeacon() {
     if (!path || path.startsWith("/admin")) return;
     const upload = path === UPLOAD_PATH || path.startsWith(`${UPLOAD_PATH}/`);
     void (async () => {
-      await send("site");
-      if (upload) await send("upload_page");
+      await trackFunnelStep("site");
+      if (upload) await trackFunnelStep("upload_page");
     })();
   }, [path]);
 

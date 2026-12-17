@@ -4,7 +4,7 @@ import hashlib
 import re
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from typing import TypeGuard
 
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.application.reporting.queries import period_start
 from app.infrastructure.persistence.models import (
+    FreePreview,
     FunnelEvent,
     Order,
     OrderReport,
@@ -31,8 +32,27 @@ VISITOR_COOKIE_MAX_AGE = 365 * 24 * 3600
 SITE = "site"
 UPLOAD_PAGE = "upload_page"
 PHOTO_UPLOADED = "photo_uploaded"
-PUBLIC_STEPS = frozenset({SITE, UPLOAD_PAGE})
-ALL_STEPS = frozenset({SITE, UPLOAD_PAGE, PHOTO_UPLOADED})
+PHOTO_REJECTED = "photo_rejected"
+PAY_STEP_OPENED = "pay_step_opened"
+FREE_PREVIEW_STARTED = "free_preview_started"
+FREE_PREVIEW_READY = "free_preview_ready"
+FREE_PREVIEW_LIMITED = "free_preview_limited"
+FREE_PREVIEW_TO_PAY = "free_preview_to_pay"
+
+PUBLIC_STEPS = frozenset({SITE, UPLOAD_PAGE, PAY_STEP_OPENED, FREE_PREVIEW_TO_PAY})
+ALL_STEPS = frozenset(
+    {
+        SITE,
+        UPLOAD_PAGE,
+        PHOTO_UPLOADED,
+        PHOTO_REJECTED,
+        PAY_STEP_OPENED,
+        FREE_PREVIEW_STARTED,
+        FREE_PREVIEW_READY,
+        FREE_PREVIEW_LIMITED,
+        FREE_PREVIEW_TO_PAY,
+    }
+)
 
 MOSCOW = timezone(timedelta(hours=3))
 _BOT = re.compile(r"bot|crawler|spider|slurp|facebookexternalhit|preview", re.I)
@@ -51,6 +71,13 @@ class FunnelStats:
     robokassa_fee_kopecks: int
     routerai_cost_kopecks: int
     net_kopecks: int
+    photo_rejected: int = 0
+    photo_reject_reasons: dict[str, int] = field(default_factory=dict)
+    pay_step_opened: int = 0
+    free_preview_started: int = 0
+    free_preview_ready: int = 0
+    free_preview_limited: int = 0
+    free_preview_to_pay: int = 0
 
 
 def valid_visitor(token: str | None) -> TypeGuard[str]:
@@ -73,7 +100,21 @@ def moscow_day(now: datetime) -> str:
     return now.astimezone(MOSCOW).date().isoformat()
 
 
-def record(session: Session, visitor_hash: str, step: str, now: datetime | None = None) -> None:
+def _clean_reason(reason: str | None) -> str | None:
+    if not reason:
+        return None
+    cleaned = reason.strip()[:64]
+    return cleaned or None
+
+
+def record(
+    session: Session,
+    visitor_hash: str,
+    step: str,
+    now: datetime | None = None,
+    *,
+    reason: str | None = None,
+) -> None:
     if step not in ALL_STEPS:
         raise ValueError(step)
     now = now or datetime.now(UTC)
@@ -86,6 +127,7 @@ def record(session: Session, visitor_hash: str, step: str, now: datetime | None 
             visitor_hash=visitor_hash,
             step=step,
             day=moscow_day(now),
+            reason=_clean_reason(reason),
             created_at=now,
         )
         .on_conflict_do_nothing(index_elements=["visitor_hash", "step", "day"])
@@ -100,6 +142,20 @@ def _distinct(session: Session, step: str, start: datetime | None) -> int:
     if start is not None:
         query = query.where(FunnelEvent.created_at >= start)
     return session.scalar(query) or 0
+
+
+def _reasons(session: Session, step: str, start: datetime | None) -> dict[str, int]:
+    query = (
+        select(
+            func.coalesce(FunnelEvent.reason, "unknown"),
+            func.count(func.distinct(FunnelEvent.visitor_hash)),
+        )
+        .where(FunnelEvent.step == step)
+        .group_by(func.coalesce(FunnelEvent.reason, "unknown"))
+    )
+    if start is not None:
+        query = query.where(FunnelEvent.created_at >= start)
+    return {str(reason): int(cnt) for reason, cnt in session.execute(query).all()}
 
 
 def stats(
@@ -137,6 +193,9 @@ def stats(
     report_cost_q = select(func.coalesce(func.sum(OrderReport.cost_kopecks), 0))
     video_cost_q = select(func.coalesce(func.sum(OrderVideo.cost_kopecks), 0))
     template_cost_q = select(func.coalesce(func.sum(TemplateRun.cost_kopecks), 0))
+    preview_cost_q = select(func.coalesce(func.sum(FreePreview.cost_kopecks), 0)).where(
+        FreePreview.status == "succeeded"
+    )
     if start is not None:
         registered_q = registered_q.where(User.created_at >= start)
         paid_users_q = paid_users_q.where(User.created_at >= start)
@@ -146,6 +205,7 @@ def stats(
         report_cost_q = report_cost_q.where(OrderReport.created_at >= money_start)
         video_cost_q = video_cost_q.where(OrderVideo.created_at >= money_start)
         template_cost_q = template_cost_q.where(TemplateRun.created_at >= money_start)
+        preview_cost_q = preview_cost_q.where(FreePreview.created_at >= money_start)
     received = int(session.scalar(revenue_q) or 0) - int(session.scalar(refund_q) or 0)
     if received < 0:
         received = 0
@@ -155,6 +215,7 @@ def stats(
         int(session.scalar(report_cost_q) or 0)
         + int(session.scalar(video_cost_q) or 0)
         + int(session.scalar(template_cost_q) or 0)
+        + int(session.scalar(preview_cost_q) or 0)
     )
     return FunnelStats(
         site=_distinct(session, SITE, start),
@@ -168,6 +229,13 @@ def stats(
         robokassa_fee_kopecks=fee,
         routerai_cost_kopecks=routerai,
         net_kopecks=received - tax - fee - routerai,
+        photo_rejected=_distinct(session, PHOTO_REJECTED, start),
+        photo_reject_reasons=_reasons(session, PHOTO_REJECTED, start),
+        pay_step_opened=_distinct(session, PAY_STEP_OPENED, start),
+        free_preview_started=_distinct(session, FREE_PREVIEW_STARTED, start),
+        free_preview_ready=_distinct(session, FREE_PREVIEW_READY, start),
+        free_preview_limited=_distinct(session, FREE_PREVIEW_LIMITED, start),
+        free_preview_to_pay=_distinct(session, FREE_PREVIEW_TO_PAY, start),
     )
 
 

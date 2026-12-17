@@ -865,12 +865,215 @@
         "title": "FreeAccessOut",
         "type": "object"
       },
+      "FreePreviewLookOut": {
+        "properties": {
+          "cut_description": {
+            "title": "Cut Description",
+            "type": "string"
+          },
+          "cut_name": {
+            "title": "Cut Name",
+            "type": "string"
+          },
+          "shade_hex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shade Hex"
+          },
+          "shade_name": {
+            "title": "Shade Name",
+            "type": "string"
+          },
+          "technique_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Name"
+          }
+        },
+        "required": [
+          "cut_name",
+          "cut_description",
+          "shade_name"
+        ],
+        "title": "FreePreviewLookOut",
+        "type": "object"
+      },
+      "FreePreviewOut": {
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "limit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Reason"
+          },
+          "photo_id": {
+            "format": "uuid",
+            "title": "Photo Id",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreePreviewResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "limited"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "photo_id",
+          "status"
+        ],
+        "title": "FreePreviewOut",
+        "type": "object"
+      },
+      "FreePreviewResultOut": {
+        "properties": {
+          "color_type_name": {
+            "title": "Color Type Name",
+            "type": "string"
+          },
+          "color_type_signs": {
+            "title": "Color Type Signs",
+            "type": "string"
+          },
+          "face_shape_name": {
+            "title": "Face Shape Name",
+            "type": "string"
+          },
+          "face_shape_note": {
+            "title": "Face Shape Note",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreePreviewLookOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "palette": {
+            "items": {
+              "$ref": "#/components/schemas/FreePreviewSwatchOut"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "face_shape_name",
+          "face_shape_note",
+          "color_type_name",
+          "color_type_signs",
+          "summary",
+          "palette"
+        ],
+        "title": "FreePreviewResultOut",
+        "type": "object"
+      },
+      "FreePreviewSwatchOut": {
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "hex"
+        ],
+        "title": "FreePreviewSwatchOut",
+        "type": "object"
+      },
       "FunnelIn": {
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "step": {
             "enum": [
               "site",
-              "upload_page"
+              "upload_page",
+              "pay_step_opened",
+              "free_preview_to_pay"
             ],
             "title": "Step",
             "type": "string"
@@ -884,6 +1087,26 @@
       },
       "FunnelOut": {
         "properties": {
+          "free_preview_limited": {
+            "default": 0,
+            "title": "Free Preview Limited",
+            "type": "integer"
+          },
+          "free_preview_ready": {
+            "default": 0,
+            "title": "Free Preview Ready",
+            "type": "integer"
+          },
+          "free_preview_started": {
+            "default": 0,
+            "title": "Free Preview Started",
+            "type": "integer"
+          },
+          "free_preview_to_pay": {
+            "default": 0,
+            "title": "Free Preview To Pay",
+            "type": "integer"
+          },
           "net_kopecks": {
             "title": "Net Kopecks",
             "type": "integer"
@@ -894,6 +1117,24 @@
           },
           "paid_users": {
             "title": "Paid Users",
+            "type": "integer"
+          },
+          "pay_step_opened": {
+            "default": 0,
+            "title": "Pay Step Opened",
+            "type": "integer"
+          },
+          "photo_reject_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Photo Reject Reasons",
+            "type": "object"
+          },
+          "photo_rejected": {
+            "default": 0,
+            "title": "Photo Rejected",
             "type": "integer"
           },
           "registered": {
@@ -11195,6 +11436,326 @@
           {}
         ],
         "summary": "Get Photo Frame",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest",
+          "buyer"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}/free-preview": {
+      "get": {
+        "description": "Получить статус или готовый результат бесплатного мини-разбора.",
+        "operationId": "photos_get_free_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreePreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {}
+        ],
+        "summary": "Get Free Preview",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest",
+          "buyer"
+        ]
+      },
+      "post": {
+        "description": "Запустить бесплатный мини-разбор (текст, палитра и 1 образ с водяным знаком).",
+        "operationId": "photos_start_free_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_vid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Vid"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_fp_dev",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Fp Dev"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreePreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          },
+          {}
+        ],
+        "summary": "Start Free Preview",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest",
+          "buyer"
+        ]
+      }
+    },
+    "/api/photos/{photo_id}/free-preview/image": {
+      "get": {
+        "description": "Выдать картинку 1 образа с водяным знаком владельцу черновика.",
+        "operationId": "photos_get_free_preview_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Session"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Редирект на короткоживущую подписанную ссылку на файл",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {}
+        ],
+        "summary": "Get Free Preview Image",
         "tags": [
           "photos"
         ],

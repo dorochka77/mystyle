@@ -1329,6 +1329,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/photos/{photo_id}/free-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Free Preview
+         * @description Получить статус или готовый результат бесплатного мини-разбора.
+         */
+        get: operations["photos_get_free_preview"];
+        put?: never;
+        /**
+         * Start Free Preview
+         * @description Запустить бесплатный мини-разбор (текст, палитра и 1 образ с водяным знаком).
+         */
+        post: operations["photos_start_free_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/{photo_id}/free-preview/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Free Preview Image
+         * @description Выдать картинку 1 образа с водяным знаком владельцу черновика.
+         */
+        get: operations["photos_get_free_preview_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/photos/{photo_id}/image": {
         parameters: {
             query?: never;
@@ -1889,22 +1933,122 @@ export interface components {
              */
             id: string;
         };
+        /** FreePreviewLookOut */
+        FreePreviewLookOut: {
+            /** Cut Description */
+            cut_description: string;
+            /** Cut Name */
+            cut_name: string;
+            /** Shade Hex */
+            shade_hex?: string | null;
+            /** Shade Name */
+            shade_name: string;
+            /** Technique Name */
+            technique_name?: string | null;
+        };
+        /** FreePreviewOut */
+        FreePreviewOut: {
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Limit Reason */
+            limit_reason?: string | null;
+            /**
+             * Photo Id
+             * Format: uuid
+             */
+            photo_id: string;
+            result?: components["schemas"]["FreePreviewResultOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "limited";
+        };
+        /** FreePreviewResultOut */
+        FreePreviewResultOut: {
+            /** Color Type Name */
+            color_type_name: string;
+            /** Color Type Signs */
+            color_type_signs: string;
+            /** Face Shape Name */
+            face_shape_name: string;
+            /** Face Shape Note */
+            face_shape_note: string;
+            /** Image Url */
+            image_url?: string | null;
+            look?: components["schemas"]["FreePreviewLookOut"] | null;
+            /** Palette */
+            palette: components["schemas"]["FreePreviewSwatchOut"][];
+            /** Summary */
+            summary: string;
+        };
+        /** FreePreviewSwatchOut */
+        FreePreviewSwatchOut: {
+            /** Hex */
+            hex: string;
+            /** Name */
+            name: string;
+        };
         /** FunnelIn */
         FunnelIn: {
+            /** Reason */
+            reason?: string | null;
             /**
              * Step
              * @enum {string}
              */
-            step: "site" | "upload_page";
+            step: "site" | "upload_page" | "pay_step_opened" | "free_preview_to_pay";
         };
         /** FunnelOut */
         FunnelOut: {
+            /**
+             * Free Preview Limited
+             * @default 0
+             */
+            free_preview_limited: number;
+            /**
+             * Free Preview Ready
+             * @default 0
+             */
+            free_preview_ready: number;
+            /**
+             * Free Preview Started
+             * @default 0
+             */
+            free_preview_started: number;
+            /**
+             * Free Preview To Pay
+             * @default 0
+             */
+            free_preview_to_pay: number;
             /** Net Kopecks */
             net_kopecks: number;
             /** Not Uploaded */
             not_uploaded: number;
             /** Paid Users */
             paid_users: number;
+            /**
+             * Pay Step Opened
+             * @default 0
+             */
+            pay_step_opened: number;
+            /**
+             * Photo Reject Reasons
+             * @default {}
+             */
+            photo_reject_reasons: {
+                [key: string]: number;
+            };
+            /**
+             * Photo Rejected
+             * @default 0
+             */
+            photo_rejected: number;
             /** Registered */
             registered: number;
             /** Revenue Kopecks */
@@ -6757,6 +6901,136 @@ export interface operations {
         };
     };
     photos_get_photo_frame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Редирект на короткоживущую подписанную ссылку на файл */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_get_free_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreePreviewOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_start_free_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+                vg_vid?: string | null;
+                vg_fp_dev?: string | null;
+                vg_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreePreviewOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_get_free_preview_image: {
         parameters: {
             query?: never;
             header?: never;

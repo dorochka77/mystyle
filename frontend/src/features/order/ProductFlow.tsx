@@ -2,6 +2,7 @@
 import { ResultMedia, wordsFor } from "@/shared/ui/ResultMedia";
 
 import type { Product } from "@/features/catalog/api";
+import { FreePreviewCard } from "@/features/order/FreePreviewCard";
 import { photoFrameUrl } from "@/features/order/photos";
 import { useOrderFlow, type Step } from "@/features/order/useOrderFlow";
 import { LoginForm } from "@/features/auth/LoginForm";
@@ -10,7 +11,6 @@ import { compactOutlineButton, consumerInput, cx, primaryButton, strongLink } fr
 import { ErrorText } from "@/shared/ui/ErrorText";
 import { KindPill } from "@/shared/ui/KindPill";
 import { SiteHeader } from "@/features/site/SiteMenu";
-
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DOMAIN_TYPOS: Record<string, string> = {
@@ -37,25 +37,24 @@ function emailHint(email: string, touched: boolean): string | null {
   return null;
 }
 
-const STEPS: Step[] = [1, 2];
-
 const RAZBOR_SLUG = "razbor";
 
 const RAZBOR_TITLES: Record<Step, string> = {
   1: "Ваше фото",
-  2: "Оплата",
+  2: "Мини-разбор",
+  3: "Оплата",
 };
 
 const TITLES: Record<Step, string> = {
   1: "Ваши данные",
   2: "Создание видео",
+  3: "Оплата",
 };
 
 /**
- * Экран заказа (дизайн «Кино», 25.11.2026): заказ собирается списком из двух шагов: фото и оплата. Секунды и цену при создании не показываем: цена только на кнопке «Оплатить».
- * Открыт один шаг, готовые свёрнуты с кратким итогом и кнопкой «Изменить».
+ * Экран заказа: для разбора — 3 шага (фото → бесплатный мини-разбор → оплата полного разбора),
+ * для видео — прежние 2 шага (данные → оплата).
  */
-
 export function ProductFlow({ product }: { product: Product }) {
   const {
     inputs,
@@ -63,6 +62,8 @@ export function ProductFlow({ product }: { product: Product }) {
     fieldsMissing,
     step,
     setStep,
+    payStep,
+    hasPreviewStep,
     photo,
     photoInputs,
     setPhotoInputs,
@@ -78,6 +79,10 @@ export function ProductFlow({ product }: { product: Product }) {
     changePromo,
     applyPromo,
     clearPromo,
+    preview,
+    previewLoading,
+    previewNotice,
+    openPayFromPreview,
     me,
     email,
     setEmail,
@@ -96,7 +101,7 @@ export function ProductFlow({ product }: { product: Product }) {
   const titles = razbor ? RAZBOR_TITLES : TITLES;
   // Пробный режим: без входа и оплаты, остаётся один шаг с фото.
   const free = product.free === true;
-  const steps = free ? STEPS.slice(0, 1) : STEPS;
+  const steps: Step[] = free ? [1] : hasPreviewStep ? [1, 2, 3] : [1, 2];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -108,7 +113,7 @@ export function ProductFlow({ product }: { product: Product }) {
           {!free && (
             <>
               <span aria-hidden className="text-muted">{" · "}</span>
-              <span className="text-muted" aria-live="polite">Шаг {step} из 2</span>
+              <span className="text-muted" aria-live="polite">Шаг {step} из {steps.length}</span>
             </>
           )}
         </p>
@@ -116,91 +121,103 @@ export function ProductFlow({ product }: { product: Product }) {
           <h1 className="font-display text-title leading-heading">{product.title}</h1>
           {!razbor && <KindPill kind={product.kind} />}
         </div>
-
-        {/* Пример всегда на экране: проигрывается один раз со звуком, если браузер разрешил.
-            Загруженное фото сюда не попадает — только маленькой миниатюрой в шаге. */}
+        {razbor && promoCode && basePrice !== price && (
+          <div
+            role="status"
+            className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-card border-heavy border-ink bg-mint px-3.5 py-1.5 text-sm font-bold shadow-pop"
+          >
+            <span>Промокод {promoCode} применён:</span>
+            <span>
+              <s className="mr-1 font-medium opacity-70">{basePrice} ₽</s>
+              {price} ₽ за полный разбор
+            </span>
+          </div>
+        )}
         {!razbor && (
-        <figure className="mx-auto mt-5 w-preview max-w-preview">
-          <ResultMedia
-            kind={product.kind}
-            label={w("Пример видео")}
-            src={product.example_url}
-            poster={product.poster_url}
-            autoPlay
-            className="aspect-portrait w-full"
-          />
-          <figcaption className="mt-2 text-center text-sm text-muted">
-            {w("Пример видео")}
-          </figcaption>
-        </figure>
+          <figure className="mx-auto mt-5 w-preview max-w-preview">
+            <ResultMedia
+              kind={product.kind}
+              label={w("Пример видео")}
+              src={product.example_url}
+              poster={product.poster_url}
+              autoPlay
+              className="aspect-portrait w-full"
+            />
+            <figcaption className="mt-2 text-center text-sm text-muted">
+              {w("Пример видео")}
+            </figcaption>
+          </figure>
         )}
         {razbor && (
           <p className="mt-3 text-sm text-muted">
-            Одно фото, где лицо крупно и целиком в кадре. Без фильтров, очков и кепки, в кадре только вы. 
+            Одно фото, где лицо крупно и целиком в кадре. Без фильтров, очков и кепки, в кадре только вы.
           </p>
         )}
 
-        <ol className="mt-6 border-t border-line" aria-label="Шаги">
+        <ol className="mt-5 divide-y-2 divide-ink border-y-2 border-ink">
           {steps.map((s) => {
-            const done = s < step;
-            const open = s === step;
+            const open = step === s;
+            const done = step > s;
+            const allowed = canOpen(s);
             return (
-              <li key={s} className="border-b border-line py-4">
-                {steps.length > 1 && (
-                <button
-                  type="button"
-                  aria-label={`Шаг ${s}`}
-                  aria-current={open ? "step" : undefined}
-                  disabled={!canOpen(s) || busy || open}
-                  onClick={() => setStep(s)}
-                  className="flex w-full items-center gap-3.5 text-left"
-                >
-                  <span
-                    aria-hidden
-                    className={cx(
-                      "grid size-7 flex-none place-items-center rounded-pill border-control text-caption font-semibold",
-                      done
-                        ? "border-accent bg-accent text-on-accent"
-                        : open
-                          ? "border-ink"
-                          : "border-stone text-muted",
-                    )}
+              <li key={s} className="py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    disabled={!allowed}
+                    onClick={() => allowed && setStep(s)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-40"
+                    aria-expanded={open}
+                    aria-label={`Шаг ${s}`}
                   >
-                    {done ? "✓" : s}
-                  </span>
-                  <span
-                    aria-hidden
-                    className={cx(
-                      "flex-1 font-semibold",
-                      !open && !done && "text-muted",
-                    )}
-                  >
-                    {w(titles[s])}
-                  </span>
-                  {!open && done && (
                     <span
-                      aria-hidden
-                      className="flex items-center gap-2.5 text-sm text-muted"
-                    >
-                      {s === 1 && photo && (
-                        // eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie
-                        <img
-                          src={photoFrameUrl(photo.id)}
-                          alt="Ваш кадр"
-                          className="h-11 w-8 rounded-thumb object-cover"
-                        />
+                      className={cx(
+                        "grid size-8 flex-none place-items-center rounded-pill border-2 border-ink font-display text-caption",
+                        open
+                          ? "bg-accent text-ink"
+                          : done
+                            ? "bg-mint text-ink"
+                            : "bg-card text-muted",
                       )}
-                      <span className="text-ink underline underline-offset-2">
-                        Изменить
-                      </span>
+                    >
+                      {done ? "✓" : s}
+                    </span>
+                    <span className="min-w-0 truncate font-display text-section leading-heading">
+                      {titles[s]}
+                    </span>
+                  </button>
+                  {done && s === 1 && photo && (
+                    <img
+                      src={photoFrameUrl(photo.id)}
+                      alt="Ваш кадр"
+                      className="h-11 w-8 flex-none rounded border-2 border-ink object-cover"
+                    />
+                  )}
+                  {done && s === 2 && hasPreviewStep && preview?.result && (
+                    <span className="hidden truncate text-xs font-bold text-muted sm:inline">
+                      {preview.result.face_shape_name} · {preview.result.color_type_name}
                     </span>
                   )}
-                </button>
-                )}
+                  {done && (
+                    <button
+                      type="button"
+                      onClick={() => setStep(s)}
+                      className="flex-none text-sm font-bold text-ink underline underline-offset-2"
+                    >
+                      {s === 2 && hasPreviewStep ? "Показать" : "Изменить"}
+                    </button>
+                  )}
+                </div>
+
                 {open && (
-                  <div className={steps.length > 1 ? "mt-4" : undefined}>
+                  <div className="pt-4">
                     {s === 1 && (
                       <>
+                        {razbor && !free && (
+                          <p className="mb-3 rounded-card border-2 border-ink/20 bg-card px-3.5 py-2.5 text-sm font-medium">
+                            После проверки фото сразу покажем <b className="font-bold">бесплатный мини-разбор</b>: форму лица, цветотип, палитру и 1 образ для примера.
+                          </p>
+                        )}
                         <ProductInputs
                           fields={
                             razbor
@@ -212,8 +229,7 @@ export function ProductFlow({ product }: { product: Product }) {
                           photoInputs={photoInputs}
                           setPhotoInputs={(values) => {
                             setPhotoInputs(values);
-                            // Разбор: принятое фото сразу открывает оплату.
-                            // Пожелание остаётся на шаге оплаты, чтобы его не пропустить.
+                            // Для разбора после проверки фото сразу открываем шаг 2 (бесплатный мини-разбор).
                             if (
                               razbor &&
                               !free &&
@@ -229,67 +245,85 @@ export function ProductFlow({ product }: { product: Product }) {
                         </p>
                       </>
                     )}
-                    {s === 2 && (
+
+                    {s === 2 && hasPreviewStep && (
+                      <FreePreviewCard
+                        preview={preview}
+                        loading={previewLoading}
+                        price={price}
+                        basePrice={basePrice}
+                        promoCode={promoCode}
+                        onUnlock={openPayFromPreview}
+                      />
+                    )}
+
+                    {s === payStep && (
                       <>
-                            {razbor && (
-                              <ProductInputs
-                                fields={(product.fields ?? []).filter((field) => field.type !== "photo")}
-                                inputs={inputs}
-                                setInputs={setInputs}
-                                disabled={busy}
+                        {razbor && previewNotice && (
+                          <div
+                            role="status"
+                            className="mb-4 rounded-card border-heavy border-ink bg-peach/70 px-4 py-3 text-sm font-medium"
+                          >
+                            {previewNotice}
+                          </div>
+                        )}
+                        {razbor && (
+                          <ProductInputs
+                            fields={(product.fields ?? []).filter((field) => field.type !== "photo")}
+                            inputs={inputs}
+                            setInputs={setInputs}
+                            disabled={busy}
+                          />
+                        )}
+                        {razbor && me !== undefined && (
+                          <div className="mt-4">
+                            <label className="text-sm font-semibold" htmlFor="promo-code">
+                              Промокод
+                            </label>
+                            <div className="mt-1 flex flex-wrap gap-2">
+                              <input
+                                id="promo-code"
+                                className="form-control min-w-0 flex-1 bg-card px-3 py-2 text-sm uppercase"
+                                value={promoInput}
+                                onChange={(e) => changePromo(e.target.value)}
+                                placeholder="Если есть"
+                                disabled={busy || promoBusy}
                               />
+                              {promoCode ? (
+                                <button
+                                  type="button"
+                                  onClick={clearPromo}
+                                  disabled={busy}
+                                  className={compactOutlineButton}
+                                >
+                                  Убрать
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={applyPromo}
+                                  disabled={busy || promoBusy || !promoInput.trim()}
+                                  className={compactOutlineButton}
+                                >
+                                  {promoBusy ? "Проверяем…" : "Применить"}
+                                </button>
+                              )}
+                            </div>
+                            {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
+                            {promoCode && basePrice !== price && (
+                              <p className="mt-2 text-sm text-muted">
+                                Промокод {promoCode} применён: {price} ₽ вместо {basePrice} ₽.
+                              </p>
                             )}
-                            {razbor && me !== undefined && (
-                              <div className="mt-4">
-                                <label className="text-sm font-semibold" htmlFor="promo-code">
-                                  Промокод
-                                </label>
-                                <div className="mt-1 flex flex-wrap gap-2">
-                                  <input
-                                    id="promo-code"
-                                    className="form-control min-w-0 flex-1 bg-card px-3 py-2 text-body uppercase"
-                                    value={promoInput}
-                                    maxLength={32}
-                                    autoComplete="off"
-                                    placeholder="Если есть"
-                                    disabled={busy || promoBusy}
-                                    onChange={(e) => changePromo(e.target.value)}
-                                  />
-                                  {promoCode ? (
-                                    <button
-                                      type="button"
-                                      className={compactOutlineButton}
-                                      onClick={clearPromo}
-                                      disabled={busy}
-                                    >
-                                      Убрать
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className={compactOutlineButton}
-                                      onClick={() => void applyPromo()}
-                                      disabled={busy || promoBusy || promoInput.trim() === ""}
-                                    >
-                                      {promoBusy ? "Проверяем…" : "Применить"}
-                                    </button>
-                                  )}
-                                </div>
-                                {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
-                                {promoCode && (
-                                  <p className="mt-2 text-sm text-muted">
-                                    Промокод {promoCode} применён: {price} ₽ вместо {basePrice} ₽.
-                                  </p>
-                                )}
-                              </div>
-                            )}
+                          </div>
+                        )}
                         {razbor ? (
                           <div className="mt-5">
                             <label
                               className="block font-display text-section leading-heading"
                               htmlFor="guest-email"
                             >
-                              Почта для чека и разбора
+                              Почта для чека и PDF-разбора
                             </label>
                             <input
                               id="guest-email"
@@ -342,8 +376,8 @@ export function ProductFlow({ product }: { product: Product }) {
                               </span>
                             </label>
                             <p className="mt-2 text-sm text-muted">
-                              Оплата откроется на отдельной странице. После оплаты разбор начнёт
-                              собираться сразу, обычно это несколько минут.
+                              Оплата откроется на отдельной странице. После оплаты полный разбор
+                              (все 8 образов без водяных знаков и PDF на A4) начнёт собираться сразу.
                             </p>
                             <p className="mt-2 text-sm text-muted">
                               Нажимая «Оплатить», вы принимаете условия{" "}
@@ -384,59 +418,60 @@ export function ProductFlow({ product }: { product: Product }) {
         </ol>
         {error && <ErrorText className="mt-3">{error}</ErrorText>}
         <div className="mt-6">
-      {step === 1 && (
-        <button
-          type="button"
-          onClick={free ? pay : () => setStep(2)}
-          disabled={busy || fieldsMissing}
-          aria-busy={busy}
-          className={cx(
-            "flex w-full items-center justify-between",
-            primaryButton,
+          {step === 1 && (
+            <button
+              type="button"
+              onClick={free ? pay : () => setStep(2)}
+              disabled={busy || fieldsMissing}
+              aria-busy={busy}
+              className={cx(
+                "flex w-full items-center justify-between",
+                primaryButton,
+              )}
+            >
+              <span>
+                {busy
+                  ? free
+                    ? "Запускаем разбор…"
+                    : "Проверяем фото…"
+                  : free
+                    ? "Сделать разбор"
+                    : hasPreviewStep
+                      ? "Получить бесплатный мини-разбор"
+                      : "Продолжить"}
+              </span>
+              <ArrowIcon />
+            </button>
           )}
-        >
-          <span>
-            {busy
-              ? free
-                ? "Запускаем разбор…"
-                : "Проверяем фото…"
-              : free
-                ? "Сделать разбор"
-                : "Продолжить"}
-          </span>
-          <ArrowIcon />
-        </button>
-      )}
-      {step === 2 && (razbor || me !== null) && (
-        <button
-          type="button"
-          onClick={pay}
-          disabled={
-            busy || (!razbor && me === undefined) || fieldsMissing
-          }
-          aria-busy={busy}
-          className={cx(
-            "flex w-full items-center justify-between",
-            primaryButton,
+          {step === payStep && (razbor || me !== null) && (
+            <button
+              type="button"
+              onClick={pay}
+              disabled={
+                busy || (!razbor && me === undefined) || fieldsMissing
+              }
+              aria-busy={busy}
+              className={cx(
+                "flex w-full items-center justify-between",
+                primaryButton,
+              )}
+            >
+              <span>{busy ? "Открываем оплату…" : "Оплатить"}</span>
+              <span className="shrink-0 whitespace-nowrap">
+                {promoCode && basePrice !== price ? (
+                  <>
+                    <s className="mr-2 font-normal opacity-70">{basePrice} ₽</s>
+                    {price} ₽
+                  </>
+                ) : (
+                  <>{price} ₽</>
+                )}
+              </span>
+            </button>
           )}
-        >
-          <span>{busy ? "Открываем оплату…" : "Оплатить"}</span>
-          <span>
-            {promoCode && basePrice !== price ? (
-              <>
-                <s className="mr-2 font-normal opacity-70">{basePrice} ₽</s>
-                {price} ₽
-              </>
-            ) : (
-              <>{price} ₽</>
-            )}
-          </span>
-        </button>
-      )}
         </div>
         </main>
       </div>
-
     </div>
   );
 }

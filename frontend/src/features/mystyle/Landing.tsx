@@ -1,9 +1,17 @@
 import { SiteFooter, SiteHeader } from "@/features/site/SiteMenu";
 import { Faq, StructuredData } from "@/features/mystyle/Faq";
+import { PromoNotice } from "@/features/mystyle/PromoNotice";
 import { HeroCollage, SampleReport } from "@/features/mystyle/Sample";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
 export const RAZBOR_PATH = "/s/razbor";
+
+const HERO_INCLUDED = [
+  "8 образов со стрижками на вашем фото",
+  "Оттенки волос и техника окрашивания",
+  "Цветотип и палитра одежды",
+  "PDF на A4 для мастера",
+] as const;
 
 const WHAT = [
   ["8 образов на вашем лице", "Стрижка, модное окрашивание и лёгкий дневной макияж, нарисованные на вашем фото.", "bg-yellow"],
@@ -16,9 +24,8 @@ const WHAT = [
 
 const STEPS = [
   ["Загрузите одно фото", "Лицо крупно и целиком в кадре, без фильтров."],
-  // Цену на лендинге не пишем (решение Jaja 10.12.2026): она только в FAQ и на кнопке оплаты.
-  ["Оплатите разбор", "Результат открывается сразу после оплаты."],
-  ["Получите разбор", "Обычно это несколько минут. Страница обновится сама."],
+  ["Получите бесплатный мини-разбор", "Форма лица, цветотип, палитра и 1 образ на вашем фото сразу после проверки."],
+  ["Откройте полный разбор за 200 ₽", "Все 8 образов без водяных знаков, оттенки волос, макияж и PDF на A4."],
 ] as const;
 
 const card = "rounded-card border-heavy border-ink p-5 shadow-pop";
@@ -31,22 +38,43 @@ export function Landing() {
       <main className="flex-1">
         <section className="grid items-center gap-10 pt-6 pb-12 lg:grid-cols-hero lg:pt-12 lg:pb-16">
           <div className="min-w-0">
-          <p className="eyebrow">Персональный разбор по одной фотографии</p>
-          <h1 className="mt-3 max-w-3xl font-display text-hero-mobile leading-hero uppercase lg:text-hero">
-            Какие <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">стрижки</span> и <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">окрашивания</span>{" "}
-            <span className="whitespace-nowrap">идут именно вам</span>
-          </h1>
-          <p className="mt-5 text-lead font-semibold md:max-w-intro">
-            Одно фото, и вы видите себя в 8 образах: стрижка, модный цвет и лёгкий макияж.
-          </p>
-          <div className="flex justify-center lg:justify-start">
-            <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>
-              Сделать разбор
-            </a>
-          </div>
-          <p className="mt-3 text-center text-caption font-medium text-muted lg:text-left">
-            Результат откроется после оплаты. Исходное фото удаляем после обработки.
-          </p>
+            <p className="eyebrow">Персональный разбор по одной фотографии</p>
+            <h1 className="mt-3 max-w-3xl font-display text-hero-mobile leading-hero uppercase lg:text-hero">
+              Какие <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">стрижки</span> и <span className="whitespace-nowrap rounded-media bg-pop px-2 py-0.5">окрашивания</span>{" "}
+              <span className="whitespace-nowrap">идут именно вам</span>
+            </h1>
+            <p className="mt-5 text-lead font-semibold md:max-w-intro">
+              Загрузите одно фото и сначала получите <b className="font-extrabold">бесплатный мини-разбор</b>: форму лица, цветотип, палитру и 1 образ для примера.
+            </p>
+
+            <PromoNotice />
+
+            <div className="mt-5 rounded-card border-heavy border-ink bg-card p-4 shadow-pop">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-extrabold uppercase tracking-wide">Полный разбор</p>
+                <p className="rounded-pill border-heavy border-ink bg-yellow px-3 py-0.5 text-sm font-extrabold">
+                  200 ₽ · разово, без подписки
+                </p>
+              </div>
+              <ul className="mt-3 grid gap-1.5 text-sm font-semibold sm:grid-cols-2" aria-label="Состав полного разбора">
+                {HERO_INCLUDED.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <span aria-hidden className="mt-0.5 inline-block size-2 flex-none rounded-full bg-ink" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+
+            <div className="flex justify-center lg:justify-start">
+              <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>
+                Попробовать бесплатно
+              </a>
+            </div>
+            <p className="mt-3 text-center text-caption font-medium text-muted lg:text-left">
+              Сначала бесплатный мини-разбор, оплата 200 ₽ только за полный результат. Исходное фото удаляем после обработки.
+            </p>
           </div>
           <HeroCollage />
         </section>
@@ -82,7 +110,7 @@ export function Landing() {
           </ol>
           <div className="mt-8 flex justify-center">
             <a href={RAZBOR_PATH} className={cx("inline-flex", primaryButton)}>
-              Загрузить фото
+              Загрузить фото бесплатно
             </a>
           </div>
         </section>

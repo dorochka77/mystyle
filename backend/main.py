@@ -26,6 +26,7 @@ from app.api.openapi import install_openapi, operation_id
 from app.api.orders import routes as orders
 from app.api.partners import routes as partners
 from app.api.payments import routes as payments
+from app.api.photos import preview_routes as photo_previews
 from app.api.photos import routes as photos
 from app.api.promo import routes as promo
 from app.application.catalog.seal import ExampleMedia
@@ -52,6 +53,10 @@ from app.infrastructure.payments.repository import SqlRefundRepository
 from app.infrastructure.persistence.deps import get_session
 from app.infrastructure.persistence.session import get_sessionmaker
 from app.infrastructure.photos.processor import CeleryPhotoProcessor, ImmediatePhotoProcessor
+from app.infrastructure.razbor.preview_runner import (
+    CeleryFreePreviewProcessor,
+    ImmediateFreePreviewProcessor,
+)
 from app.infrastructure.photos.repo import SqlPhotoRepo
 from app.infrastructure.photos.s3 import get_storage
 from app.infrastructure.ratelimit import get_limiter
@@ -101,6 +106,16 @@ def _nalog_gateway(session: DB, settings: Config) -> NalogGateway:
 
 def _example_media(storage: Annotated[ObjectStorage, Depends(get_storage)]) -> ExampleMedia:
     return example_media(storage)
+
+
+def _free_preview_processor(
+    session: DB,
+    storage: Annotated[ObjectStorage, Depends(deps.get_storage)],
+    settings: Config,
+) -> ImmediateFreePreviewProcessor | CeleryFreePreviewProcessor:
+    if settings.environment is Environment.TEST:
+        return ImmediateFreePreviewProcessor(session, storage, settings)
+    return CeleryFreePreviewProcessor()
 
 
 def _photo_processor() -> ImmediatePhotoProcessor | CeleryPhotoProcessor:
@@ -163,6 +178,7 @@ def wire(app: FastAPI) -> None:
     o[deps.get_limiter] = _through(get_limiter)
     o[deps.get_mailer] = _through(get_http_mailer)
     o[deps.get_photo_processor] = _through(_photo_processor)
+    o[deps.get_free_preview_processor] = _free_preview_processor
     o[deps.get_orders_reopener] = _orders_reopener
     o[deps.get_regen_dispatch] = _regen_dispatch
     o[deps.get_paid_kick] = _paid_kick
@@ -204,6 +220,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CsrfMiddleware)
     app.include_router(auth.router, prefix="/api")
     app.include_router(photos.router, prefix="/api")
+    app.include_router(photo_previews.router, prefix="/api")
     app.include_router(funnel.router, prefix="/api")
     app.include_router(orders.router, prefix="/api")
     app.include_router(partners.router, prefix="/api")

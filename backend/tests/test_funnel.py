@@ -66,6 +66,13 @@ def test_upload_page_and_missing_upload(client: TestClient) -> None:
         "robokassa_fee_kopecks": 0,
         "routerai_cost_kopecks": 0,
         "net_kopecks": 0,
+        "photo_rejected": 0,
+        "photo_reject_reasons": {},
+        "pay_step_opened": 0,
+        "free_preview_started": 0,
+        "free_preview_ready": 0,
+        "free_preview_limited": 0,
+        "free_preview_to_pay": 0,
     }
 
 
@@ -146,6 +153,26 @@ def test_registered_paid_and_revenue(client: TestClient, session: Session) -> No
     assert data["tax_kopecks"] == 796
     assert data["robokassa_fee_kopecks"] == 677
     assert data["net_kopecks"] == 18427
+
+
+def test_funnel_pay_step_and_reject_reasons(client: TestClient, session: Session) -> None:
+    from app.application.funnel import service as funnel_svc
+
+    r1 = client.post("/api/funnel", json={"step": "pay_step_opened"})
+    assert r1.status_code == 204
+    r2 = client.post("/api/funnel", json={"step": "free_preview_to_pay"})
+    assert r2.status_code == 204
+    funnel_svc.record(session, "v-rej-1", funnel_svc.PHOTO_REJECTED, reason="no_face")
+    funnel_svc.record(session, "v-rej-2", funnel_svc.PHOTO_REJECTED, reason="face_small")
+    funnel_svc.record(session, "v-rej-3", funnel_svc.PHOTO_REJECTED, reason="no_face")
+
+    login = client.post("/api/admin/login", json={"login": "admin", "password": "s3cret-pass"})
+    assert login.status_code == 200
+    data = client.get("/api/admin/funnel", params={"period": "all"}).json()
+    assert data["pay_step_opened"] == 1
+    assert data["free_preview_to_pay"] == 1
+    assert data["photo_rejected"] == 3
+    assert data["photo_reject_reasons"] == {"no_face": 2, "face_small": 1}
 
 
 def test_profit_since_hides_old_money_but_keeps_users(session: Session) -> None:

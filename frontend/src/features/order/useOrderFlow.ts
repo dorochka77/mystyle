@@ -1,23 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/features/catalog/api";
+import { trackFunnelStep } from "@/features/analytics/FunnelBeacon";
 import {
   fieldValue,
   validField,
   validPhotos,
   type PhotoValues,
 } from "@/features/order/product-fields";
+import {
+  getFreePreview,
+  limitMessage,
+  startFreePreview,
+  type FreePreview,
+} from "@/features/order/free-preview";
+import { resolvePromoFromPage, savePromoCode } from "@/features/order/promo";
 import { EMAIL_RE, getMe, type Me } from "@/features/auth/auth";
 import { checkPromo, createOrder, nav, safeRedirect } from "@/features/order/orders";
 
-export type Step = 1 | 2;
+export type Step = 1 | 2 | 3;
+
+const POLL_MS = 1500;
 
 /**
- * Логика оформления заказа без вёрстки: фото, подарок, вход и оплата.
+ * Логика оформления заказа без вёрстки: фото, бесплатный мини-разбор, промокод, вход и оплата.
  * Экран (ProductFlow) только показывает это состояние и вызывает действия.
  */
 export function useOrderFlow(product: Product) {
+  const razbor = product.slug === "razbor";
+  const free = product.free === true;
+  const hasPreviewStep = razbor && !free;
+  const payStep: Step = hasPreviewStep ? 3 : 2;
+
   const [step, setStep] = useState<Step>(1);
   const [photoInputs, setPhotoInputs] = useState<PhotoValues>({});
   const firstPhoto = Object.values(photoInputs).flat()[0];
@@ -51,8 +66,38 @@ export function useOrderFlow(product: Product) {
   const [privacy, setPrivacy] = useState(false);
   const [pdConsent, setPdConsent] = useState(false);
 
+  // Бесплатный мини-разбор (только для razbor).
+  const [preview, setPreview] = useState<FreePreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const payStepTracked = useRef(false);
+
+  // Автоприменение промокода из ?promo=... или sessionStorage.
   useEffect(() => {
-    if (step !== 2 || me !== undefined) return;
+    if (!razbor) return;
+    const saved = resolvePromoFromPage();
+    if (!saved) return;
+    let live = true;
+    setPromoInput(saved);
+    setPromoBusy(true);
+    void checkPromo(saved).then((res) => {
+      if (!live) return;
+      setPromoBusy(false);
+      if (res.ok) {
+        setPromoCode(res.data.code);
+        setPromoPrice(res.data.price_rub);
+        setPromoInput(res.data.code);
+        savePromoCode(res.data.code);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [razbor]);
+
+  // Загружаем текущего пользователя на шаге оплаты.
+  useEffect(() => {
+    if (step !== payStep || me !== undefined) return;
     let live = true;
     void getMe().then((r) => {
       if (live) {
@@ -63,7 +108,82 @@ export function useOrderFlow(product: Product) {
     return () => {
       live = false;
     };
-  }, [step, me]);
+  }, [step, payStep, me]);
+
+  // Событие воронки: открытие шага оплаты.
+  useEffect(() => {
+    if (step !== payStep || payStepTracked.current) return;
+    payStepTracked.current = true;
+    void trackFunnelStep("pay_step_opened");
+  }, [step, payStep]);
+
+  // Запуск и опрос бесплатного мини-разбора при появлении проверенного фото.
+  useEffect(() => {
+    if (!hasPreviewStep) return;
+    const photoId = photo?.id;
+    if (!photoId) {
+      setPreview(null);
+      setPreviewLoading(false);
+      setPreviewNotice(null);
+      return;
+    }
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const handleState = (data: FreePreview) => {
+      if (!live) return;
+      setPreview(data);
+      if (data.status === "queued" || data.status === "running") {
+        setPreviewLoading(true);
+        timer = setTimeout(() => {
+          void getFreePreview(photoId).then((poll) => {
+            if (!live) return;
+            if (poll.ok) {
+              handleState(poll.data);
+            } else {
+              setPreviewLoading(false);
+              setPreviewNotice(limitMessage(null));
+              setStep(3);
+            }
+          });
+        }, POLL_MS);
+        return;
+      }
+      setPreviewLoading(false);
+      if (data.status === "limited") {
+        setPreviewNotice(limitMessage(data.limit_reason));
+        setStep(3);
+      } else if (data.status === "failed") {
+        setPreviewNotice(limitMessage(null));
+        setStep(3);
+      } else {
+        setPreviewNotice(null);
+      }
+    };
+
+    setPreviewLoading(true);
+    setPreviewNotice(null);
+    void startFreePreview(photoId).then((res) => {
+      if (!live) return;
+      if (!res.ok) {
+        setPreviewLoading(false);
+        setPreviewNotice(limitMessage(null));
+        setStep(3);
+        return;
+      }
+      handleState(res.data);
+    });
+
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [hasPreviewStep, photo?.id]);
+
+  function openPayFromPreview() {
+    void trackFunnelStep("free_preview_to_pay");
+    setStep(3);
+  }
 
   async function pay() {
     if (fieldsMissing || busy) return;
@@ -153,6 +273,7 @@ export function useOrderFlow(product: Product) {
     setPromoCode(res.data.code);
     setPromoPrice(res.data.price_rub);
     setPromoInput(res.data.code);
+    savePromoCode(res.data.code);
   }
 
   function changePromo(value: string) {
@@ -169,6 +290,7 @@ export function useOrderFlow(product: Product) {
     setPromoCode(null);
     setPromoPrice(null);
     setPromoError(null);
+    savePromoCode(null);
   }
 
   const canOpen = (s: Step) => s === 1 || !fieldsMissing;
@@ -185,6 +307,8 @@ export function useOrderFlow(product: Product) {
     onLoggedIn,
     step,
     setStep,
+    payStep,
+    hasPreviewStep,
     photo,
     photoInputs,
     setPhotoInputs,
@@ -200,6 +324,10 @@ export function useOrderFlow(product: Product) {
     changePromo,
     applyPromo,
     clearPromo,
+    preview,
+    previewLoading,
+    previewNotice,
+    openPayFromPreview,
     me,
     email,
     setEmail,

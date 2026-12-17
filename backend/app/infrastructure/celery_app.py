@@ -40,6 +40,7 @@ celery_app.conf.update(
         "videograph.regenerate_razbor": {"queue": "razbor"},
         "videograph.draw_razbor_colors": {"queue": "razbor"},
         "videograph.backfill_makeup_maps": {"queue": "razbor"},
+        "videograph.process_free_preview": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -612,6 +613,24 @@ def _razbor_photo_refusal(jpeg: bytes) -> str | None:
     return face_refusal(jpeg)
 
 
+
+def _record_photo_rejected(upload_id: uuid.UUID, reason: str) -> None:
+    """Записать отказ проверки фото с причиной в воронку. Сбой записи не ломает задачу."""
+    from app.application.funnel import service as funnel
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.photos.repo import SqlPhotoRepo
+
+    try:
+        with get_sessionmaker()() as session:
+            photo = SqlPhotoRepo(session).get(upload_id)
+            if photo is None:
+                return
+            v_hash = photo.visitor_hash or photo.draft_token_hash
+            funnel.record(session, v_hash, funnel.PHOTO_REJECTED, reason=reason)
+    except Exception:
+        log.warning("photo rejected funnel record failed upload=%s", upload_id, exc_info=True)
+
+
 def _alert_photo_result(upload_id: uuid.UUID) -> None:
     """Сообщить владельцу итог проверки, которую API уже не ждёт."""
     from app.domain.photos.status import CHECKED
@@ -678,6 +697,7 @@ def process_photo_upload(upload_id: str) -> bool:
             if refusal is not None:
                 with get_sessionmaker()() as session:
                     mark_failed(SqlPhotoRepo(session), storage, pid, refusal)
+                _record_photo_rejected(pid, refusal)
                 _alert_photo_result(pid)
                 log.info(
                     "photo upload %s rejected in %.1f s: %s",
@@ -691,6 +711,7 @@ def process_photo_upload(upload_id: str) -> bool:
         except (TooLargeError, RejectedError) as e:
             with get_sessionmaker()() as session:
                 mark_failed(SqlPhotoRepo(session), storage, pid, e.code)
+            _record_photo_rejected(pid, e.code)
             _alert_photo_result(pid)
             return False
         with get_sessionmaker()() as session:
@@ -699,3 +720,17 @@ def process_photo_upload(upload_id: str) -> bool:
     _alert_photo_result(pid)
     log.info("photo upload %s checked in %.1f s", pid, time.monotonic() - started)
     return True
+
+
+@celery_app.task(name="videograph.process_free_preview", time_limit=240, soft_time_limit=210)
+def process_free_preview(preview_id: str) -> bool:
+    """Генерация бесплатного мини-разбора: 1 образ с водяным знаком в очереди razbor."""
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.preview_runner import run_free_preview
+
+    pid = uuid.UUID(preview_id)
+    with job_lock("free_preview", str(pid), timeout=240, heartbeat=30) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            return run_free_preview(session, pid)

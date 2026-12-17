@@ -77,6 +77,16 @@ class AppConfig(BaseModel):
     # В боевом режиме запрещено. Лимит запусков в сутки на весь стенд.
     free_razbor: bool = False
     free_razbor_per_day: int = Field(default=20, ge=1)
+    # Бесплатный мини-разбор до оплаты (форма лица, цветотип, палитра + 1 образ с водяным знаком).
+    free_preview_enabled: bool = True
+    # Дневной потолок трат на бесплатные мини-разборы (МСК-день, в рублях). 0 отключает новые пробы.
+    free_preview_daily_budget_rub: int = Field(default=200, ge=0)
+    # Оценочная стоимость одной пробы (копейки, ~2.70 ₽) для резервирования дневного бюджета.
+    free_preview_cost_kopecks: int = Field(default=270, ge=0)
+    # Порог косинусного сходства SFace для отсечения дубликатов лица.
+    free_preview_face_similarity: float = Field(default=0.6, ge=0.0, le=1.0)
+    # Лимит бесплатных проб с одного IP за московские сутки.
+    free_preview_ip_per_day: int = Field(default=3, ge=1)
     # Точка отсчёта денег в админке: выручка, налог, комиссия, расходы и «чистыми»
     # считаются только с этого момента. Оплаты в базе не трогаются (решение 12.12.2026).
     profit_since: datetime | None = None

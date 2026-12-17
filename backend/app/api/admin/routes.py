@@ -1013,6 +1013,13 @@ class FunnelOut(BaseModel):
     robokassa_fee_kopecks: int
     routerai_cost_kopecks: int
     net_kopecks: int
+    photo_rejected: int = 0
+    photo_reject_reasons: dict[str, int] = {}
+    pay_step_opened: int = 0
+    free_preview_started: int = 0
+    free_preview_ready: int = 0
+    free_preview_limited: int = 0
+    free_preview_to_pay: int = 0
 
 
 @router.get("/funnel")
@@ -1035,4 +1042,11 @@ def funnel_stats(
         robokassa_fee_kopecks=data.robokassa_fee_kopecks,
         routerai_cost_kopecks=data.routerai_cost_kopecks,
         net_kopecks=data.net_kopecks,
+        photo_rejected=data.photo_rejected,
+        photo_reject_reasons=data.photo_reject_reasons,
+        pay_step_opened=data.pay_step_opened,
+        free_preview_started=data.free_preview_started,
+        free_preview_ready=data.free_preview_ready,
+        free_preview_limited=data.free_preview_limited,
+        free_preview_to_pay=data.free_preview_to_pay,
     )

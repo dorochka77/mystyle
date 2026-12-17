@@ -1,0 +1,280 @@
+"""Тесты бесплатного мини-разбора: водяной знак, API, лимиты (устройство, лицо SFace, IP, бюджет)."""
+
+import io
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from PIL import Image
+from pydantic import SecretStr
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api import deps
+from app.application.config import AppConfig, Environment
+from app.application.razbor import free_preview as fp
+from app.application.razbor.service import Analysis, DrawJob, Drawn
+from app.infrastructure.auth.sessions import MemorySessionStore, get_admin_session_store
+from app.infrastructure.config import get_settings
+from app.infrastructure.persistence.deps import get_session
+from app.infrastructure.persistence.models import FreePreview, Photo
+from app.infrastructure.persistence.session import Base
+from app.infrastructure.photos.repo import SqlPhotoRepo
+from app.infrastructure.photos.s3 import MemoryStorage
+from app.infrastructure.razbor.preview_runner import ImmediateFreePreviewProcessor
+from app.infrastructure.razbor.watermark import apply_preview_watermark
+from main import create_app
+
+
+@pytest.fixture
+def session() -> Iterator[Session]:
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine, expire_on_commit=False)() as s:
+        yield s
+
+
+@pytest.fixture
+def storage() -> MemoryStorage:
+    return MemoryStorage()
+
+
+@pytest.fixture
+def app(
+    session: Session, storage: MemoryStorage, monkeypatch: pytest.MonkeyPatch
+) -> FastAPI:
+    monkeypatch.setattr(get_settings(), "admin_login", "admin")
+    monkeypatch.setattr(get_settings(), "admin_password", SecretStr("s3cret-pass"))
+    test_app = create_app()
+    store = MemorySessionStore()
+    test_app.dependency_overrides[get_session] = lambda: session
+    test_app.dependency_overrides[deps.get_storage] = lambda: storage
+    test_app.dependency_overrides[deps.get_photo_repo] = lambda: SqlPhotoRepo(session)
+    test_app.dependency_overrides[get_admin_session_store] = lambda: store
+    test_app.dependency_overrides[deps.get_free_preview_processor] = (
+        lambda: ImmediateFreePreviewProcessor(session, storage, get_settings())
+    )
+    return test_app
+
+
+@pytest.fixture
+def client(app: FastAPI) -> TestClient:
+    return TestClient(app)
+
+
+def _sample_jpeg(color: tuple[int, int, int] = (180, 140, 120)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (640, 800), color).save(buf, format="JPEG", quality=90)
+    return buf.getvalue()
+
+
+def _upload_photo(client: TestClient, storage: MemoryStorage) -> str:
+    form = client.post("/api/photos/uploads")
+    assert form.status_code == 201
+    upload_id = form.json()["upload_id"]
+    storage.put(f"uploads/{upload_id}", _sample_jpeg(), "image/jpeg")
+    confirmed = client.post("/api/photos", json={"upload_id": upload_id})
+    assert confirmed.status_code == 201
+    assert confirmed.json()["status"] == "checked"
+    return str(confirmed.json()["id"])
+
+
+def test_watermark_modifies_image_and_keeps_size() -> None:
+    raw = _sample_jpeg((110, 130, 150))
+    wm = apply_preview_watermark(raw)
+    assert wm != raw
+    with Image.open(io.BytesIO(raw)) as a, Image.open(io.BytesIO(wm)) as b:
+        assert a.size == b.size
+        assert b.format == "JPEG"
+        assert a.tobytes() != b.tobytes()
+
+
+def test_free_preview_happy_path_and_idempotency(
+    client: TestClient, storage: MemoryStorage
+) -> None:
+    photo_id = _upload_photo(client, storage)
+
+    res = client.post(f"/api/photos/{photo_id}/free-preview")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "succeeded"
+    assert body["limit_reason"] is None
+    assert body["result"]["face_shape_name"] == "Овальная"
+    assert body["result"]["color_type_name"] == "Мягкая осень"
+    assert len(body["result"]["palette"]) >= 4
+    assert body["result"]["look"]["cut_name"]
+    assert body["result"]["image_url"] == f"/api/photos/{photo_id}/free-preview/image"
+    assert fp.DEVICE_COOKIE in client.cookies
+
+    # Повторный запрос для того же фото идемпотентен.
+    again = client.post(f"/api/photos/{photo_id}/free-preview")
+    assert again.status_code == 200
+    assert again.json()["id"] == body["id"]
+    assert again.json()["status"] == "succeeded"
+
+    # GET статуса и картинки работают для владельца черновика.
+    fetched = client.get(f"/api/photos/{photo_id}/free-preview")
+    assert fetched.status_code == 200
+    assert fetched.json()["status"] == "succeeded"
+
+    img = client.get(f"/api/photos/{photo_id}/free-preview/image", follow_redirects=False)
+    assert img.status_code == 302
+    assert "look_wm.jpg" in img.headers["location"]
+
+    # Воронка зафиксировала старт и готовность.
+    client.post("/api/admin/login", json={"login": "admin", "password": "s3cret-pass"})
+    stats = client.get("/api/admin/funnel", params={"period": "all"}).json()
+    assert stats["free_preview_started"] == 1
+    assert stats["free_preview_ready"] == 1
+
+
+def test_free_preview_device_limit(client: TestClient, storage: MemoryStorage) -> None:
+    first_photo = _upload_photo(client, storage)
+    r1 = client.post(f"/api/photos/{first_photo}/free-preview")
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "succeeded"
+
+    # Второе фото на том же устройстве (cookie vg_fp_dev) спокойно получает limited, без 500.
+    second_photo = _upload_photo(client, storage)
+    r2 = client.post(f"/api/photos/{second_photo}/free-preview")
+    assert r2.status_code == 200
+    assert r2.json()["status"] == "limited"
+    assert r2.json()["limit_reason"] == fp.LIMIT_DEVICE
+
+
+def test_free_preview_daily_budget_limit(
+    app: FastAPI, client: TestClient, storage: MemoryStorage
+) -> None:
+    # Дневной бюджет 2 ₽ (200 копеек) при стоимости пробы 270 копеек: первая же проба упирается в потолок.
+    tight = AppConfig(
+        environment=Environment.TEST,
+        free_preview_daily_budget_rub=2,
+        free_preview_cost_kopecks=270,
+    )
+    app.dependency_overrides[deps.get_settings] = lambda: tight
+    photo_id = _upload_photo(client, storage)
+    res = client.post(f"/api/photos/{photo_id}/free-preview")
+    assert res.status_code == 200
+    assert res.json()["status"] == "limited"
+    assert res.json()["limit_reason"] == fp.LIMIT_DAILY_BUDGET
+
+
+def test_free_preview_ip_daily_limit(
+    app: FastAPI, client: TestClient, storage: MemoryStorage, session: Session
+) -> None:
+    tight = AppConfig(
+        environment=Environment.TEST,
+        free_preview_ip_per_day=1,
+        free_preview_daily_budget_rub=200,
+    )
+    app.dependency_overrides[deps.get_settings] = lambda: tight
+    app.dependency_overrides[deps.get_free_preview_processor] = (
+        lambda: ImmediateFreePreviewProcessor(session, storage, tight)
+    )
+
+    p1 = _upload_photo(client, storage)
+    r1 = client.post(f"/api/photos/{p1}/free-preview")
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "succeeded"
+
+    # Стираем device cookie, имитируя инкогнито с того же IP.
+    client.cookies.delete(fp.DEVICE_COOKIE)
+    p2 = _upload_photo(client, storage)
+    r2 = client.post(f"/api/photos/{p2}/free-preview")
+    assert r2.status_code == 200
+    assert r2.json()["status"] == "limited"
+    assert r2.json()["limit_reason"] == fp.LIMIT_IP
+
+
+def test_free_preview_duplicate_face_sface_skips_paid_calls(
+    session: Session, storage: MemoryStorage
+) -> None:
+    settings = AppConfig(environment=Environment.TEST, free_preview_face_similarity=0.6)
+    now = datetime.now(UTC)
+
+    p1 = Photo(
+        id=uuid.uuid4(),
+        draft_token_hash="d1",
+        s3_key="photos/p1.jpg",
+        status="checked",
+        created_at=now,
+        expires_at=now,
+    )
+    p2 = Photo(
+        id=uuid.uuid4(),
+        draft_token_hash="d2",
+        s3_key="photos/p2.jpg",
+        status="checked",
+        created_at=now,
+        expires_at=now,
+    )
+    session.add_all([p1, p2])
+    session.commit()
+    storage.put("photos/p1.jpg", _sample_jpeg((150, 120, 110)), "image/jpeg")
+    storage.put("photos/p2.jpg", _sample_jpeg((155, 125, 115)), "image/jpeg")
+
+    # Предыдущий успешный мини-разбор с вектором лица.
+    prev = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=p1.id,
+        draft_token_hash="d1",
+        visitor_hash="v1",
+        device_hash="dev1",
+        ip_hash="ip1",
+        day="2026-12-17",
+        status=fp.STATUS_SUCCEEDED,
+        face_embedding=[1.0, 0.0, 0.0, 0.0],
+        cost_kopecks=270,
+        created_at=now,
+        finished_at=now,
+    )
+    cur = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=p2.id,
+        draft_token_hash="d2",
+        visitor_hash="v2",
+        device_hash="dev2",
+        ip_hash="ip2",
+        day="2026-12-17",
+        status=fp.STATUS_QUEUED,
+        cost_kopecks=270,
+        created_at=now,
+    )
+    session.add_all([prev, cur])
+    session.commit()
+
+    called = {"analyze": 0, "draw": 0}
+
+    def fake_analyze(_data: bytes) -> Analysis:
+        called["analyze"] += 1
+        return Analysis(report={}, jobs=[DrawJob("studio_1", "p")], cost_kopecks=70)
+
+    def fake_draw(_photo: bytes, _prompt: str) -> Drawn:
+        called["draw"] += 1
+        return Drawn(_sample_jpeg(), 200)
+
+    ok = fp.execute_preview(
+        session,
+        cur.id,
+        storage=storage,
+        analyze_fn=fake_analyze,
+        draw_fn=fake_draw,
+        # Очень похожий вектор (косинус ~0.99 >= 0.6).
+        face_vec_fn=lambda _b: [0.99, 0.1, 0.0, 0.0],
+        watermark_fn=apply_preview_watermark,
+        settings=settings,
+        now=now,
+    )
+    assert ok is False
+    session.refresh(cur)
+    assert cur.status == fp.STATUS_LIMITED
+    assert cur.limit_reason == fp.LIMIT_FACE_DUPLICATE
+    assert cur.cost_kopecks == 0
+    # Платные функции анализа и рисования НЕ вызывались.
+    assert called == {"analyze": 0, "draw": 0}
