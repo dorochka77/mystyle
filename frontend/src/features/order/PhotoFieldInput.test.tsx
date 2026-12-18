@@ -128,3 +128,16 @@ it("фото, которое принял сервер, браузер боль�
   await waitFor(() => expect(onChange).toHaveBeenCalledWith(["face"]));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("при проверке одного фото остаётся только пилюля с живой фразой, без надписи «Проверяем лицо…»", async () => {
+  let complete!: (result: Awaited<ReturnType<typeof uploadPhoto>>) => void;
+  vi.mocked(uploadPhoto).mockReturnValue(new Promise((resolve) => { complete = resolve; }));
+  render(<PhotoFieldInput field={{ ...field, count: 1 }} value={[]} onChange={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("Выбрать фото: Материалы"), { target: { files: [image] } });
+  const phrase = await screen.findByText(/Смотрим освещение|Находим черты|Проверяем чёткость/);
+  expect(screen.queryByText("Проверяем лицо…")).not.toBeInTheDocument();
+  const overlay = phrase.closest(".absolute");
+  expect(overlay?.className).toContain("bg-card");
+  expect(overlay?.className).not.toContain("bg-paper/90");
+  await act(async () => complete({ ok: true, photo: { id: "face", status: "checked", width: 800, height: 600, crop: null } }));
+});
