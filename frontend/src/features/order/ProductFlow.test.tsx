@@ -38,7 +38,11 @@ const pick = (f: File) =>
     target: { files: [f] },
   });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  window.sessionStorage.clear();
+});
 
 type Reply = { status: number; body: unknown };
 /** Подменяет fetch: ответ выбирается по «МЕТОД путь», очереди отвечают по порядку. */
@@ -515,7 +519,45 @@ test("разбор: при лимите мини-разбора спокойно
   );
   pick(file("me.jpg", "image/jpeg"));
   await screen.findByText("Шаг 3 из 3");
-  expect(screen.getByText(/уже был использован на этом устройстве/)).toBeTruthy();
+  expect(screen.getByText(/Лимит бесплатного мини-разбора закончился/)).toBeTruthy();
+  // Шаг 2 не выглядит готовым: нет кнопки «Показать», есть честная подпись, заголовок не открывается.
+  expect(screen.queryByRole("button", { name: "Показать" })).toBeNull();
+  expect(screen.getByText("Лимит исчерпан")).toBeTruthy();
+  const step2 = screen.getByRole("button", { name: "Шаг 2" });
+  expect(step2).toBeDisabled();
+  expect(step2.textContent).not.toContain("✓");
+  fireEvent.click(step2);
+  expect(screen.getByText("Шаг 3 из 3")).toBeTruthy();
+});
+
+test("разбор: при сбое мини-разбора шаг 2 подписан «Недоступен» без кнопки «Показать»", async () => {
+  server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": {
+      status: 200,
+      body: {
+        id: "fp3",
+        photo_id: "abc",
+        status: "failed",
+        limit_reason: null,
+        error_code: "error",
+        result: null,
+      },
+    },
+    "POST /api/funnel": { status: 204, body: {} },
+    "GET /api/auth/me": ME,
+  });
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Шаг 3 из 3");
+  expect(screen.getByText(/Бесплатный мини-разбор сейчас недоступен/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Показать" })).toBeNull();
+  expect(screen.getByText("Недоступен")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Шаг 2" })).toBeDisabled();
 });
 
 test("разбор: промокод применяется, кнопка Применить исчезает, сброса нет", async () => {
@@ -620,4 +662,107 @@ test("разбор: заказ отправляется с почтой без �
   });
   document.cookie = "vg_csrf=; max-age=0";
   go.mockRestore();
+});
+
+
+test("разбор: разовые сетевые/5xx ошибки при опросе мини-разбора переживает через ретраи", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let pollCalls = 0;
+  const fn = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`;
+    if (key === "POST /api/photos/uploads") {
+      return new Response(
+        JSON.stringify({ upload_id: "u1", url: "https://s3.test/b", fields: { key: "uploads/u1" } }),
+        { status: 201 },
+      );
+    }
+    if (key === "POST https://s3.test/b") return new Response("{}", { status: 200 });
+    if (key === "POST /api/photos") return new Response(JSON.stringify(PHOTO), { status: 201 });
+    if (key === "POST /api/photos/abc/free-preview") {
+      return new Response(
+        JSON.stringify({
+          id: "fp-retry",
+          photo_id: "abc",
+          status: "running",
+          limit_reason: null,
+          error_code: null,
+          result: null,
+        }),
+        { status: 202 },
+      );
+    }
+    if (key === "GET /api/photos/abc/free-preview") {
+      pollCalls += 1;
+      if (pollCalls === 1) return new Response(JSON.stringify({ detail: "server_error" }), { status: 502 });
+      if (pollCalls === 2) throw new TypeError("Failed to fetch");
+      return new Response(JSON.stringify(PREVIEW_OK.body), { status: 200 });
+    }
+    if (key === "POST /api/funnel") return new Response(null, { status: 204 });
+    if (key === "GET /api/auth/me") return new Response(JSON.stringify(ME.body), { status: 200 });
+    throw new Error(`нет ответа для ${key}`);
+  });
+  vi.stubGlobal("fetch", fn);
+
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Готовим ваш мини-разбор…");
+
+  await vi.advanceTimersByTimeAsync(1600);
+  await vi.advanceTimersByTimeAsync(1600);
+  await vi.advanceTimersByTimeAsync(1600);
+
+  expect(await screen.findByText("Ваш типаж")).toBeTruthy();
+  expect(pollCalls).toBe(3);
+  expect(screen.getByText("Шаг 2 из 3")).toBeTruthy();
+});
+
+test("разбор: восстанавливает фото и шаг из sessionStorage после перезагрузки", async () => {
+  window.sessionStorage.setItem(
+    "mfs_razbor_flow_v1",
+    JSON.stringify({ photoInputs: { photo: ["abc"] }, step: 2 }),
+  );
+  server({
+    "POST /api/photos/abc/free-preview": PREVIEW_OK,
+    "POST /api/funnel": { status: 204, body: {} },
+    "GET /api/auth/me": ME,
+  });
+
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+
+  expect(await screen.findByText("Шаг 2 из 3")).toBeTruthy();
+  expect(await screen.findByText("Ваш типаж")).toBeTruthy();
+  expect(screen.getByText("Овальная")).toBeTruthy();
+});
+
+test("разбор: если сохранённое в sessionStorage фото протухло (404), спокойно сбрасывает на шаг 1", async () => {
+  window.sessionStorage.setItem(
+    "mfs_razbor_flow_v1",
+    JSON.stringify({ photoInputs: { photo: ["stale-id"] }, step: 2 }),
+  );
+  server({
+    "POST /api/photos/stale-id/free-preview": {
+      status: 404,
+      body: { detail: "photo_not_found" },
+    },
+    "POST /api/funnel": { status: 204, body: {} },
+    "GET /api/auth/me": ME,
+  });
+
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+
+  expect(await screen.findByText("Шаг 1 из 3")).toBeTruthy();
+  expect(await screen.findByLabelText("Выбрать фото")).toBeTruthy();
+  expect(window.sessionStorage.getItem("mfs_razbor_flow_v1")).toBeNull();
 });

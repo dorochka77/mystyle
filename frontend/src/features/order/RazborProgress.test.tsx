@@ -49,6 +49,7 @@ test("идёт рисование: четыре шага, счётчик кар�
   expect(Number(bar.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(61);
   expect(Number(bar.getAttribute("aria-valuenow"))).toBeLessThan(70);
   expect(screen.queryByText("Делаем разбор")).not.toBeInTheDocument();
+  expect(document.body.innerHTML).not.toContain("bg-mint");
 });
 
 test("фото не подошло: понятная причина и просьба переснять", async () => {

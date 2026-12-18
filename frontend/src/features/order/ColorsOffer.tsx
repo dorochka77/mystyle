@@ -14,7 +14,7 @@ const cutName = (l: Obj) => text(obj(l.cut).name);
 
 const ACTIVE: ColorSet["status"][] = ["queued", "running", "done"];
 
-const DOTS = ["bg-yellow", "bg-lilac", "bg-mint", "bg-pink-soft"];
+const DOTS = ["bg-yellow", "bg-lilac", "bg-peach", "bg-pink-soft"];
 
 /**
  * Плавная готовность набора. Сервер отдаёт 4 картинки разом в конце, поэтому ползём по времени
