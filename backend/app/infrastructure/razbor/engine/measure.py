@@ -133,6 +133,27 @@ def white_balance(sclera):
     }
 
 
+
+YAW_WARN = 0.28  # порог поворота головы: асимметрия расстояния нос–скулы > 28%
+
+
+def measure_yaw(P):
+    """Оценка поворота головы (yaw) по асимметрии расстояния от кончика носа до скул.
+
+    Возвращает долю в [0, 1]: 0 — строго анфас, > YAW_WARN — заметный поворот в сторону.
+    """
+    P = np.asarray(P, dtype=float)[:, :2]
+    le, re_ = P[33], P[263]
+    ang = np.arctan2(re_[1] - le[1], re_[0] - le[0])
+    c, s = np.cos(-ang), np.sin(-ang)
+    Q = (P - P[1]) @ np.array([[c, -s], [s, c]]).T
+    d_left = abs(float(Q[234, 0]))
+    d_right = abs(float(Q[454, 0]))
+    denom = d_left + d_right
+    if denom < 1e-6:
+        return 0.0
+    return round(abs(d_left - d_right) / denom, 3)
+
 def measure(path):
     bgr = cv2.imread(path)
     h, w = bgr.shape[:2]
@@ -150,6 +171,9 @@ def measure(path):
     fh = np.ptp(P[:, 1])
     out["face_w_px"] = int(fw)
     out["face_w_frac"] = round(fw / w, 3)
+    yaw = measure_yaw(P)
+    out["yaw"] = yaw
+    out["yaw_warning"] = yaw > YAW_WARN
     if fw < 170 or fw / w < 0.13:
         out["problems"].append("face_small")
     crop = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)[

@@ -86,4 +86,24 @@ describe("ColorsOffer", () => {
     const { container } = render(<ColorsOffer {...props()} price={0} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("берёт название стрижки в заголовке из самого набора цветов, если основной образ обновили", () => {
+    const keys = ["studio_1_c1", "studio_1_c2", "studio_1_c3", "studio_1_c4"];
+    const colorSet: ColorSet = {
+      look: "studio_1",
+      status: "done",
+      order_id: "c1",
+      looks: keys.map((k, i) => ({
+        key: k,
+        cut: { id: "long_layers", name: "Длинные слои" },
+        shade: { id: `s${i + 1}`, name: `Оттенок ${i + 1}` },
+        technique: { id: "tone", name: "Тон в тон" },
+      })),
+    };
+    const p = props([colorSet], [...VARIANTS, ...keys]);
+    p.looks = [{ ...look(1, "bob"), cut: { id: "cascade", name: "Каскад" } }];
+    render(<ColorsOffer {...p} />);
+    expect(screen.getByText(/Готово: образ 1, длинные слои в 4 оттенках/)).toBeInTheDocument();
+    expect(screen.queryByText(/каскад в 4 оттенках/i)).not.toBeInTheDocument();
+  });
 });

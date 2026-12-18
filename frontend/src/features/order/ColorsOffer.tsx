@@ -137,10 +137,13 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
   const chosen = free.some((l) => text(l.key) === pick) ? pick : text(free[0]?.key) || null;
   if (price <= 0 || shown.length === 0) return null;
 
-  const titleOf = (key: string) => {
+  const titleOf = (key: string, setLooks?: readonly unknown[]) => {
     const i = shown.findIndex((l) => text(l.key) === key);
     const l = shown[i];
-    return l ? `образ ${i + 1}, ${cutName(l).toLowerCase()}` : "образ";
+    const fromSet = setLooks?.map(obj).map(cutName).find(Boolean) ?? "";
+    const cut = fromSet || (l ? cutName(l) : "");
+    if (!cut) return i >= 0 ? `образ ${i + 1}` : "образ";
+    return i >= 0 ? `образ ${i + 1}, ${cut.toLowerCase()}` : cut.toLowerCase();
   };
 
   const buy = async () => {
@@ -178,21 +181,21 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
           .filter((l) => variants.includes(text(l.key)))
           .map((l) => ({
             key: text(l.key),
-            alt: `${titleOf(s.look)}, ${text(obj(l.shade).name)}`,
+            alt: `${titleOf(s.look, s.looks)}, ${text(obj(l.shade).name)}`,
             src: razborImageUrl(orderId, text(l.key), versions[text(l.key)]),
             title: [text(obj(l.shade).name), cutName(l)].filter(Boolean).join(", "),
             note: text(obj(l.technique).name),
           }));
         return (
           <div key={s.look} className="mt-4">
-            <p className="text-sm font-bold">Готово: {titleOf(s.look)} в 4 оттенках</p>
+            <p className="text-sm font-bold">Готово: {titleOf(s.look, s.looks)} в 4 оттенках</p>
             <Gallery slides={slides} />
           </div>
         );
       })}
 
       {drawing.map((s) => (
-        <Drawing key={s.look} title={titleOf(s.look)} orderId={orderId} set={s} variants={variants} versions={versions} />
+        <Drawing key={s.look} title={titleOf(s.look, s.looks)} orderId={orderId} set={s} variants={variants} versions={versions} />
       ))}
 
       {failed.map((s) => (
