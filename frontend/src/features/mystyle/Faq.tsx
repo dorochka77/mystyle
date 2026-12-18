@@ -36,7 +36,7 @@ export function Faq() {
       <div className="grid gap-5 md:grid-cols-2">
         {FAQ.map(([q, a]) => (
           <details key={q} className={card}>
-            <summary className="cursor-pointer font-extrabold">{q}</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center py-1 font-extrabold">{q}</summary>
             <p className="mt-2 text-sm font-medium">{a}</p>
           </details>
         ))}

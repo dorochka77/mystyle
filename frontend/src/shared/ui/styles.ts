@@ -2,7 +2,7 @@
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
 }
-const action = "rounded-action px-6 py-4 font-extrabold transition-transform disabled:opacity-60";
+const action = "rounded-action px-6 py-4 font-extrabold transition-transform disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:translate-y-0 disabled:active:translate-y-0 disabled:grayscale-[0.35]";
 export const primaryButton = cx(action, "border-heavy border-ink bg-pop uppercase text-on-accent shadow-glow hover:translate-y-0.5 active:translate-y-1.5 active:shadow-none");
 export const secondaryButton = cx(action, "border-heavy border-ink bg-card hover:bg-highlight");
 export const outlineButton = cx(action, "border-heavy border-ink bg-card hover:bg-highlight");

@@ -256,10 +256,10 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
             {busy ? "Открываем оплату…" : `4 оттенка за ${price} ₽`}
           </button>
           {error && <ErrorText className="mt-2">{error}</ErrorText>}
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-3 text-xs leading-relaxed text-muted">
             Отдельная оплата, свой чек. Картинки появятся здесь же через пару минут и отдельной
             страницей в PDF. Условия в{" "}
-            <a href="/offer" className={strongLink}>
+            <a href="/offer" className={cx(strongLink, "inline-flex min-h-9 items-center px-1 py-1")}>
               оферте
             </a>
             .

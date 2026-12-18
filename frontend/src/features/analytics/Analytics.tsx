@@ -1,7 +1,7 @@
 "use client";
 import { smallButton, smallOutlineButton, strongLink } from "@/shared/ui/styles";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   YM_ID,
   loadMetrika,
@@ -11,17 +11,36 @@ import {
 } from "@/features/analytics/metrika";
 
 /**
- * Плашка cookie снизу экрана. Без счётчика Метрики на сайте только технические cookie —
- * показываем уведомление с одной кнопкой «Принять». Со счётчиком Метрика грузится только после «Согласен».
+ * Компактная плашка cookie у нижнего края экрана. Пока плашка открыта, добавляет
+ * нижний отступ к body, чтобы никогда не перекрывать кнопки, загрузку фото и галерею.
  */
 export function Analytics({ id = YM_ID }: { id?: string }) {
   const [consent, setConsent] = useState<Consent | "loading">("loading");
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const c = readConsent();
     setConsent(c);
     if (c === "yes" && id) loadMetrika(id);
   }, [id]);
+
+  useEffect(() => {
+    if (consent !== null) {
+      document.body.style.paddingBottom = "";
+      return;
+    }
+    const updatePad = () => {
+      const h = barRef.current?.offsetHeight ?? 0;
+      document.body.style.paddingBottom = h > 0 ? `${h + 12}px` : "80px";
+    };
+    updatePad();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updatePad) : null;
+    if (barRef.current && ro) ro.observe(barRef.current);
+    return () => {
+      ro?.disconnect();
+      document.body.style.paddingBottom = "";
+    };
+  }, [consent]);
 
   if (consent !== null) return null;
 
@@ -33,37 +52,38 @@ export function Analytics({ id = YM_ID }: { id?: string }) {
 
   return (
     <div
+      ref={barRef}
       role="dialog"
       aria-label="Cookie"
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-purchase rounded-card border border-line bg-card p-4 text-sm shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-card/95 px-3 py-2.5 text-xs shadow-lg backdrop-blur-sm sm:px-4 sm:text-sm print:hidden"
     >
-      <p>
-        {id
-          ? "Мы используем технические cookie, без которых сайт не работает, и хотим считать посещения через Яндекс Метрику."
-          : "Мы используем только технические cookie: без них не работают вход и загрузка фото."}{" "}
-        Подробнее — в{" "}
-        <a href="/cookies" className={strongLink}>
-          политике cookie
-        </a>
-        .
-      </p>
-      <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          onClick={() => answer("yes")}
-          className={smallButton}
-        >
-          {id ? "Согласен" : "Принять"}
-        </button>
-        {id && (
+      <div className="mx-auto flex max-w-purchase flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className="leading-snug">
+          {id
+            ? "Используем технические cookie и Яндекс Метрику для подсчёта посещений."
+            : "Используем только технические cookie для входа и загрузки фото."}{" "}
+          <a href="/cookies" className={strongLink}>
+            Политика cookie
+          </a>
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => answer("no")}
-            className={smallOutlineButton}
+            onClick={() => answer("yes")}
+            className={smallButton}
           >
-            Только необходимые
+            {id ? "Согласен" : "Принять"}
           </button>
-        )}
+          {id && (
+            <button
+              type="button"
+              onClick={() => answer("no")}
+              className={smallOutlineButton}
+            >
+              Только необходимые
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

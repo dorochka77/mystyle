@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 export type Slide = { key: string; src: string; title: string; alt?: string; note?: string; badge?: string; busy?: boolean };
 
@@ -26,18 +26,36 @@ function scrollToSlide(track: HTMLElement | null, i: number, smooth = true) {
   track.scrollTo?.({ left, behavior: smooth ? "smooth" : "auto" });
 }
 
-/** Во весь экран: та же лента со свайпом, закрыть крестиком, Esc или кнопкой «назад» не ломаем. */
+/** Во весь экран: лента со свайпом, стрелки влево/вправо, клавиатура (ArrowLeft/ArrowRight/Esc). */
 function Fullscreen({ slides, start, onClose }: { slides: Slide[]; start: number; onClose: () => void }) {
   const track = useRef<HTMLUListElement>(null);
   const [i, setI] = useState(start);
+
+  const goTo = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(slides.length - 1, next));
+      setI(clamped);
+      scrollToSlide(track.current, clamped);
+    },
+    [slides.length],
+  );
+
   useEffect(() => {
     scrollToSlide(track.current, start, false);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight") scrollToSlide(track.current, Math.min(slides.length - 1, activeIndex(track.current!) + 1));
-      if (e.key === "ArrowLeft") scrollToSlide(track.current, Math.max(0, activeIndex(track.current!) - 1));
+      if (e.key === "ArrowRight") setI((cur) => {
+        const next = Math.min(slides.length - 1, cur + 1);
+        scrollToSlide(track.current, next);
+        return next;
+      });
+      if (e.key === "ArrowLeft") setI((cur) => {
+        const next = Math.max(0, cur - 1);
+        scrollToSlide(track.current, next);
+        return next;
+      });
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -45,7 +63,9 @@ function Fullscreen({ slides, start, onClose }: { slides: Slide[]; start: number
       window.removeEventListener("keydown", onKey);
     };
   }, [start, onClose, slides.length]);
+
   const s = slides[i];
+  const hasMany = slides.length > 1;
   return (
     <div role="dialog" aria-modal="true" aria-label="Образы во весь экран" className="fixed inset-0 z-60 flex flex-col bg-ink print:hidden">
       <div className="flex items-center justify-between px-4 pb-2 pt-4 text-paper">
@@ -61,18 +81,42 @@ function Fullscreen({ slides, start, onClose }: { slides: Slide[]; start: number
           ✕
         </button>
       </div>
-      <ul
-        ref={track}
-        onScroll={(e) => setI(activeIndex(e.currentTarget))}
-        className="relative flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain"
-      >
-        {slides.map((sl) => (
-          <li key={sl.key} className="flex w-full shrink-0 snap-start items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
-            <img src={sl.src} alt={sl.title} onError={retryOnce} className="max-h-full max-w-full object-contain" />
-          </li>
-        ))}
-      </ul>
+      <div className="relative flex min-h-0 flex-1 items-center">
+        {hasMany && (
+          <button
+            type="button"
+            onClick={() => goTo(i - 1)}
+            disabled={i === 0}
+            aria-label="Предыдущий образ"
+            className="absolute left-3 z-10 grid size-11 place-items-center rounded-pill border-2 border-paper bg-ink/80 text-xl font-bold text-paper transition disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            ‹
+          </button>
+        )}
+        <ul
+          ref={track}
+          onScroll={(e) => setI(activeIndex(e.currentTarget))}
+          className="relative flex h-full min-h-0 w-full flex-1 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain"
+        >
+          {slides.map((sl) => (
+            <li key={sl.key} className="flex w-full shrink-0 snap-start items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}
+              <img src={sl.src} alt={sl.title} onError={retryOnce} className="max-h-full max-w-full object-contain" />
+            </li>
+          ))}
+        </ul>
+        {hasMany && (
+          <button
+            type="button"
+            onClick={() => goTo(i + 1)}
+            disabled={i === slides.length - 1}
+            aria-label="Следующий образ"
+            className="absolute right-3 z-10 grid size-11 place-items-center rounded-pill border-2 border-paper bg-ink/80 text-xl font-bold text-paper transition disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            ›
+          </button>
+        )}
+      </div>
       <p className="px-4 pb-6 pt-3 text-center text-sm font-bold text-paper">{s?.title}</p>
     </div>
   );
@@ -98,18 +142,15 @@ export function Gallery({ slides }: { slides: Slide[] }) {
                 src={sl.src}
                 alt={sl.alt ?? sl.title}
                 onError={retryOnce}
-                className={`aspect-photo w-full rounded-media border-heavy border-ink bg-media object-cover shadow-pop ${sl.busy ? "opacity-40" : ""}`}
+                className={`aspect-portrait w-full rounded-media border-2 border-ink bg-media object-cover${sl.busy ? " opacity-45" : ""}`}
               />
-              <span className="absolute left-2 top-2 rounded-pill border-2 border-ink bg-pop px-2 text-xs font-bold md:left-3 md:top-3 md:px-2.5 md:text-sm">
-                {k + 1}
-              </span>
-              {sl.badge && (
-                <span className="absolute bottom-2 left-2 rounded-pill border-2 border-ink bg-card px-2 text-xs font-bold md:bottom-3 md:left-3 md:px-2.5 md:text-sm">
+              {sl.badge && !sl.busy && (
+                <span className="absolute left-2 top-2 rounded-pill border-2 border-ink bg-pop px-2.5 py-0.5 text-xs font-extrabold uppercase text-on-accent shadow-pop">
                   {sl.badge}
                 </span>
               )}
               {sl.busy && (
-                <span className="absolute inset-0 grid place-items-center">
+                <span aria-hidden className="absolute inset-0 grid place-items-center">
                   <span className="size-10 animate-spin rounded-pill border-4 border-ink border-t-transparent" />
                 </span>
               )}

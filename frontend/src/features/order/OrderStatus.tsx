@@ -164,7 +164,27 @@ export function OrderStatus({ id }: { id: string }) {
             )}
           </>
         )}
-        {error && <ErrorText className="mt-3">{error}</ErrorText>}
+        {error && (
+          <div className="mt-4 max-w-md space-y-4">
+            <ErrorText>{error}</ErrorText>
+            {!order && (
+              <div className="rounded-card border-heavy border-ink bg-card p-5 text-left">
+                <p className="text-sm text-muted">
+                  Чтобы открыть заказ, нужно войти в аккаунт, с которого вы его оформляли.
+                  Если вы открыли ссылку в другом браузере или вышли из аккаунта — войдите по почте.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <a href="/login" className={cx("inline-block text-center", primaryButton)}>
+                    Войти
+                  </a>
+                  <a href="/account" className={cx("inline-block text-center", outlineButton)}>
+                    Мои разборы
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </main>
     </div>
   );

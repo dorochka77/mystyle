@@ -438,6 +438,11 @@ export function ProductFlow({ product }: { product: Product }) {
               <ArrowIcon />
             </button>
           )}
+          {step === 1 && fieldsMissing && !busy && (
+            <p className="mt-2 text-center text-xs text-muted">
+              Сначала загрузите фото, чтобы продолжить.
+            </p>
+          )}
           {step === payStep && (razbor || me !== null) && (
             <button
               type="button"
