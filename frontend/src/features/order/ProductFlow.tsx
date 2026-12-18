@@ -52,7 +52,7 @@ const TITLES: Record<Step, string> = {
 };
 
 /**
- * Экран заказа: для разбора — 3 шага (фото → бесплатный мини-разбор → оплата полного разбора),
+ * Экран заказа: для разбора — 3 шага (фото → мини-разбор → оплата),
  * для видео — прежние 2 шага (данные → оплата).
  */
 export function ProductFlow({ product }: { product: Product }) {
@@ -78,7 +78,6 @@ export function ProductFlow({ product }: { product: Product }) {
     promoError,
     changePromo,
     applyPromo,
-    clearPromo,
     preview,
     previewLoading,
     previewNotice,
@@ -121,18 +120,6 @@ export function ProductFlow({ product }: { product: Product }) {
           <h1 className="font-display text-title leading-heading">{product.title}</h1>
           {!razbor && <KindPill kind={product.kind} />}
         </div>
-        {razbor && promoCode && basePrice !== price && (
-          <div
-            role="status"
-            className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-card border-heavy border-ink bg-mint px-3.5 py-1.5 text-sm font-bold shadow-pop"
-          >
-            <span>Промокод {promoCode} применён:</span>
-            <span>
-              <s className="mr-1 font-medium opacity-70">{basePrice} ₽</s>
-              {price} ₽ за полный разбор
-            </span>
-          </div>
-        )}
         {!razbor && (
           <figure className="mx-auto mt-5 w-preview max-w-preview">
             <ResultMedia
@@ -176,7 +163,7 @@ export function ProductFlow({ product }: { product: Product }) {
                         open
                           ? "bg-accent text-ink"
                           : done
-                            ? "bg-mint text-ink"
+                            ? "bg-yellow text-ink"
                             : "bg-card text-muted",
                       )}
                     >
@@ -229,7 +216,7 @@ export function ProductFlow({ product }: { product: Product }) {
                           photoInputs={photoInputs}
                           setPhotoInputs={(values) => {
                             setPhotoInputs(values);
-                            // Для разбора после проверки фото сразу открываем шаг 2 (бесплатный мини-разбор).
+                            // Для разбора после проверки фото сразу открываем шаг 2 (мини-разбор).
                             if (
                               razbor &&
                               !free &&
@@ -267,63 +254,13 @@ export function ProductFlow({ product }: { product: Product }) {
                             {previewNotice}
                           </div>
                         )}
-                        {razbor && (
-                          <ProductInputs
-                            fields={(product.fields ?? []).filter((field) => field.type !== "photo")}
-                            inputs={inputs}
-                            setInputs={setInputs}
-                            disabled={busy}
-                          />
-                        )}
-                        {razbor && me !== undefined && (
-                          <div className="mt-4">
-                            <label className="text-sm font-semibold" htmlFor="promo-code">
-                              Промокод
-                            </label>
-                            <div className="mt-1 flex flex-wrap gap-2">
-                              <input
-                                id="promo-code"
-                                className="form-control min-w-0 flex-1 bg-card px-3 py-2 text-sm uppercase"
-                                value={promoInput}
-                                onChange={(e) => changePromo(e.target.value)}
-                                placeholder="Если есть"
-                                disabled={busy || promoBusy}
-                              />
-                              {promoCode ? (
-                                <button
-                                  type="button"
-                                  onClick={clearPromo}
-                                  disabled={busy}
-                                  className={compactOutlineButton}
-                                >
-                                  Убрать
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={applyPromo}
-                                  disabled={busy || promoBusy || !promoInput.trim()}
-                                  className={compactOutlineButton}
-                                >
-                                  {promoBusy ? "Проверяем…" : "Применить"}
-                                </button>
-                              )}
-                            </div>
-                            {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
-                            {promoCode && basePrice !== price && (
-                              <p className="mt-2 text-sm text-muted">
-                                Промокод {promoCode} применён: {price} ₽ вместо {basePrice} ₽.
-                              </p>
-                            )}
-                          </div>
-                        )}
                         {razbor ? (
-                          <div className="mt-5">
+                          <div>
                             <label
-                              className="block font-display text-section leading-heading"
+                              className="block text-body font-bold"
                               htmlFor="guest-email"
                             >
-                              Почта для чека и PDF-разбора
+                              Почта для PDF-разбора
                             </label>
                             <input
                               id="guest-email"
@@ -339,13 +276,58 @@ export function ProductFlow({ product }: { product: Product }) {
                             {emailHint(email, emailTouched) && (
                               <ErrorText className="mt-2">{emailHint(email, emailTouched)}</ErrorText>
                             )}
-                            {email.trim() !== "" && !emailHint(email, true) && (
+                            {email.trim() !== "" && !emailHint(email, true) ? (
                               <p className="mt-2 text-sm text-muted">
                                 Проверьте почту: чек и разбор придут на{" "}
                                 <b className="text-ink">{email.trim()}</b>
                               </p>
+                            ) : (
+                              <p className="mt-1.5 text-caption text-muted">
+                                Пришлём чек и готовый PDF на A4 на эту почту.
+                              </p>
                             )}
-                            <label className="mt-3 flex min-h-11 items-center gap-3 text-sm leading-snug">
+
+                            {me !== undefined && (
+                              <div className="mt-5">
+                                <label className="block text-body font-bold" htmlFor="promo-code">
+                                  Промокод
+                                </label>
+                                <input
+                                  id="promo-code"
+                                  className={cx(consumerInput, "uppercase")}
+                                  value={promoInput}
+                                  onChange={(e) => changePromo(e.target.value)}
+                                  placeholder="Если есть"
+                                  disabled={busy || promoBusy || Boolean(promoCode)}
+                                  readOnly={Boolean(promoCode)}
+                                />
+                                {promoCode ? (
+                                  <p className="mt-2.5 inline-flex items-center gap-2 text-sm font-bold">
+                                    <span
+                                      aria-hidden
+                                      className="grid size-6 place-items-center rounded-pill border-2 border-ink bg-yellow text-xs font-extrabold"
+                                    >
+                                      ✓
+                                    </span>
+                                    <span>Промокод применён</span>
+                                  </p>
+                                ) : (
+                                  <div className="mt-2.5">
+                                    <button
+                                      type="button"
+                                      onClick={applyPromo}
+                                      disabled={busy || promoBusy || !promoInput.trim()}
+                                      className={cx(compactOutlineButton, "bg-card shadow-pop-sm")}
+                                    >
+                                      {promoBusy ? "Проверяем…" : "Применить"}
+                                    </button>
+                                  </div>
+                                )}
+                                {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
+                              </div>
+                            )}
+
+                            <label className="mt-4 flex min-h-11 items-center gap-3 text-sm leading-snug">
                               <input
                                 type="checkbox"
                                 name="privacy"
@@ -377,7 +359,7 @@ export function ProductFlow({ product }: { product: Product }) {
                             </label>
                             <p className="mt-2 text-sm text-muted">
                               Оплата откроется на отдельной странице. После оплаты полный разбор
-                              (все 8 образов без водяных знаков и PDF на A4) начнёт собираться сразу.
+                              начнёт собираться сразу.
                             </p>
                             <p className="mt-2 text-sm text-muted">
                               Нажимая «Оплатить», вы принимаете условия{" "}
@@ -458,14 +440,7 @@ export function ProductFlow({ product }: { product: Product }) {
             >
               <span>{busy ? "Открываем оплату…" : "Оплатить"}</span>
               <span className="shrink-0 whitespace-nowrap">
-                {promoCode && basePrice !== price ? (
-                  <>
-                    <s className="mr-2 font-normal opacity-70">{basePrice} ₽</s>
-                    {price} ₽
-                  </>
-                ) : (
-                  <>{price} ₽</>
-                )}
+                {price} ₽
               </span>
             </button>
           )}

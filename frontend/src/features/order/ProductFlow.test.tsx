@@ -452,7 +452,7 @@ const WISH_FIELD = {
   default: "",
 };
 
-test("разбор: после фото показывает бесплатный мини-разбор и открывает оплату по кнопке", async () => {
+test("разбор: после фото показывает мини-разбор (вариант 3) и открывает оплату без поля пожеланий", async () => {
   const fn = server({
     ...UPLOAD_OK,
     "POST /api/photos/abc/free-preview": PREVIEW_OK,
@@ -473,9 +473,10 @@ test("разбор: после фото показывает бесплатны�
   expect(screen.queryByLabelText("Хотите что-то конкретное?")).toBeNull();
   pick(file("me.jpg", "image/jpeg"));
   await screen.findByText("Шаг 2 из 3");
-  expect(await screen.findByText("Бесплатный мини-разбор готов")).toBeTruthy();
+  expect(await screen.findByText("Ваш типаж")).toBeTruthy();
   expect(screen.getByText("Овальная")).toBeTruthy();
   expect(screen.getByText("Мягкая осень")).toBeTruthy();
+  expect(screen.getByText("Ещё 7 образов, оттенки и PDF на A4")).toBeTruthy();
   expect(screen.getByAltText(/с водяным знаком/)).toHaveAttribute(
     "src",
     "/api/photos/abc/free-preview/image",
@@ -483,8 +484,10 @@ test("разбор: после фото показывает бесплатны�
 
   fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
   await screen.findByText("Шаг 3 из 3");
-  expect(screen.getByLabelText("Хотите что-то конкретное?")).toBeTruthy();
-  expect(screen.getByText("(необязательно)")).toBeTruthy();
+  // Поле пожеланий убрано с шага оплаты: только почта и промокод.
+  expect(screen.queryByLabelText("Хотите что-то конкретное?")).toBeNull();
+  expect(screen.getByLabelText("Почта для PDF-разбора")).toBeTruthy();
+  expect(screen.getByLabelText("Промокод")).toBeTruthy();
   expect(fn.mock.calls.some(([u]) => u === "/api/funnel")).toBe(true);
 });
 
@@ -515,27 +518,65 @@ test("разбор: при лимите мини-разбора спокойно
   expect(screen.getByText(/уже был использован на этом устройстве/)).toBeTruthy();
 });
 
-test("разбор: промокод из ?promo=WINTER27 применяется автоматически", async () => {
-  window.history.replaceState({}, "", "/s/razbor?promo=WINTER27");
-  window.sessionStorage.clear();
+test("разбор: промокод применяется, кнопка Применить исчезает, сброса нет", async () => {
   server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": PREVIEW_OK,
+    "POST /api/funnel": [{ status: 204, body: {} }, { status: 204, body: {} }],
     "POST /api/promo/check": {
       status: 200,
-      body: { code: "WINTER27", price_rub: 100, base_price_rub: 200 },
+      body: { code: "PROMO100", price_rub: 100, base_price_rub: 200 },
     },
+    "GET /api/auth/me": ME,
   });
   render(
     <ProductFlow
       product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
     />,
   );
-  expect(await screen.findByText(/Промокод WINTER27 применён/)).toBeTruthy();
-  expect(screen.getByText(/100 ₽/)).toBeTruthy();
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Ваш типаж");
+  fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+  await screen.findByText("Шаг 3 из 3");
+
+  const promoInput = screen.getByLabelText("Промокод");
+  fireEvent.change(promoInput, { target: { value: "PROMO100" } });
+  const applyBtn = screen.getByRole("button", { name: "Применить" });
+  fireEvent.click(applyBtn);
+
+  expect(await screen.findByText("Промокод применён")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Применить" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /убрать|сброс/i })).toBeNull();
+  expect(promoInput).toBeDisabled();
+  expect(screen.getByRole("button", { name: /Оплатить.*100 ₽/ })).toBeTruthy();
+});
+
+test("разбор: промокод из ?promo=PROMO100 подхватывается автоматически на шаге оплаты", async () => {
+  window.history.replaceState({}, "", "/s/razbor?promo=PROMO100");
+  window.sessionStorage.clear();
+  server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": PREVIEW_OK,
+    "POST /api/funnel": [{ status: 204, body: {} }, { status: 204, body: {} }],
+    "POST /api/promo/check": {
+      status: 200,
+      body: { code: "PROMO100", price_rub: 100, base_price_rub: 200 },
+    },
+    "GET /api/auth/me": ME,
+  });
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Ваш типаж");
+  expect(screen.getByRole("button", { name: /Открыть полный разбор.*100 ₽/ })).toBeTruthy();
   window.history.replaceState({}, "", "/");
   window.sessionStorage.clear();
 });
 
-test("разбор: заполненный запрос уходит в заказ", async () => {
+test("разбор: заказ отправляется с почтой без поля пожеланий", async () => {
   const go = vi.spyOn(nav, "go").mockImplementation(() => {});
   document.cookie = "vg_csrf=tok123";
   const fetchMock = server({
@@ -556,13 +597,10 @@ test("разбор: заполненный запрос уходит в зака
     />,
   );
   pick(file("me.jpg", "image/jpeg"));
-  await screen.findByText("Бесплатный мини-разбор готов");
+  await screen.findByText("Ваш типаж");
   fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
   await screen.findByText("Шаг 3 из 3");
-  fireEvent.change(screen.getByLabelText("Хотите что-то конкретное?"), {
-    target: { value: "каскад, блонд" },
-  });
-  const emailInput = await screen.findByLabelText("Почта для чека и PDF-разбора");
+  const emailInput = await screen.findByLabelText("Почта для PDF-разбора");
   expect(emailInput).toHaveValue("me@example.com");
   fireEvent.click(screen.getByRole("checkbox", { name: /политику/ }));
   fireEvent.click(screen.getByRole("checkbox", { name: /согласие/ }));
@@ -575,7 +613,7 @@ test("разбор: заполненный запрос уходит в зака
   expect(JSON.parse(init.body as string)).toEqual({
     photo_inputs: { photo: ["abc"] },
     product_slug: "razbor",
-    inputs: { wish: "каскад, блонд" },
+    inputs: { wish: "" },
     email: "me@example.com",
     privacy: true,
     pd_consent: true,

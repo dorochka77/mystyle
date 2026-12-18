@@ -17,6 +17,7 @@ from app.application.funnel import service as funnel
 from app.application.photos.storage import ObjectNotFoundError, ObjectStorage
 from app.application.razbor.service import Analysis, Drawn
 from app.domain.photos.entities import Photo as PhotoRecord
+from app.infrastructure.alerts import safe_alert
 from app.infrastructure.persistence.models import FreePreview, Photo
 
 log = logging.getLogger(__name__)
@@ -186,6 +187,13 @@ def request_preview(
         _record_funnel_safe(
             session, visitor_hash, funnel.FREE_PREVIEW_LIMITED, reason=limit_reason
         )
+        if limit_reason == LIMIT_DAILY_BUDGET:
+            safe_alert(
+                f"🛑 Дневной лимит бесплатных проб ({settings.free_preview_daily_budget_rub} ₽) исчерпан.\n"
+                "Новые пробы выключены до завтра по МСК.",
+                dedupe=f"free_preview_daily_budget:{day}",
+                cooldown=86400,
+            )
         return row, False
 
     row = FreePreview(
@@ -367,6 +375,15 @@ def execute_preview(
         row.finished_at = datetime.now(UTC)
         session.commit()
         _record_funnel_safe(session, row.visitor_hash, funnel.FREE_PREVIEW_READY)
+        face_name = str(mini.get("face_shape_name") or "—")
+        color_name = str(mini.get("color_type_name") or "—")
+        cost_rub = row.cost_kopecks / 100
+        safe_alert(
+            f"✨ Готов бесплатный мини-разбор\n"
+            f"Форма лица: {face_name}\n"
+            f"Цветотип: {color_name}\n"
+            f"Стоимость: ~{cost_rub:.1f} ₽"
+        )
         return True
     except Exception:
         log.exception("free preview failed id=%s", preview_id)
@@ -378,6 +395,10 @@ def execute_preview(
             failed_row.cost_kopecks = 0
             failed_row.finished_at = datetime.now(UTC)
             session.commit()
+        safe_alert(
+            "⚠️ Сбой генерации бесплатного мини-разбора\nКод: preview_failed",
+            dedupe="free_preview_failed",
+        )
         return False
 
 

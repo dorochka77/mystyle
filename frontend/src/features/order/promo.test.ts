@@ -11,16 +11,16 @@ beforeEach(() => {
 });
 
 test("извлекает и нормализует промокод из URL, не конфликтуя с ref", () => {
-  const qs = "?ref=blogger-1&promo=winter27&utm_source=tg";
-  expect(promoFromSearch(qs)).toBe("WINTER27");
+  const qs = "?ref=blogger-1&promo=promo100&utm_source=tg";
+  expect(promoFromSearch(qs)).toBe("PROMO100");
   expect(refFromSearch(qs)).toBe("blogger-1");
   expect(promoFromSearch("?promo=bad code!")).toBeNull();
   expect(promoFromSearch("")).toBeNull();
 });
 
 test("сохраняет и очищает промокод в sessionStorage", () => {
-  savePromoCode("WINTER27");
-  expect(loadSavedPromoCode()).toBe("WINTER27");
+  savePromoCode("PROMO100");
+  expect(loadSavedPromoCode()).toBe("PROMO100");
   savePromoCode(null);
   expect(loadSavedPromoCode()).toBeNull();
 });

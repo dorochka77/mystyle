@@ -4,11 +4,13 @@ import type { FreePreview } from "@/features/order/free-preview";
 import { Palette } from "@/features/order/Palette";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
-const FULL_INCLUDES = [
-  "Все 8 образов на вашем фото без водяных знаков",
-  "Оттенки волос, техника окрашивания и фраза «Скажи мастеру»",
-  "Гайд по макияжу и рекомендации по одежде",
-  "Готовый PDF на A4 на почту и в личный кабинет",
+const TEASER_SAMPLES = [
+  "/sample/look-2.webp",
+  "/sample/look-3.webp",
+  "/sample/look-4.webp",
+  "/sample/look-5.webp",
+  "/sample/look-6.webp",
+  "/sample/look-7.webp",
 ] as const;
 
 type Props = {
@@ -39,7 +41,7 @@ export function FreePreviewCard({
       <div
         role="status"
         aria-live="polite"
-        className="rounded-card border-heavy border-ink bg-yellow/60 p-5 shadow-pop"
+        className="rounded-card border-heavy border-ink bg-raised p-5 shadow-pop"
       >
         <p className="font-display text-section leading-heading">
           Готовим бесплатный мини-разбор…
@@ -61,128 +63,146 @@ export function FreePreviewCard({
   }
 
   const look = result.look;
-  const lookMeta = [look?.cut_name, look?.shade_name, look?.technique_name]
+  const shadeLine = [look?.shade_name, look?.technique_name]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <div className="space-y-5">
-      <div className="inline-flex items-center gap-2 rounded-pill border-heavy border-ink bg-mint px-3.5 py-1 text-xs font-extrabold uppercase tracking-wide">
-        Бесплатный мини-разбор готов
-      </div>
+      <article className="overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop">
+        <div className="border-b-2 border-ink bg-raised px-5 py-4">
+          <p className="eyebrow">MyFace Style · бесплатный мини-разбор</p>
+          <h2 className="mt-1.5 font-display text-title leading-heading">
+            Ваш типаж
+          </h2>
+          <p className="mt-1 text-caption font-semibold text-muted">
+            Разбор по одной фотографии · страница 1
+          </p>
+        </div>
 
-      <div className="grid gap-5 md:grid-cols-2 md:items-start">
-        {result.image_url && (
-          <figure className="overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop">
-            <img
-              src={result.image_url}
-              alt="Пример образа на вашем фото с водяным знаком"
-              className="aspect-portrait w-full object-cover"
-            />
-            {lookMeta && (
-              <figcaption className="border-t-2 border-ink bg-card px-4 py-3 text-sm font-semibold">
-                <p className="font-extrabold">{look?.cut_name}</p>
-                {(look?.shade_name || look?.technique_name) && (
-                  <p className="mt-0.5 text-xs font-medium text-muted">
-                    {[look?.shade_name, look?.technique_name].filter(Boolean).join(" · ")}
-                  </p>
-                )}
-                {look?.cut_description && (
-                  <p className="mt-1.5 text-xs font-medium text-ink/85">
-                    {look.cut_description}
-                  </p>
-                )}
-              </figcaption>
-            )}
-          </figure>
-        )}
-
-        <div className="space-y-4">
-          <div className="rounded-card border-heavy border-ink bg-peach/65 p-4 shadow-pop">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
+        <div className="grid grid-cols-2 gap-4 p-5">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
               Форма лица
             </p>
-            <p className="mt-1 font-display text-section leading-heading">
+            <p className="mt-1 font-display text-lead leading-heading">
               {result.face_shape_name}
             </p>
             {result.face_shape_note && (
-              <p className="mt-1.5 text-sm font-medium">{result.face_shape_note}</p>
+              <p className="mt-1 text-xs font-medium leading-relaxed text-muted">
+                {result.face_shape_note}
+              </p>
             )}
           </div>
-
-          <div className="rounded-card border-heavy border-ink bg-sky/55 p-4 shadow-pop">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-muted">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
               Цветотип
             </p>
-            <p className="mt-1 font-display text-section leading-heading">
+            <p className="mt-1 font-display text-lead leading-heading">
               {result.color_type_name}
             </p>
             {result.color_type_signs && (
-              <p className="mt-1.5 text-sm font-medium">{result.color_type_signs}</p>
-            )}
-            {result.palette.length > 0 && (
-              <Palette label="Ваша палитра одежды" colors={result.palette} small />
+              <p className="mt-1 text-xs font-medium leading-relaxed text-muted">
+                {result.color_type_signs}
+              </p>
             )}
           </div>
-
-          {result.summary && (
-            <p className="rounded-card border-2 border-ink/25 bg-card p-3.5 text-sm font-medium">
-              {result.summary}
-            </p>
-          )}
         </div>
-      </div>
 
-      <div className="rounded-card border-heavy border-ink bg-yellow p-5 shadow-pop">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-display text-section leading-heading">
-            Откройте полный разбор
-          </p>
-          <span className="rounded-pill border-heavy border-ink bg-card px-3 py-0.5 text-sm font-extrabold">
-            {promoCode && basePrice !== price ? (
-              <>
-                <s className="mr-1.5 font-medium opacity-65">{basePrice} ₽</s>
-                {price} ₽
-              </>
-            ) : (
-              <>{price} ₽</>
-            )}
-          </span>
-        </div>
-        {promoCode && basePrice !== price && (
-          <p className="mt-1.5 text-xs font-bold">
-            Промокод {promoCode} уже применён — скидка учтена.
-          </p>
+        {result.image_url && (
+          <div className="grid grid-cols-2 items-center gap-4 border-t border-ink/20 p-5">
+            <img
+              src={result.image_url}
+              alt="Пример образа на вашем фото с водяным знаком"
+              className="aspect-photo w-full rounded-media border-2 border-ink object-cover"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
+                Образ 1 из 8
+              </p>
+              {look?.cut_name && (
+                <h3 className="mt-1 font-display text-control leading-snug">
+                  {look.cut_name}
+                </h3>
+              )}
+              {shadeLine && (
+                <p className="mt-2 text-xs font-medium leading-relaxed text-ink">
+                  Оттенок: {shadeLine}.
+                </p>
+              )}
+              {look?.cut_description && (
+                <p className="mt-2 text-xs font-medium leading-relaxed text-muted">
+                  {look.cut_description}
+                </p>
+              )}
+            </div>
+          </div>
         )}
-        <ul className="mt-3 space-y-1.5 text-sm font-semibold">
-          {FULL_INCLUDES.map((item) => (
-            <li key={item} className="flex items-start gap-2">
-              <span aria-hidden className="mt-1.5 inline-block size-2 flex-none rounded-full bg-ink" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={onUnlock}
-          className={cx(
-            "mt-4 flex w-full items-center justify-between",
-            primaryButton,
+
+        {result.palette.length > 0 && (
+          <div className="border-t border-ink/20 px-5 py-4">
+            <Palette label="Ваша палитра одежды" colors={result.palette} small />
+          </div>
+        )}
+
+        <div className="relative border-t-2 border-ink bg-paper p-5">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
+            Образы 2–8 · полный разбор
+          </p>
+          <div
+            aria-hidden
+            className="mt-3 grid grid-cols-3 gap-2 opacity-85 blur-sm select-none"
+          >
+            {TEASER_SAMPLES.map((src) => (
+              <img
+                key={src}
+                src={src}
+                alt=""
+                className="aspect-photo w-full rounded-media border-2 border-ink object-cover"
+              />
+            ))}
+          </div>
+          <div className="pointer-events-none absolute inset-x-5 top-1/2 flex -translate-y-1/2 flex-col items-center text-center">
+            <span className="grid size-13 place-items-center rounded-pill border-heavy border-ink bg-yellow shadow-pop-sm">
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden
+                className="size-6 fill-none stroke-ink"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="5" y="11" width="14" height="10" rx="2.5" />
+                <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+              </svg>
+            </span>
+            <p className="mt-3 rounded-media bg-paper/90 px-3 py-1 text-sm font-extrabold">
+              Ещё 7 образов, оттенки и PDF на A4
+            </p>
+          </div>
+        </div>
+      </article>
+
+      <button
+        type="button"
+        onClick={onUnlock}
+        className={cx(
+          "flex w-full items-center justify-between gap-3",
+          primaryButton,
+        )}
+      >
+        <span>Открыть полный разбор</span>
+        <span className="shrink-0 whitespace-nowrap">
+          {promoCode && basePrice !== price ? (
+            <>
+              <s className="mr-2 font-normal opacity-70">{basePrice} ₽</s>
+              {price} ₽
+            </>
+          ) : (
+            <>{price} ₽</>
           )}
-        >
-          <span>Открыть полный разбор</span>
-          <span className="shrink-0 whitespace-nowrap">
-            {promoCode && basePrice !== price ? (
-              <>
-                <s className="mr-2 font-normal opacity-70">{basePrice} ₽</s>
-                {price} ₽
-              </>
-            ) : (
-              <>{price} ₽</>
-            )}
-          </span>
-        </button>
-      </div>
+        </span>
+      </button>
     </div>
   );
 }

@@ -21,6 +21,7 @@ from app.application.razbor.service import Analysis, DrawJob, Drawn
 from app.infrastructure.auth.sessions import MemorySessionStore, get_admin_session_store
 from app.infrastructure.config import get_settings
 from app.infrastructure.persistence.deps import get_session
+from app.domain.photos.entities import Photo as PhotoRecord
 from app.infrastructure.persistence.models import FreePreview, Photo
 from app.infrastructure.persistence.session import Base
 from app.infrastructure.photos.repo import SqlPhotoRepo
@@ -278,3 +279,122 @@ def test_free_preview_duplicate_face_sface_skips_paid_calls(
     assert cur.cost_kopecks == 0
     # Платные функции анализа и рисования НЕ вызывались.
     assert called == {"analyze": 0, "draw": 0}
+
+
+def test_watermark_default_text_is_short_domain() -> None:
+    from app.infrastructure.razbor.watermark import DEFAULT_TEXT
+
+    assert DEFAULT_TEXT == "myfacestyle.ru"
+
+
+def test_photo_reject_ru_labels() -> None:
+    from app.infrastructure.alerts import photo_reject_ru
+
+    assert photo_reject_ru("no_face") == "лицо не найдено"
+    assert photo_reject_ru("many_faces") == "в кадре больше одного лица"
+    assert photo_reject_ru("blur") == "фото смазано"
+    assert photo_reject_ru("photo_too_small") == "фото слишком маленькое"
+    assert photo_reject_ru("custom_err") == "код custom_err"
+
+
+def test_free_preview_alerts_and_daily_summary(
+    session: Session, storage: MemoryStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.infrastructure import alerts as alerts_mod
+    from app.infrastructure.celery_app import celery_app
+
+    sent: list[tuple[str, str | None, int]] = []
+
+    def fake_safe_alert(
+        text: str, *, dedupe: str | None = None, cooldown: int = alerts_mod.COOLDOWN_SECONDS
+    ) -> None:
+        sent.append((text, dedupe, cooldown))
+
+    monkeypatch.setattr(fp, "safe_alert", fake_safe_alert)
+
+    # 1. Расписание Celery beat на 21:00 МСК (18:00 UTC).
+    sched = celery_app.conf.beat_schedule["daily-funnel-summary"]
+    assert sched["task"] == "videograph.send_daily_funnel_summary"
+    assert 18 in sched["schedule"].hour and 0 in sched["schedule"].minute
+
+    # 2. Готовый мини-разбор шлёт короткий мгновенный алерт.
+    now = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+    def make_photo(tok: str) -> PhotoRecord:
+        pid = uuid.uuid4()
+        key = f"photos/{pid}.jpg"
+        storage.put(key, _sample_jpeg(), "image/jpeg")
+        p = Photo(
+            id=pid,
+            s3_key=key,
+            draft_token_hash=f"hash-{tok}",
+            status="checked",
+            created_at=now,
+            expires_at=now,
+        )
+        session.add(p)
+        session.commit()
+        return PhotoRecord(
+            id=p.id,
+            s3_key=p.s3_key,
+            draft_token_hash=p.draft_token_hash,
+            status=p.status,
+            created_at=now,
+            expires_at=now,
+        )
+    photo = make_photo("tok-a")
+    settings = AppConfig(free_preview_daily_budget_rub=200)
+    row, _ = fp.request_preview(
+        session,
+        photo=photo,
+        visitor_hash="v-a",
+        device_hash="dev-a",
+        ip_hash="ip-a",
+        settings=settings,
+        now=now,
+    )
+    ok = fp.execute_preview(
+        session,
+        row.id,
+        storage=storage,
+        analyze_fn=lambda _b: Analysis(
+            report={
+                "face_shape": {"name": "Овальная", "note": "Баланс"},
+                "color_type": {"name": "Мягкая осень", "signs": "Тёплый"},
+                "palette": [{"name": "Персик", "hex": "#E8B49A"}],
+                "looks": [{"id": "studio_1", "cut_name": "Каре"}],
+            },
+            jobs=[DrawJob("studio_1", "p")],
+            cost_kopecks=70,
+        ),
+        draw_fn=lambda _p, _pr: Drawn(_sample_jpeg(), 200),
+        face_vec_fn=lambda _b: [1.0, 0.0],
+        watermark_fn=apply_preview_watermark,
+        settings=settings,
+        now=now,
+    )
+    assert ok is True
+    assert any("Готов бесплатный мини-разбор" in m and "Овальная" in m for m, _, _ in sent)
+
+    # 3. Исчерпание дневного лимита шлёт мгновенный алерт с cooldown=86400.
+    photo2 = make_photo("tok-b")
+    tight = AppConfig(free_preview_daily_budget_rub=1, free_preview_cost_kopecks=270)
+    row2, should_run = fp.request_preview(
+        session,
+        photo=photo2,
+        visitor_hash="v-b",
+        device_hash="dev-b",
+        ip_hash="ip-b",
+        settings=tight,
+        now=now,
+    )
+    assert should_run is False
+    assert row2.limit_reason == fp.LIMIT_DAILY_BUDGET
+    assert any(
+        "Дневной лимит бесплатных проб" in m and cd == 86400 for m, _, cd in sent
+    )
+
+    # 4. Вечерняя сводка собирает цифры и причины лимитов.
+    summary = alerts_mod.daily_funnel_summary_text(session, now=now, budget_rub=200)
+    assert "Мини-разборы: запущено 1, готово 1" in summary
+    assert "дневной лимит: 1" in summary
+    assert "Потрачено на пробы: 2.7 ₽ из 200 ₽" in summary

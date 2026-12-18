@@ -1,4 +1,4 @@
-/** Автоподстановка промокода из URL (?promo=WINTER27) через sessionStorage. */
+/** Автоподстановка промокода из URL (?promo=CODE) через sessionStorage. */
 
 export const PROMO_STORAGE_KEY = "vg_promo_code";
 const PROMO_RE = /^[A-Z0-9][A-Z0-9-]{1,31}$/;

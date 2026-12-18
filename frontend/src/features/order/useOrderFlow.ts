@@ -277,20 +277,9 @@ export function useOrderFlow(product: Product) {
   }
 
   function changePromo(value: string) {
+    if (promoCode) return;
     setPromoInput(value);
     setPromoError(null);
-    if (promoCode && value.trim().toUpperCase() !== promoCode) {
-      setPromoCode(null);
-      setPromoPrice(null);
-    }
-  }
-
-  function clearPromo() {
-    setPromoInput("");
-    setPromoCode(null);
-    setPromoPrice(null);
-    setPromoError(null);
-    savePromoCode(null);
   }
 
   const canOpen = (s: Step) => s === 1 || !fieldsMissing;
@@ -323,7 +312,6 @@ export function useOrderFlow(product: Product) {
     promoError,
     changePromo,
     applyPromo,
-    clearPromo,
     preview,
     previewLoading,
     previewNotice,

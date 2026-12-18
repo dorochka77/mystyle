@@ -1,6 +1,5 @@
 import { SiteFooter, SiteHeader } from "@/features/site/SiteMenu";
 import { Faq, StructuredData } from "@/features/mystyle/Faq";
-import { PromoNotice } from "@/features/mystyle/PromoNotice";
 import { HeroCollage, SampleReport } from "@/features/mystyle/Sample";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
@@ -16,7 +15,7 @@ const HERO_INCLUDED = [
 const WHAT = [
   ["8 образов на вашем лице", "Стрижка, модное окрашивание и лёгкий дневной макияж, нарисованные на вашем фото.", "bg-yellow"],
   ["Фраза для мастера", "К каждому образу: техника, оттенок и стрижка. Покажите парикмахеру и не объясняйте на пальцах.", "bg-pink-soft"],
-  ["Цветотип и палитра", "Один из 12 цветотипов и цвета, которые освежают лицо.", "bg-mint"],
+  ["Цветотип и палитра", "Один из 12 цветотипов и цвета, которые освежают лицо.", "bg-raised"],
   ["Форма лица", "Определяем по фото и объясняем, какие длины и линии вам идут.", "bg-peach"],
   ["Гайд по макияжу", "Оттенки под ваш цветотип и схема нанесения под форму лица.", "bg-sky"],
   ["PDF на A4", "Весь разбор одним файлом: сохранить, распечатать, показать мастеру.", "bg-lilac"],
@@ -47,25 +46,30 @@ export function Landing() {
               Загрузите одно фото и сначала получите <b className="font-extrabold">бесплатный мини-разбор</b>: форму лица, цветотип, палитру и 1 образ для примера.
             </p>
 
-            <PromoNotice />
-
-            <div className="mt-5 rounded-card border-heavy border-ink bg-card p-4 shadow-pop">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-extrabold uppercase tracking-wide">Полный разбор</p>
-                <p className="rounded-pill border-heavy border-ink bg-yellow px-3 py-0.5 text-sm font-extrabold">
-                  200 ₽ · разово, без подписки
-                </p>
+            <div className="mt-5 rounded-card border-heavy border-ink bg-card p-5 shadow-pop">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
+                    Полный разбор
+                  </p>
+                  <p className="mt-1 font-display text-section leading-heading">
+                    Всё, что идёт именно вам
+                  </p>
+                </div>
+                <div className="inline-flex shrink-0 -rotate-3 items-baseline gap-0.5 rounded-media border-heavy border-ink bg-yellow px-4 py-1.5 font-display shadow-pop-sm">
+                  <span className="text-feature leading-none">200</span>
+                  <span className="text-section leading-none">₽</span>
+                </div>
               </div>
-              <ul className="mt-3 grid gap-1.5 text-sm font-semibold sm:grid-cols-2" aria-label="Состав полного разбора">
+              <ul className="mt-4 grid gap-2 text-sm font-semibold sm:grid-cols-2" aria-label="Состав полного разбора">
                 {HERO_INCLUDED.map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <span aria-hidden className="mt-0.5 inline-block size-2 flex-none rounded-full bg-ink" />
+                    <span aria-hidden className="mt-1.5 inline-block size-2 flex-none rounded-full bg-ink" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
-
 
             <div className="flex justify-center lg:justify-start">
               <a href={RAZBOR_PATH} className={cx("mt-6 inline-flex items-center gap-3", primaryButton)}>
