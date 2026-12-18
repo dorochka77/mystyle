@@ -36,15 +36,14 @@ export function Landing() {
             </h1>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
-              <a href={RAZBOR_PATH} className={cx("inline-flex items-center gap-3", primaryButton)}>
-                Попробовать бесплатно
+              <a href={RAZBOR_PATH} className={cx("inline-flex items-center justify-center whitespace-nowrap text-center", primaryButton)}>
+                Пробный разбор бесплатно
               </a>
               <div
                 aria-label="Полный разбор 200 ₽"
-                className="inline-flex shrink-0 -rotate-3 items-baseline gap-0.5 rounded-media border-heavy border-ink bg-yellow px-4 py-1.5 font-display shadow-pop-sm"
+                className="inline-flex shrink-0 -rotate-3 items-center whitespace-nowrap rounded-media border-heavy border-ink bg-yellow px-4 py-2 font-display text-control leading-none uppercase shadow-pop-sm"
               >
-                <span className="text-feature leading-none">200</span>
-                <span className="text-section leading-none">₽</span>
+                Полный разбор 200 ₽
               </div>
             </div>
           </div>

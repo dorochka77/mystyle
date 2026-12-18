@@ -12,10 +12,12 @@ test("лендинг чистый: крупный заголовок, 200 ₽, C
   );
   expect(title.closest("section")?.className).toMatch(/lg:grid-cols-hero/);
 
-  const cta = screen.getByRole("link", { name: /Попробовать бесплатно/ });
+  const cta = screen.getByRole("link", { name: /Пробный разбор бесплатно/ });
   expect(cta.getAttribute("href")).toBe(RAZBOR_PATH);
 
   const hero = title.closest("section");
+  expect(screen.getByLabelText("Полный разбор 200 ₽")).toHaveTextContent("Полный разбор 200 ₽");
+  expect(hero).not.toHaveTextContent(/Попробовать бесплатно/);
   expect(hero).toHaveTextContent(/200/);
   expect(hero).toHaveTextContent(/₽/);
   expect(hero).not.toHaveTextContent(/Персональный разбор по одной фотографии/i);
