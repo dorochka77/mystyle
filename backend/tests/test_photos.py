@@ -452,7 +452,7 @@ def test_upload_alerts_owner_when_photo_is_rejected(env, monkeypatch) -> None:  
     c, _repo, _storage = env
     r = upload(c, img_bytes())
     assert r.status_code == 422
-    assert sent == ["📷 Загрузил фото\nРезультат: отказ, код no_face"]
+    assert sent == ["📷 Загрузил фото\nРезультат: отказ: лицо не найдено"]
 
 
 def test_fallback_upload_through_api_goes_the_usual_way(env) -> None:  # type: ignore[no-untyped-def]

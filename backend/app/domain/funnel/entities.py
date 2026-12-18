@@ -9,4 +9,5 @@ class FunnelEvent(Entity):
     visitor_hash: str
     step: str
     day: str
+    reason: str | None = None
     created_at: datetime

@@ -86,6 +86,7 @@ def submit_upload(
     *,
     settings: AppConfig,
     processor: PhotoProcessor,
+    visitor_hash: str | None = None,
 ) -> Accepted:
     """API только регистрирует загрузку. Байты файла забирает воркер, не этот запрос."""
     repo.lock_upload(upload_id)
@@ -107,6 +108,7 @@ def submit_upload(
     record = Photo(
         id=upload_id,
         draft_token_hash=token_hash(token),
+        visitor_hash=visitor_hash,
         user_id=user_id,
         s3_key=None,
         width=None,

@@ -25,6 +25,7 @@ from app.application.orders.service import ShadePicker
 from app.application.payments.ports import RefundRepository
 from app.application.photos.ports import PhotoRepo
 from app.application.photos.processor import PhotoProcessor
+from app.application.razbor.free_preview import FreePreviewProcessor
 from app.application.photos.storage import ObjectStorage
 from app.application.receipts.ports import NalogGateway, ReceiptsOutbox
 from app.application.receipts.ports import Repository as ReceiptsRepository
@@ -198,3 +199,7 @@ Report = Annotated[Reporting, Depends(get_reporting)]
 RefundsDB = Annotated[RefundRepository, Depends(refund_repository)]
 ProviderDep = Annotated[PaymentProvider, Depends(get_payment_provider)]
 ReceiptsDep = Annotated[ReceiptsOutbox, Depends(get_receipts)]
+
+
+def get_free_preview_processor() -> FreePreviewProcessor:
+    _unwired("get_free_preview_processor")

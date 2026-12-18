@@ -104,3 +104,25 @@ class OrderReport(Entity):
     color_sets: list[dict[str, object]] | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class FreePreview(Entity):
+    """Бесплатный мини-разбор до оплаты: форма лица, цветотип, палитра и 1 образ с водяным знаком."""
+
+    id: uuid.UUID
+    photo_id: uuid.UUID
+    draft_token_hash: str
+    visitor_hash: str
+    device_hash: str
+    ip_hash: str
+    day: str
+    # queued -> running -> succeeded | failed | limited
+    status: str
+    limit_reason: str | None = None
+    error_code: str | None = None
+    report: dict[str, object] | None = None
+    image_key: str | None = None
+    face_embedding: list[float] | None = None
+    cost_kopecks: int = 0
+    created_at: datetime
+    finished_at: datetime | None = None

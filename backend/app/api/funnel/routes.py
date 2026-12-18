@@ -1,9 +1,9 @@
-"""Публичный маячок воронки: сайт и страница загрузки фото."""
+"""Публичный маячок воронки: сайт, загрузка фото, шаг оплаты и переход с мини-разбора."""
 
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.auth.deps import set_cookie
@@ -20,7 +20,8 @@ FUNNEL = rate_limit("funnel", (60, 60), (600, 3600))
 
 
 class FunnelIn(BaseModel):
-    step: Literal["site", "upload_page"]
+    step: Literal["site", "upload_page", "pay_step_opened", "free_preview_to_pay"]
+    reason: str | None = Field(default=None, max_length=64)
 
 
 def remember_visitor(request: Request, response: Response, current: str | None) -> str:
@@ -47,7 +48,7 @@ def track(
     token = remember_visitor(request, out, visitor)
     if not service.is_bot(request.headers.get("user-agent")):
         visitor_hash = service.token_hash(token)
-        service.record(session, visitor_hash, body.step)
+        service.record(session, visitor_hash, body.step, reason=body.reason)
         if body.step == service.UPLOAD_PAGE:
             # Один и тот же посетитель за 10 минут не шлёт повтор, если обновил страницу.
             safe_alert(

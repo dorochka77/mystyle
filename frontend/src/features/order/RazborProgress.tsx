@@ -125,7 +125,7 @@ export function RazborProgress({
                 aria-hidden
                 className={cx(
                   "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-pill text-xs font-extrabold",
-                  st === "done" && "border-control border-ink bg-mint",
+                  st === "done" && "border-control border-ink bg-yellow",
                   st === "now" && "border-4 border-stone border-t-accent animate-spin",
                   st === "next" && "border-control border-line",
                 )}

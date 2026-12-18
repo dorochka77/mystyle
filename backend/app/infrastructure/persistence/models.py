@@ -177,6 +177,7 @@ class Photo(Base, entities_photos.Photo):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     draft_token_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    visitor_hash: Mapped[str | None] = mapped_column(String(64))
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
@@ -501,6 +502,7 @@ class FunnelEvent(Base, entities_funnel.FunnelEvent):
     # site — открыл сайт; upload_page — открыл загрузку фото; photo_uploaded — фото принято.
     step: Mapped[str] = mapped_column(String(32), nullable=False)
     day: Mapped[str] = mapped_column(String(10), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
@@ -596,3 +598,30 @@ class PromoCode(Base, entities_promo.PromoCode):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class FreePreview(Base, entities_razbor.FreePreview):
+    """Бесплатный мини-разбор до оплаты: текст, палитра и 1 образ с водяным знаком."""
+
+    __tablename__ = "free_previews"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    photo_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("photos.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    draft_token_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    visitor_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    device_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    day: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
+    limit_reason: Mapped[str | None] = mapped_column(String(64))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    report: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    image_key: Mapped[str | None] = mapped_column(String(255))
+    face_embedding: Mapped[list[float] | None] = mapped_column(JSON)
+    cost_kopecks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

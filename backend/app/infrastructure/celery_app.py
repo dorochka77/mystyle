@@ -12,6 +12,7 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import worker_process_init
 from redis import Redis
 from redis.exceptions import LockError
@@ -40,6 +41,7 @@ celery_app.conf.update(
         "videograph.regenerate_razbor": {"queue": "razbor"},
         "videograph.draw_razbor_colors": {"queue": "razbor"},
         "videograph.backfill_makeup_maps": {"queue": "razbor"},
+        "videograph.process_free_preview": {"queue": "razbor"},
     },
     task_serializer="json",
     accept_content=["json"],
@@ -55,6 +57,11 @@ celery_app.conf.update(
         "process-receipts": {"task": "videograph.process_receipts", "schedule": 30.0},
         # Подстраховка к ResultURL Robokassa: перечитываем ждущие платежи (боевой режим).
         "reconcile-payments": {"task": "videograph.reconcile_payments", "schedule": 30.0},
+        # Вечерняя сводка воронки и бесплатных проб в 21:00 МСК (18:00 UTC).
+        "daily-funnel-summary": {
+            "task": "videograph.send_daily_funnel_summary",
+            "schedule": crontab(hour=18, minute=0),
+        },
         # backfill_previews и backfill_makeup_maps из расписания убраны 17.12: старые видео и
         # разборы давно обработаны, а пустой запуск раз в 2 минуты будил процесс разбора.
         # Обе задачи остаются для ручного запуска.
@@ -335,7 +342,7 @@ def recover_dead_razbor(redis: Redis | None = None) -> str | None:
         repo.commit()
     dispatch_razbors([uuid.UUID(rid)], redis)
     log.warning("razbor %s: worker process died, requeued at once", rid)
-    from app.infrastructure.alerts import safe_alert
+    from app.infrastructure.alerts import photo_reject_ru, safe_alert
 
     safe_alert(
         "⚠️ Процесс разбора упал (скорее всего, не хватило памяти). "
@@ -612,6 +619,24 @@ def _razbor_photo_refusal(jpeg: bytes) -> str | None:
     return face_refusal(jpeg)
 
 
+
+def _record_photo_rejected(upload_id: uuid.UUID, reason: str) -> None:
+    """Записать отказ проверки фото с причиной в воронку. Сбой записи не ломает задачу."""
+    from app.application.funnel import service as funnel
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.photos.repo import SqlPhotoRepo
+
+    try:
+        with get_sessionmaker()() as session:
+            photo = SqlPhotoRepo(session).get(upload_id)
+            if photo is None:
+                return
+            v_hash = photo.visitor_hash or photo.draft_token_hash
+            funnel.record(session, v_hash, funnel.PHOTO_REJECTED, reason=reason)
+    except Exception:
+        log.warning("photo rejected funnel record failed upload=%s", upload_id, exc_info=True)
+
+
 def _alert_photo_result(upload_id: uuid.UUID) -> None:
     """Сообщить владельцу итог проверки, которую API уже не ждёт."""
     from app.domain.photos.status import CHECKED
@@ -627,7 +652,7 @@ def _alert_photo_result(upload_id: uuid.UUID) -> None:
         if photo.status == CHECKED:
             result = "фото принято"
         elif photo.reject_code:
-            result = f"отказ, код {photo.reject_code}"
+            result = f"отказ: {photo_reject_ru(photo.reject_code)}"
         else:
             result = photo.status
         safe_alert(
@@ -678,6 +703,7 @@ def process_photo_upload(upload_id: str) -> bool:
             if refusal is not None:
                 with get_sessionmaker()() as session:
                     mark_failed(SqlPhotoRepo(session), storage, pid, refusal)
+                _record_photo_rejected(pid, refusal)
                 _alert_photo_result(pid)
                 log.info(
                     "photo upload %s rejected in %.1f s: %s",
@@ -691,6 +717,7 @@ def process_photo_upload(upload_id: str) -> bool:
         except (TooLargeError, RejectedError) as e:
             with get_sessionmaker()() as session:
                 mark_failed(SqlPhotoRepo(session), storage, pid, e.code)
+            _record_photo_rejected(pid, e.code)
             _alert_photo_result(pid)
             return False
         with get_sessionmaker()() as session:
@@ -699,3 +726,36 @@ def process_photo_upload(upload_id: str) -> bool:
     _alert_photo_result(pid)
     log.info("photo upload %s checked in %.1f s", pid, time.monotonic() - started)
     return True
+
+
+@celery_app.task(name="videograph.process_free_preview", time_limit=240, soft_time_limit=210)
+def process_free_preview(preview_id: str) -> bool:
+    """Генерация бесплатного мини-разбора: 1 образ с водяным знаком в очереди razbor."""
+    from app.infrastructure.persistence.session import get_sessionmaker
+    from app.infrastructure.razbor.preview_runner import run_free_preview
+
+    pid = uuid.UUID(preview_id)
+    with job_lock("free_preview", str(pid), timeout=240, heartbeat=30) as acquired:
+        if not acquired:
+            return False
+        with get_sessionmaker()() as session:
+            return run_free_preview(session, pid)
+
+
+@celery_app.task(name="videograph.send_daily_funnel_summary")
+def send_daily_funnel_summary() -> str:
+    """Вечерняя сводка воронки и бесплатных мини-разборов в Telegram (21:00 МСК)."""
+    from app.application.funnel import service as funnel
+    from app.infrastructure.alerts import daily_funnel_summary_text, safe_alert
+    from app.infrastructure.config import get_settings
+    from app.infrastructure.persistence.session import get_sessionmaker
+
+    s = get_settings()
+    now = datetime.now(UTC)
+    day = funnel.moscow_day(now)
+    with get_sessionmaker()() as session:
+        text = daily_funnel_summary_text(
+            session, now=now, budget_rub=s.free_preview_daily_budget_rub
+        )
+    safe_alert(text, dedupe=f"daily_funnel_summary:{day}", cooldown=86400)
+    return text

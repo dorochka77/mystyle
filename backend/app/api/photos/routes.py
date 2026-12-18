@@ -29,7 +29,7 @@ from app.domain.photos.drafts import DRAFT_COOKIE, DRAFT_COOKIE_MAX_AGE, draft_t
 from app.domain.photos.entities import Photo
 from app.domain.photos.status import CHECKED, PROCESSING
 from app.domain.photos.validation import MAX_UPLOAD_BYTES
-from app.infrastructure.alerts import safe_alert
+from app.infrastructure.alerts import photo_reject_ru, safe_alert
 from app.infrastructure.persistence.deps import get_session
 
 router = APIRouter(tags=["photos"])
@@ -120,7 +120,7 @@ def _upload_result(photo: Photo) -> str:
     if photo.status == PROCESSING:
         return "фото на проверке"
     if photo.reject_code:
-        return f"отказ, код {photo.reject_code}"
+        return f"отказ: {photo_reject_ru(photo.reject_code)}"
     return photo.status
 
 
@@ -196,6 +196,8 @@ def upload_photo(
     visitor: Annotated[str | None, Cookie(alias=funnel.VISITOR_COOKIE)] = None,
 ) -> PhotoOut:
     """Шаг 2: API регистрирует загрузку; файл нормализует воркер, не этот запрос."""
+    v_token = funnel.visitor_token(visitor)
+    v_hash = funnel.token_hash(v_token)
     try:
         accepted = submit_upload(
             repo,
@@ -205,11 +207,17 @@ def upload_photo(
             draft,
             settings=settings,
             processor=processor,
+            visitor_hash=v_hash,
         )
     except AppError as exc:
         # Нет файла или чужой черновик: человек фото не загружал.
         if exc.code not in {"photo_upload_missing", "photo_not_found"}:
-            _alert_upload(request, body.upload_id, f"отказ, код {exc.code}")
+            if not funnel.is_bot(request.headers.get("user-agent")):
+                try:
+                    funnel.record(session, v_hash, funnel.PHOTO_REJECTED, reason=exc.code)
+                except Exception:
+                    session.rollback()
+            _alert_upload(request, body.upload_id, f"отказ: {photo_reject_ru(exc.code)}")
         raise
     _set_draft_cookie(request, response, accepted.draft)
     _remember_upload(request, response, session, visitor)
