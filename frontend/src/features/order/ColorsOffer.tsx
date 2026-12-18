@@ -1,4 +1,5 @@
 "use client";
+import { COLORS_PHRASES, WaitingPhraseLine } from "@/features/order/WaitingMotion";
 import { useEffect, useState } from "react";
 import { buyColors, razborImageUrl, type ColorSet } from "@/features/order/razbor";
 import { Gallery, type Slide } from "@/features/order/Gallery";
@@ -66,6 +67,9 @@ function Drawing({ title, orderId, set, variants, versions }: {
       </div>
       <p className="mt-4 font-display text-lead leading-heading">Делаем {title} в 4 оттенках</p>
       <p className="mt-1 text-sm text-muted">Обычно пара минут. Страницу можно не закрывать: картинки появятся здесь.</p>
+      <div className="mt-3 rounded-pill border-control border-ink bg-raised px-4 py-1.5 text-sm shadow-pop-sm">
+        <WaitingPhraseLine phrases={COLORS_PHRASES} />
+      </div>
       <div className="mt-4 flex w-full items-center gap-3">
         <div
           role="progressbar"
@@ -75,7 +79,7 @@ function Drawing({ title, orderId, set, variants, versions }: {
           aria-valuenow={percent}
           className="h-4 flex-1 overflow-hidden rounded-pill border-control border-ink bg-card"
         >
-          <div className="h-full rounded-pill bg-pop transition-all duration-1000 ease-linear" style={{ width: `${percent}%` }} />
+          <div className="waiting-bar-shimmer h-full rounded-pill bg-pop transition-all duration-1000 ease-linear" style={{ width: `${percent}%` }} />
         </div>
         <span className="w-12 text-right text-sm font-extrabold">{percent}%</span>
       </div>
@@ -90,7 +94,7 @@ function Drawing({ title, orderId, set, variants, versions }: {
                 className="aspect-portrait w-full rounded-media border-2 border-ink bg-media object-cover"
               />
             ) : (
-              <div className="relative aspect-portrait w-full overflow-hidden rounded-media border-2 border-ink bg-media">
+              <div className="waiting-bar-shimmer relative aspect-portrait w-full overflow-hidden rounded-media border-2 border-ink bg-media">
                 {/* eslint-disable-next-line @next/next/no-img-element -- исходный образ, приватная картинка с cookie */}
                 <img
                   src={razborImageUrl(orderId, set.look, versions[set.look])}

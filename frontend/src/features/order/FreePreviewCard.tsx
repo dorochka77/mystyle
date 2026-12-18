@@ -2,6 +2,13 @@
 
 import type { FreePreview } from "@/features/order/free-preview";
 import { Palette } from "@/features/order/Palette";
+import {
+  PortraitPlaceholder,
+  PREVIEW_ANALYSIS_PHRASES,
+  PREVIEW_DRAW_PHRASES,
+  ShimmerProgressBar,
+  WaitingPhraseLine,
+} from "@/features/order/WaitingMotion";
 import { cx, primaryButton } from "@/shared/ui/styles";
 
 const TEASER_SAMPLES = [
@@ -36,32 +43,48 @@ export function FreePreviewCard({
     preview.status === "queued" ||
     preview.status === "running";
 
-  if (waiting) {
+  const result = preview?.result ?? null;
+  const hasText = Boolean(
+    result && (result.face_shape_name || result.color_type_name),
+  );
+
+  // Начальное ожидание: пока текстовый анализ ещё не готов (~10 секунд).
+  if (waiting && !hasText) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="rounded-card border-heavy border-ink bg-raised p-5 shadow-pop"
+        className="rounded-card border-heavy border-ink bg-raised p-5 shadow-pop sm:p-6"
       >
-        <p className="font-display text-section leading-heading">
-          Готовим бесплатный мини-разбор…
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden
+            className="waiting-dot size-3 shrink-0 rounded-pill border-control border-ink bg-accent"
+          />
+          <p className="eyebrow">Бесплатный мини-разбор</p>
+        </div>
+        <p className="mt-2 font-display text-section leading-heading">
+          Готовим ваш мини-разбор…
         </p>
-        <p className="mt-2 text-sm font-medium text-ink">
-          Определяем форму лица, цветотип, подбираем палитру и рисуем ваш первый образ.
-          Обычно это занимает 15–30 секунд.
+        <div className="mt-3 rounded-media border-control border-ink bg-card px-3.5 py-2.5 text-sm shadow-pop-sm">
+          <WaitingPhraseLine phrases={PREVIEW_ANALYSIS_PHRASES} />
+        </div>
+        <p className="mt-3 text-caption font-medium leading-relaxed text-muted">
+          Сначала покажем форму лица, цветотип и палитру, а затем дорисуем ваш
+          первый образ. Обычно это занимает 1–2 минуты.
         </p>
-        <div className="mt-4 h-2.5 w-full overflow-hidden rounded-pill border-2 border-ink bg-card">
-          <div className="h-full w-2/3 animate-pulse bg-accent" />
+        <div className="mt-4">
+          <ShimmerProgressBar />
         </div>
       </div>
     );
   }
 
-  const result = preview.result;
-  if (preview.status !== "succeeded" || !result) {
+  if (!result || (preview?.status !== "succeeded" && preview?.status !== "running")) {
     return null;
   }
 
+  const drawingImage = preview.status === "running" && !result.image_url;
   const look = result.look;
   const shadeLine = [look?.shade_name, look?.technique_name]
     .filter(Boolean)
@@ -70,7 +93,7 @@ export function FreePreviewCard({
   return (
     <div className="space-y-5">
       <article className="overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop">
-        <div className="border-b-2 border-ink bg-raised px-5 py-4">
+        <div className="border-b-2 border-ink bg-raised px-5 py-4 sm:px-6">
           <p className="eyebrow">MyFace Style · бесплатный мини-разбор</p>
           <h2 className="mt-1.5 font-display text-title leading-heading">
             Ваш типаж
@@ -80,72 +103,88 @@ export function FreePreviewCard({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 p-5">
-          <div>
+        {/* На мобилке — 1 колонка с разделителем, чтобы длинные названия никогда не слипались; с sm — 2 колонки. */}
+        <div className="grid grid-cols-1 divide-y divide-ink/15 px-5 py-5 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:px-6">
+          <div className="min-w-0 pb-4 sm:pr-6 sm:pb-0">
             <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
               Форма лица
             </p>
-            <p className="mt-1 font-display text-lead leading-heading">
+            <p className="mt-1.5 font-display text-lead leading-heading break-words">
               {result.face_shape_name}
             </p>
             {result.face_shape_note && (
-              <p className="mt-1 text-xs font-medium leading-relaxed text-muted">
+              <p className="mt-2 text-caption font-medium leading-relaxed text-muted">
                 {result.face_shape_note}
               </p>
             )}
           </div>
-          <div>
+          <div className="min-w-0 pt-4 sm:pt-0 sm:pl-6">
             <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
               Цветотип
             </p>
-            <p className="mt-1 font-display text-lead leading-heading">
+            <p className="mt-1.5 font-display text-lead leading-heading break-words">
               {result.color_type_name}
             </p>
             {result.color_type_signs && (
-              <p className="mt-1 text-xs font-medium leading-relaxed text-muted">
+              <p className="mt-2 text-caption font-medium leading-relaxed text-muted">
                 {result.color_type_signs}
               </p>
             )}
           </div>
         </div>
 
-        {result.image_url && (
-          <div className="grid grid-cols-2 items-center gap-4 border-t border-ink/20 p-5">
-            <img
-              src={result.image_url}
-              alt="Пример образа на вашем фото с водяным знаком"
-              className="aspect-photo w-full rounded-media border-2 border-ink object-cover"
-            />
+        {(result.image_url || drawingImage) && (
+          <div className="grid grid-cols-1 gap-5 border-t border-ink/20 px-5 py-5 sm:grid-cols-2 sm:items-center sm:gap-6 sm:px-6">
+            <div className="mx-auto w-full max-w-preview sm:mx-0 sm:max-w-none">
+              {result.image_url ? (
+                /* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */
+                <img
+                  src={result.image_url}
+                  alt="Пример образа на вашем фото с водяным знаком"
+                  className="waiting-phrase aspect-photo w-full rounded-media border-2 border-ink object-cover"
+                />
+              ) : (
+                <PortraitPlaceholder phrases={PREVIEW_DRAW_PHRASES} />
+              )}
+            </div>
             <div className="min-w-0">
               <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
                 Образ 1 из 8
               </p>
               {look?.cut_name && (
-                <h3 className="mt-1 font-display text-control leading-snug">
+                <h3 className="mt-1.5 font-display text-lead leading-snug break-words sm:text-control">
                   {look.cut_name}
                 </h3>
               )}
               {shadeLine && (
-                <p className="mt-2 text-xs font-medium leading-relaxed text-ink">
+                <p className="mt-2 text-caption font-semibold leading-relaxed text-ink">
                   Оттенок: {shadeLine}.
                 </p>
               )}
               {look?.cut_description && (
-                <p className="mt-2 text-xs font-medium leading-relaxed text-muted">
+                <p className="mt-2 text-caption font-medium leading-relaxed text-muted">
                   {look.cut_description}
                 </p>
+              )}
+              {drawingImage && (
+                <div className="mt-4 space-y-2 rounded-media border-control border-ink/25 bg-raised/70 p-3">
+                  <p className="text-xs font-semibold text-muted">
+                    Дорисовываем первый образ на вашем фото — обычно около минуты.
+                  </p>
+                  <ShimmerProgressBar slim />
+                </div>
               )}
             </div>
           </div>
         )}
 
         {result.palette.length > 0 && (
-          <div className="border-t border-ink/20 px-5 py-4">
+          <div className="border-t border-ink/20 px-5 py-5 sm:px-6">
             <Palette label="Ваша палитра одежды" colors={result.palette} small />
           </div>
         )}
 
-        <div className="relative border-t-2 border-ink bg-paper p-5">
+        <div className="relative border-t-2 border-ink bg-paper p-5 sm:p-6">
           <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
             Образы 2–8 · полный разбор
           </p>

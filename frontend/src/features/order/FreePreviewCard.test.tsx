@@ -1,0 +1,136 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FreePreviewCard } from "@/features/order/FreePreviewCard";
+import type { FreePreview } from "@/features/order/free-preview";
+import {
+  PHRASE_INTERVAL_MS,
+  PREVIEW_ANALYSIS_PHRASES,
+  PREVIEW_DRAW_PHRASES,
+} from "@/features/order/WaitingMotion";
+
+const BASE_RESULT = {
+  face_shape_name: "Прямоугольник",
+  face_shape_note: "Вытянутые пропорции, выраженная линия скул и высокий лоб.",
+  color_type_name: "Светлая весна",
+  color_type_signs: "Тёплый светлый подтон кожи и мягкий естественный контраст.",
+  summary: "Мягкий объём у скул смягчит геометрию лица.",
+  palette: [
+    { name: "Персиковый", hex: "#f4b99d" },
+    { name: "Сливочный", hex: "#f5ead6" },
+    { name: "Тёплый коралл", hex: "#e88b76" },
+    { name: "Светлый хаки", hex: "#b5b08a" },
+  ],
+  look: {
+    cut_name: "Мягкий каскад с чёлкой-шторкой",
+    cut_description: "Добавляет объём по бокам и мягко обрамляет скулы.",
+    shade_name: "Тёплый пшеничный",
+    shade_hex: "#d9b382",
+    technique_name: "мягкий балаяж",
+  },
+  image_url: null as string | null,
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("FreePreviewCard", () => {
+  it("начальное ожидание: живая смена фраз и честное время без «15–30 секунд»", () => {
+    vi.useFakeTimers();
+    render(
+      <FreePreviewCard
+        preview={null}
+        loading={true}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        onUnlock={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Готовим ваш мини-разбор…")).toBeInTheDocument();
+    expect(screen.getByText(PREVIEW_ANALYSIS_PHRASES[0])).toBeInTheDocument();
+    expect(screen.queryByText(/15–30 секунд/)).not.toBeInTheDocument();
+    expect(screen.getByText(/1–2 минуты/)).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PHRASE_INTERVAL_MS);
+    });
+    expect(screen.getByText(PREVIEW_ANALYSIS_PHRASES[1])).toBeInTheDocument();
+  });
+
+  it("поэтапный показ: в статусе running с текстом сразу показывает типаж и палитру, а вместо фото крутит живой плейсхолдер", () => {
+    vi.useFakeTimers();
+    const onUnlock = vi.fn();
+    const runningPreview: FreePreview = {
+      id: "fp-1",
+      photo_id: "p-1",
+      status: "running",
+      limit_reason: null,
+      error_code: null,
+      result: { ...BASE_RESULT, image_url: null },
+    };
+
+    render(
+      <FreePreviewCard
+        preview={runningPreview}
+        loading={true}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        onUnlock={onUnlock}
+      />,
+    );
+
+    expect(screen.getByText("Ваш типаж")).toBeInTheDocument();
+    expect(screen.getByText("Прямоугольник")).toBeInTheDocument();
+    expect(screen.getByText("Светлая весна")).toBeInTheDocument();
+    expect(screen.getByText("Ваша палитра одежды")).toBeInTheDocument();
+    expect(screen.getByText("Мягкий каскад с чёлкой-шторкой")).toBeInTheDocument();
+    expect(screen.getByText("Рисуем образ")).toBeInTheDocument();
+    expect(screen.getByText(PREVIEW_DRAW_PHRASES[0])).toBeInTheDocument();
+    expect(
+      screen.queryByAltText("Пример образа на вашем фото с водяным знаком"),
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(PHRASE_INTERVAL_MS);
+    });
+    expect(screen.getByText(PREVIEW_DRAW_PHRASES[1])).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+    expect(onUnlock).toHaveBeenCalledTimes(1);
+  });
+
+  it("готовый мини-разбор: показывает фото образа и длинные названия типажа", () => {
+    const readyPreview: FreePreview = {
+      id: "fp-2",
+      photo_id: "p-2",
+      status: "succeeded",
+      limit_reason: null,
+      error_code: null,
+      result: {
+        ...BASE_RESULT,
+        face_shape_name: "Перевёрнутый треугольник",
+        image_url: "/api/photos/p-2/free-preview/image",
+      },
+    };
+
+    render(
+      <FreePreviewCard
+        preview={readyPreview}
+        loading={false}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        onUnlock={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Перевёрнутый треугольник")).toBeInTheDocument();
+    expect(screen.getByText("Светлая весна")).toBeInTheDocument();
+    const img = screen.getByAltText("Пример образа на вашем фото с водяным знаком");
+    expect(img).toHaveAttribute("src", "/api/photos/p-2/free-preview/image");
+    expect(screen.queryByText("Рисуем образ")).not.toBeInTheDocument();
+  });
+});
