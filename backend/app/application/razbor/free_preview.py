@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, TypeGuard
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.application.config import AppConfig
@@ -39,6 +39,11 @@ LIMIT_FACE_DUPLICATE = "face_duplicate"
 
 # Сколько дней сравниваем эмбеддинги SFace на дубликат лица.
 FACE_DEDUPE_DAYS = 30
+
+# Если мини-разбор висит в queued/running дольше 5 минут — считаем его зависшим.
+STALE_PREVIEW_SECONDS = 300
+# Запасная стоимость одного анализа (Qwen) в копейках, если провайдер не вернул точную цену.
+PREVIEW_ANALYZE_COST_KOPECKS = 70
 
 
 class FreePreviewProcessor(Protocol):
@@ -82,6 +87,47 @@ def _record_funnel_safe(
         log.warning("funnel record failed step=%s", step, exc_info=True)
 
 
+def _as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _is_stale(row: FreePreview, now: datetime) -> bool:
+    if row.status not in (STATUS_QUEUED, STATUS_RUNNING):
+        return False
+    return (_as_utc(now) - _as_utc(row.created_at)) >= timedelta(seconds=STALE_PREVIEW_SECONDS)
+
+
+def _expire_if_stale(session: Session, row: FreePreview, now: datetime) -> bool:
+    """Закрыть зависший мини-разбор (>5 мин): с текстом переводим в succeeded, без текста — в failed."""
+    if not _is_stale(row, now):
+        return False
+    if isinstance(row.report, dict):
+        row.status = STATUS_SUCCEEDED
+        row.image_key = None
+        row.error_code = "draw_timeout"
+        if row.cost_kopecks <= 0:
+            row.cost_kopecks = PREVIEW_ANALYZE_COST_KOPECKS
+        row.finished_at = now
+    else:
+        row.status = STATUS_FAILED
+        row.error_code = "preview_timeout"
+        row.cost_kopecks = 0
+        row.finished_at = now
+    session.commit()
+    return True
+
+
+def _expire_stale_for_device(session: Session, device_hash: str, now: datetime) -> None:
+    pending = session.scalars(
+        select(FreePreview).where(
+            FreePreview.device_hash == device_hash,
+            FreePreview.status.in_((STATUS_QUEUED, STATUS_RUNNING)),
+        )
+    ).all()
+    for item in pending:
+        _expire_if_stale(session, item, now)
+
+
 def _check_limits(
     session: Session,
     *,
@@ -89,16 +135,28 @@ def _check_limits(
     ip_hash: str,
     day: str,
     settings: AppConfig,
+    now: datetime,
 ) -> str | None:
     if not settings.free_preview_enabled:
         return LIMIT_DISABLED
 
+    _expire_stale_for_device(session, device_hash, now)
+    stale_cutoff = now - timedelta(seconds=STALE_PREVIEW_SECONDS)
+    active_status = or_(
+        FreePreview.status == STATUS_SUCCEEDED,
+        and_(
+            FreePreview.status.in_((STATUS_QUEUED, STATUS_RUNNING)),
+            FreePreview.created_at > stale_cutoff,
+        ),
+    )
+
     # 1. Один бесплатный мини-разбор на устройство (HttpOnly cookie).
+    # Протухшие и упавшие без результата записи не сжигают попытку устройства.
     used_device = session.scalar(
         select(FreePreview.id)
         .where(
             FreePreview.device_hash == device_hash,
-            FreePreview.status.in_((STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)),
+            active_status,
         )
         .limit(1)
     )
@@ -113,7 +171,7 @@ def _check_limits(
             .where(
                 FreePreview.ip_hash == ip_hash,
                 FreePreview.day == day,
-                FreePreview.status.in_((STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)),
+                active_status,
             )
         )
         or 0
@@ -127,7 +185,10 @@ def _check_limits(
         session.scalar(
             select(func.coalesce(func.sum(FreePreview.cost_kopecks), 0)).where(
                 FreePreview.day == day,
-                FreePreview.status.in_((STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)),
+                or_(
+                    active_status,
+                    and_(FreePreview.status == STATUS_FAILED, FreePreview.cost_kopecks > 0),
+                ),
             )
         )
         or 0
@@ -153,11 +214,12 @@ def request_preview(
     Возвращает (запись, нужно_ли_ставить_в_очередь).
     При срабатывании лимита не бросает 500/429, а возвращает запись со статусом limited.
     """
+    now = now or datetime.now(UTC)
     existing = session.scalar(select(FreePreview).where(FreePreview.photo_id == photo.id))
     if existing is not None:
+        _expire_if_stale(session, existing, now)
         return existing, False
 
-    now = now or datetime.now(UTC)
     day = funnel.moscow_day(now)
     limit_reason = _check_limits(
         session,
@@ -165,6 +227,7 @@ def request_preview(
         ip_hash=ip_hash,
         day=day,
         settings=settings,
+        now=now,
     )
     if limit_reason is not None:
         row = FreePreview(
@@ -215,8 +278,13 @@ def request_preview(
     return row, True
 
 
-def get_preview_for_photo(session: Session, photo_id: uuid.UUID) -> FreePreview | None:
-    return session.scalar(select(FreePreview).where(FreePreview.photo_id == photo_id))
+def get_preview_for_photo(
+    session: Session, photo_id: uuid.UUID, *, now: datetime | None = None
+) -> FreePreview | None:
+    row = session.scalar(select(FreePreview).where(FreePreview.photo_id == photo_id))
+    if row is not None:
+        _expire_if_stale(session, row, now or datetime.now(UTC))
+    return row
 
 
 def extract_mini_report(report: dict[str, object]) -> dict[str, object]:
@@ -357,21 +425,39 @@ def execute_preview(
 
         analysis = analyze_fn(photo_bytes)
         mini = extract_mini_report(analysis.report)
-        total_cost = int(analysis.cost_kopecks or 0)
+        analyze_cost = int(analysis.cost_kopecks or 0) or PREVIEW_ANALYZE_COST_KOPECKS
+        total_cost = analyze_cost
 
-        # Поэтапный показ: коммитим текст и палитру сразу после анализа (~10 с),
+        # Поэтапный показ: коммитим текст, палитру и фактическую цену анализа сразу (~10 с),
         # пока RouterAI дорисовывает первый образ (status остаётся running, image_key=None).
         row.report = mini
         row.face_embedding = rounded
+        row.cost_kopecks = analyze_cost
         session.commit()
 
         image_key: str | None = None
         if analysis.jobs:
-            drawn = draw_fn(photo_bytes, analysis.jobs[0].prompt)
-            total_cost += int(drawn.cost_kopecks or 0)
-            watermarked = watermark_fn(drawn.data)
-            image_key = preview_image_key(row.id)
-            storage.put(image_key, watermarked, "image/jpeg")
+            try:
+                drawn = draw_fn(photo_bytes, analysis.jobs[0].prompt)
+                total_cost = analyze_cost + int(drawn.cost_kopecks or 0)
+                watermarked = watermark_fn(drawn.data)
+                image_key = preview_image_key(row.id)
+                storage.put(image_key, watermarked, "image/jpeg")
+            except Exception:
+                log.exception("free preview draw failed id=%s", preview_id)
+                row.status = STATUS_SUCCEEDED
+                row.image_key = None
+                row.error_code = "draw_failed"
+                row.cost_kopecks = analyze_cost
+                row.finished_at = datetime.now(UTC)
+                session.commit()
+                _record_funnel_safe(session, row.visitor_hash, funnel.FREE_PREVIEW_READY)
+                safe_alert(
+                    "⚠️ Сбой рисования образа в бесплатном мини-разборе (текст сохранён)\n"
+                    "Код: draw_failed",
+                    dedupe="free_preview_failed",
+                )
+                return True
 
         row.status = STATUS_SUCCEEDED
         row.image_key = image_key

@@ -3,7 +3,7 @@
 import io
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -492,3 +492,165 @@ def test_free_preview_commits_text_before_draw_and_exposes_running_result(
     body = after.json()
     assert body["status"] == "succeeded"
     assert body["result"]["image_url"] == f"/api/photos/{photo_id}/free-preview/image"
+
+
+def test_stale_running_without_report_expires_to_failed_and_unblocks_device(
+    session: Session, storage: MemoryStorage, client: TestClient
+) -> None:
+    """Зависшая >5 мин запись без текста переводится в failed и не сжигает попытку устройства."""
+    photo_id_1 = _upload_photo(client, storage)
+    photo_row_1 = session.get(Photo, uuid.UUID(photo_id_1))
+    assert photo_row_1 is not None
+
+    dev_token = "device-token-stale-1234567890"
+    client.cookies.set(fp.DEVICE_COOKIE, dev_token)
+    stale_time = datetime.now(UTC) - timedelta(seconds=fp.STALE_PREVIEW_SECONDS + 30)
+    stale = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=photo_row_1.id,
+        draft_token_hash=photo_row_1.draft_token_hash,
+        visitor_hash=fp.hash_value("v-stale"),
+        device_hash=fp.hash_value(dev_token),
+        ip_hash=fp.hash_value("127.0.0.1"),
+        day="2026-12-18",
+        status=fp.STATUS_RUNNING,
+        cost_kopecks=270,
+        created_at=stale_time,
+    )
+    session.add(stale)
+    session.commit()
+
+    # GET /free-preview закрывает зависшую запись в failed без списания стоимости.
+    res = client.get(f"/api/photos/{photo_id_1}/free-preview")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "failed"
+    assert body["error_code"] == "preview_timeout"
+    assert body["result"] is None
+    session.refresh(stale)
+    assert stale.cost_kopecks == 0
+
+    # Новое фото с тем же устройством не упирается в device_limit.
+    photo_id_2 = _upload_photo(client, storage)
+    res2 = client.post(f"/api/photos/{photo_id_2}/free-preview")
+    assert res2.status_code == 200
+    assert res2.json()["status"] == "succeeded"
+
+
+def test_stale_running_with_report_expires_to_succeeded_keeping_text(
+    session: Session, storage: MemoryStorage, client: TestClient
+) -> None:
+    """Если текст уже есть, а картинка зависла >5 мин — отдаём succeeded без картинки, текст не теряется."""
+    photo_id = _upload_photo(client, storage)
+    photo_row = session.get(Photo, uuid.UUID(photo_id))
+    assert photo_row is not None
+
+    stale_time = datetime.now(UTC) - timedelta(seconds=fp.STALE_PREVIEW_SECONDS + 15)
+    stale = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=photo_row.id,
+        draft_token_hash=photo_row.draft_token_hash,
+        visitor_hash=fp.hash_value("v-stale-text"),
+        device_hash=fp.hash_value("d-stale-text-1234567890"),
+        ip_hash=fp.hash_value("127.0.0.1"),
+        day="2026-12-18",
+        status=fp.STATUS_RUNNING,
+        report={
+            "face_shape_name": "Овальная",
+            "face_shape_note": "Сбалансированные пропорции",
+            "color_type_name": "Мягкая осень",
+            "color_type_signs": "Тёплый подтон",
+            "summary": "Идут мягкие слои",
+            "palette": [{"name": "Персик", "hex": "#E8B49A"}],
+            "look": {"cut_name": "Каскад", "cut_description": "Объём у скул", "shade_name": "Карамель"},
+        },
+        cost_kopecks=70,
+        created_at=stale_time,
+    )
+    session.add(stale)
+    session.commit()
+
+    res = client.get(f"/api/photos/{photo_id}/free-preview")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "succeeded"
+    assert body["result"]["face_shape_name"] == "Овальная"
+    assert body["result"]["color_type_name"] == "Мягкая осень"
+    assert body["result"]["image_url"] is None
+
+
+def test_draw_failure_preserves_text_and_analyze_cost(
+    session: Session, storage: MemoryStorage, client: TestClient
+) -> None:
+    """Падение draw после успешного analyze сохраняет текст, статус succeeded (без фото) и цену анализа."""
+    photo_id = _upload_photo(client, storage)
+    photo_uuid = uuid.UUID(photo_id)
+    photo_row = session.get(Photo, photo_uuid)
+    assert photo_row is not None
+
+    row = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=photo_uuid,
+        draft_token_hash=photo_row.draft_token_hash,
+        visitor_hash=fp.hash_value("v-draw-fail"),
+        device_hash=fp.hash_value("d-draw-fail-1234567890"),
+        ip_hash=fp.hash_value("127.0.0.1"),
+        day="2026-12-18",
+        status=fp.STATUS_QUEUED,
+        cost_kopecks=270,
+        created_at=datetime.now(UTC),
+    )
+    session.add(row)
+    session.commit()
+
+    def fake_analyze(_: bytes) -> Analysis:
+        return Analysis(
+            report={
+                "face_shape": {"name": "Квадрат", "signs": "Чёткая линия скул"},
+                "color_type": {
+                    "name": "Тёплая весна",
+                    "signs": "Светлый тёплый подтон",
+                    "palette": [{"name_ru": "Персиковый", "hex": "#f4b99d"}],
+                },
+                "summary": "Мягкие линии у лица",
+                "looks": [{"cut": {"name": "Мягкий каскад"}, "shade": {"name": "Мёд"}}],
+            },
+            jobs=[DrawJob(key="look_1", prompt="hairstyle")],
+            cost_kopecks=70,
+        )
+
+    def broken_draw(_: bytes, __: str) -> Drawn:
+        raise RuntimeError("routerai timeout")
+
+    ok = fp.execute_preview(
+        session,
+        row.id,
+        storage=storage,
+        analyze_fn=fake_analyze,
+        draw_fn=broken_draw,
+        face_vec_fn=lambda _: None,
+        watermark_fn=apply_preview_watermark,
+        settings=AppConfig(environment=Environment.TEST),
+    )
+    assert ok is True
+
+    session.refresh(row)
+    assert row.status == fp.STATUS_SUCCEEDED
+    assert row.image_key is None
+    assert row.error_code == "draw_failed"
+    assert row.cost_kopecks == 70
+
+    # Через API человек получает текст и палитру без битой картинки.
+    res = client.get(f"/api/photos/{photo_id}/free-preview")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "succeeded"
+    assert body["result"]["face_shape_name"] == "Квадрат"
+    assert body["result"]["color_type_name"] == "Тёплая весна"
+    assert body["result"]["image_url"] is None
+
+    # Повторный POST для того же photo_id (например, после перезагрузки страницы) возвращает готовый текст, а не limited.
+    again = client.post(f"/api/photos/{photo_id}/free-preview")
+    assert again.status_code == 200
+    assert again.json()["status"] == "succeeded"
+    assert again.json()["result"]["face_shape_name"] == "Квадрат"

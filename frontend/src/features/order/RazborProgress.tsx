@@ -82,7 +82,7 @@ export function RazborProgress({
     );
   }
 
-  const DOTS = ["bg-yellow", "bg-lilac", "bg-mint", "bg-pink-soft"];
+  const DOTS = ["bg-yellow", "bg-lilac", "bg-peach", "bg-pink-soft"];
   return (
     <div className="flex w-full flex-col items-center">
       <div className="flex gap-2" aria-hidden>
