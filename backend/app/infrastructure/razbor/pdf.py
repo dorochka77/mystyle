@@ -25,7 +25,7 @@ def _tech_line(c: dict[str, Any]) -> str:
     t = c.get("technique")
     if not isinstance(t, dict) or not t.get("name"):
         return ""
-    return f" · {_e(str(t['name']))}<br><span class='sub'>{_e(str(t.get('note', '')))}</span>"
+    return f", {_e(str(t['name']))}<br><span class='sub'>{_e(str(t.get('note', '')))}</span>"
 
 
 def _tech_th(c: dict[str, Any]) -> str:

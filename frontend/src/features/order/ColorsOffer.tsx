@@ -180,7 +180,7 @@ export function ColorsOffer({ orderId, looks, variants, versions, sets, price, o
             key: text(l.key),
             alt: `${titleOf(s.look)}, ${text(obj(l.shade).name)}`,
             src: razborImageUrl(orderId, text(l.key), versions[text(l.key)]),
-            title: `${text(obj(l.shade).name)} · ${cutName(l)}`,
+            title: [text(obj(l.shade).name), cutName(l)].filter(Boolean).join(", "),
             note: text(obj(l.technique).name),
           }));
         return (

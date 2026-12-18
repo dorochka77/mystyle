@@ -108,12 +108,9 @@ export function PhotoFieldInput({
             </span>
           )}
           {busy && (
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-paper/90 px-4 text-center">
+            <span className="absolute inset-0 flex items-center justify-center bg-card px-4 text-center">
               <span className="rounded-pill border-control border-ink bg-card px-4 py-2 text-sm shadow-pop-sm">
                 <WaitingPhraseLine phrases={PHOTO_CHECK_PHRASES} />
-              </span>
-              <span className="text-xs font-semibold text-muted">
-                Проверяем лицо…
               </span>
             </span>
           )}

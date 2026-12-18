@@ -38,10 +38,7 @@ export function HeroCollage() {
 export function SampleReport() {
   return (
     <section aria-labelledby="sample" className="pb-14">
-      <h2 id="sample" className="pb-2 font-display text-section uppercase">Так выглядит разбор</h2>
-      <p className="pb-5 text-sm font-medium text-muted">
-        Пример на вымышленной модели. У вас будет ваше лицо и ваши данные.
-      </p>
+      <h2 id="sample" className="pb-5 font-display text-section uppercase">Так выглядит разбор</h2>
       <div className="rounded-card border-heavy border-ink bg-card p-5 shadow-pop md:p-8">
         <div className="flex flex-wrap gap-2">
           <span className="rounded-pill border-heavy border-ink bg-yellow px-4 py-1 text-sm font-extrabold">

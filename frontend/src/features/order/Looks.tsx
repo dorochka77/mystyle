@@ -162,7 +162,7 @@ export function Looks({ orderId, looks, variants, native, reasons, versions = {}
                 <p className="mt-1 text-xs font-bold uppercase tracking-wide">По вашему запросу</p>
               )}
               <h3 className="mt-1 font-display text-lg leading-heading">
-                {text(shade.name)} · {text(tech.name)}
+                {[text(shade.name), text(tech.name)].filter(Boolean).join(", ")}
               </h3>
               <p className="mt-2 flex gap-2" aria-hidden>
                 {lookDots(l).map((c, k) => (

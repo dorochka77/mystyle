@@ -1,6 +1,8 @@
 "use client";
 
+import { BeforeAfterImage } from "@/features/order/BeforeAfterImage";
 import { limitMessage, type FreePreview } from "@/features/order/free-preview";
+import { ShareStoryButton } from "@/features/order/ShareStoryButton";
 import { Palette } from "@/features/order/Palette";
 import {
   PortraitPlaceholder,
@@ -26,6 +28,7 @@ type Props = {
   price: number;
   basePrice: number;
   promoCode: string | null;
+  sourcePhotoUrl?: string | null;
   onUnlock: () => void;
 };
 
@@ -35,6 +38,7 @@ export function FreePreviewCard({
   price,
   basePrice,
   promoCode,
+  sourcePhotoUrl,
   onUnlock,
 }: Props) {
   const waiting =
@@ -123,12 +127,12 @@ export function FreePreviewCard({
     <div className="space-y-5">
       <article className="overflow-hidden rounded-card border-heavy border-ink bg-card shadow-pop">
         <div className="border-b-2 border-ink bg-raised px-5 py-4 sm:px-6">
-          <p className="eyebrow">MyFace Style · бесплатный мини-разбор</p>
+          <p className="eyebrow">Бесплатный мини-разбор</p>
           <h2 className="mt-1.5 font-display text-title leading-heading">
             Ваш типаж
           </h2>
           <p className="mt-1 text-caption font-semibold text-muted">
-            Разбор по одной фотографии · страница 1
+            Разбор по одной фотографии, страница 1
           </p>
         </div>
 
@@ -166,12 +170,21 @@ export function FreePreviewCard({
           <div className="grid grid-cols-1 gap-5 border-t border-ink/20 px-5 py-5 sm:grid-cols-2 sm:items-center sm:gap-6 sm:px-6">
             <div className="mx-auto w-full max-w-preview sm:mx-0 sm:max-w-none">
               {result.image_url ? (
-                /* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */
-                <img
-                  src={result.image_url}
-                  alt="Пример образа на вашем фото с водяным знаком"
-                  className="waiting-phrase aspect-photo w-full rounded-media border-2 border-ink object-cover"
-                />
+                sourcePhotoUrl ? (
+                  <BeforeAfterImage
+                    beforeSrc={sourcePhotoUrl}
+                    afterSrc={result.image_url}
+                    afterAlt="Пример образа на вашем фото с водяным знаком"
+                    className="waiting-phrase"
+                  />
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */
+                  <img
+                    src={result.image_url}
+                    alt="Пример образа на вашем фото с водяным знаком"
+                    className="waiting-phrase aspect-photo w-full rounded-media border-2 border-ink object-cover"
+                  />
+                )
               ) : (
                 <PortraitPlaceholder phrases={PREVIEW_DRAW_PHRASES} />
               )}
@@ -215,7 +228,7 @@ export function FreePreviewCard({
 
         <div className="relative border-t-2 border-ink bg-paper p-5 sm:p-6">
           <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
-            Образы 2–8 · полный разбор
+            Образы 2–8 в полном разборе
           </p>
           <div
             aria-hidden
@@ -271,6 +284,18 @@ export function FreePreviewCard({
           )}
         </span>
       </button>
+
+      {result.image_url && (
+        <ShareStoryButton
+          images={[result.image_url]}
+          faceShapeName={result.face_shape_name}
+          colorTypeName={result.color_type_name}
+          palette={result.palette}
+          lookTitle={look?.cut_name || undefined}
+          badge="Образ 1 из 8"
+          label="Поделиться в сторис (9:16)"
+        />
+      )}
     </div>
   );
 }
