@@ -111,12 +111,10 @@ export function ProductFlow({ product }: { product: Product }) {
         <SiteHeader className="py-4" account />
         <main>
         <p className="eyebrow">
-          Ваш заказ
-          {!free && (
-            <>
-              <span aria-hidden className="text-muted">{" · "}</span>
-              <span className="text-muted" aria-live="polite">Шаг {step} из {steps.length}</span>
-            </>
+          {free ? (
+            "Ваш заказ"
+          ) : (
+            <span className="text-muted" aria-live="polite">Шаг {step} из {steps.length}</span>
           )}
         </p>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
@@ -191,7 +189,7 @@ export function ProductFlow({ product }: { product: Product }) {
                   )}
                   {done && s === 2 && hasPreviewStep && preview?.result && (
                     <span className="hidden truncate text-xs font-bold text-muted sm:inline">
-                      {preview.result.face_shape_name} · {preview.result.color_type_name}
+                      {preview.result.face_shape_name}, {preview.result.color_type_name}
                     </span>
                   )}
                   {unavailable && (
@@ -254,6 +252,7 @@ export function ProductFlow({ product }: { product: Product }) {
                         price={price}
                         basePrice={basePrice}
                         promoCode={promoCode}
+                        sourcePhotoUrl={photo ? photoFrameUrl(photo.id) : null}
                         onUnlock={openPayFromPreview}
                       />
                     )}

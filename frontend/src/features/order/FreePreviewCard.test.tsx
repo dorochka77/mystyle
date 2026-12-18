@@ -132,6 +132,36 @@ describe("FreePreviewCard", () => {
     const img = screen.getByAltText("Пример образа на вашем фото с водяным знаком");
     expect(img).toHaveAttribute("src", "/api/photos/p-2/free-preview/image");
     expect(screen.queryByText("Рисуем образ")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Поделиться в сторис/ })).toBeInTheDocument();
+  });
+
+  it("готовый мини-разбор с исходным фото: показывает ползунок До / После и без точек ·", () => {
+    const readyPreview: FreePreview = {
+      id: "fp-2b",
+      photo_id: "p-2",
+      status: "succeeded",
+      limit_reason: null,
+      error_code: null,
+      result: {
+        ...BASE_RESULT,
+        image_url: "/api/photos/p-2/free-preview/image",
+      },
+    };
+
+    const { container } = render(
+      <FreePreviewCard
+        preview={readyPreview}
+        loading={false}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        sourcePhotoUrl="/api/photos/p-2/frame"
+        onUnlock={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("slider", { name: "Сравнение до и после" })).toBeInTheDocument();
+    expect(container.textContent).not.toContain("·");
   });
 
   it.each([

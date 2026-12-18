@@ -1,3 +1,13 @@
+## 2026-12-18 (чистка лендинга, удаление точек «·», «До / После» и карточка 9:16 для сторис, ветка `fix/remove-checking-face-caption`, локально, не запушено)
+
+- Поверх `58fb342` в ту же ветку добавлены 4 изменения по согласованию с Jaja:
+  1. **Чистка лендинга (`Landing.tsx`, `Sample.tsx`):** в Hero убраны eyebrow-надпись, строка под кнопкой и дублирующая карточка «Полный разбор» — остались крупный заголовок, кнопка «Попробовать бесплатно» и жёлтый бейдж `200 ₽`. В «Так выглядит разбор» убрана подпись про вымышленную модель. В «Что вы получите» и «Как это работает» убраны мелкие поясняющие абзацы (оставлены короткие жирные тезисы). FAQ не тронут.
+  2. **Удалены все точки `·` на пользовательских экранах и в PDF:** `sample.json`, `FreePreviewCard.tsx`, `ProductFlow.tsx`, `Looks.tsx`, `RazborResult.tsx`, `ColorsOffer.tsx`, `AccountView.tsx`, `backend/app/infrastructure/razbor/pdf.py`, `pdf_looks.py`.
+  3. **Сравнение «До / После» (`BeforeAfterImage.tsx`):** интерактивный ползунок (touch, мышь, клавиатура + кнопка «До / После» в углу) подключён в `FreePreviewCard.tsx` (из `ProductFlow.tsx` передаётся `sourcePhotoUrl`). В полном разборе исходное фото удаляется после обработки, поэтому `RazborResult.tsx` безопасно оставляет обычные фото образов.
+  4. **Карточка 9:16 для сторис и «Поделиться» (`story-card.ts`, `ShareStoryButton.tsx`):** 100% на клиенте (`<canvas>` 1080×1920, загрузка через `fetch` + `URL.createObjectURL`, без tainted canvas и без нагрузки на сервер), цвета берутся из CSS-переменных темы. Подключена в `FreePreviewCard.tsx` («Поделиться в сторис (9:16)») и в `RazborResult.tsx` («Карточка 9:16 для сторис», коллаж до 4 образов); при поддержке `navigator.canShare({ files })` открывает системное меню «Поделиться», иначе скачивает `myfacestyle-story.png`.
+- Проверки: backend `pytest` зелёный (exit 0), frontend `tsc --noEmit` ок, `vitest` 34/34 файлов (179/179 тестов) зелёные, `next build` ок.
+- 4 проверенных скриншота (на сгенерированном лице `/workspace/studio-probe/sample/src.jpg`, без платных вызовов): `/workspace/mfs-shots/ux/landing-clean-390.png`, `landing-clean-desktop.png`, `preview-before-after-390.png`, `story-card-9x16.png`. Не пушить и не сливать без «ок» Jaja.
+
 ## 2026-12-18 (убрана надпись «Проверяем лицо…» при проверке фото, ветка `fix/remove-checking-face-caption`, локально, не запушено)
 
 - Выкачено ранее: PR #10 (`fix/empty-limited-preview`) слит в `main` (`300b432`) и на проде.

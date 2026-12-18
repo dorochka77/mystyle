@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { pdfVersion, razborImageUrl, razborPdfUrl, regenerateImage, type Razbor } from "@/features/order/razbor";
 import { PdfButton } from "@/features/order/PdfButton";
+import { ShareStoryButton } from "@/features/order/ShareStoryButton";
 import { Looks } from "@/features/order/Looks";
 import { Gallery, type Slide } from "@/features/order/Gallery";
 import { ColorsOffer } from "@/features/order/ColorsOffer";
@@ -115,7 +116,7 @@ export function RazborResult({ orderId, razbor, onChanged }: {
       alt: `Образ ${i + 1}`,
       badge: l.requested === true ? "запрос" : undefined,
       src: razborImageUrl(orderId, text(l.key), versions[text(l.key)]),
-      title: `${text(obj(l.shade).name)} · ${text(obj(l.cut).name)}`,
+      title: [text(obj(l.shade).name), text(obj(l.cut).name)].filter(Boolean).join(", "),
       note: text(obj(l.technique).name),
       busy: busy.includes(text(l.key)),
     }));
@@ -127,6 +128,18 @@ export function RazborResult({ orderId, razbor, onChanged }: {
       {!studio && <PdfButton href={pdfHref} />}
 
       {studio && <Gallery slides={slides} />}
+      {studio && slides.length > 0 && (
+        <div className="mt-4 print:hidden">
+          <ShareStoryButton
+            images={slides.slice(0, 4).map((s) => s.src)}
+            faceShapeName={text(face.name)}
+            colorTypeName={text(color.name)}
+            palette={swatches}
+            badge={slides.length >= 4 ? "Мои образы" : slides[0]?.title}
+            label="Карточка 9:16 для сторис"
+          />
+        </div>
+      )}
       {studio && (
         <ColorsOffer
           orderId={orderId}

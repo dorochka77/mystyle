@@ -134,7 +134,7 @@ def _look(
         else ""
     )
     return f"""<div class="lk">{pic}<div class="t"><div class="ln">Образ {i}</div>{asked}
-<h2>{_e(s.get("name"))} · {_e(t.get("name"))}</h2><div>{"".join(f'<span class="dt" style="background:{x}"></span>' for x in dots(look))}</div>
+<h2>{_e(s.get("name"))}, {_e(t.get("name"))}</h2><div>{"".join(f'<span class="dt" style="background:{x}"></span>' for x in dots(look))}</div>
 <h3>Стрижка: {_e(c.get("name"))}</h3><p>{_join(c.get("description"), reason)}</p>
 <h3>Цвет и техника</h3><p>{_join(s.get("note"), t.get("note"))}</p>{warn}{mismatch}
 <div class="say"><b>Скажи мастеру:</b> {_e(master(look))}</div></div></div>"""
@@ -190,7 +190,7 @@ def _colors_pages(
         cut = _d(shown[0].get("cut")).get("name", "")
         title = f"Образ {n} в других оттенках" if n else "Образ в других оттенках"
         cells = [
-            f'<td><img src="{_fit(images[lk["key"]], 600, 800)}"><p class="cap"><b>{_e(_d(lk.get("shade")).get("name"))}</b> · {_e(_d(lk.get("technique")).get("name"))}<br>Мастеру: {_e(master(lk))}</p></td>'
+            f'<td><img src="{_fit(images[lk["key"]], 600, 800)}"><p class="cap"><b>{_e(_d(lk.get("shade")).get("name"))}</b>, {_e(_d(lk.get("technique")).get("name"))}<br>Мастеру: {_e(master(lk))}</p></td>'
             for lk in shown
         ]
         rows = "".join(
@@ -270,7 +270,7 @@ def build_looks_html(
     return f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MyFace Style: разбор</title>
 <style>{head}{CSS}</style></head><body>
 <section class="page">{logo}<h1>Твой разбор</h1>
-<p class="sub2">{_e(color.get("name"))} · лицо «{_e(str(face.get("name", "")).lower())}» · {count}</p>
+<p class="sub2">{_e(color.get("name"))}, лицо «{_e(str(face.get("name", "")).lower())}», {count}</p>
 <table class="g9">{rows}</table><p class="note">{foot} Страница 1 из {total}.</p></section>
 <section class="page">{logo}<h1>Кто ты</h1><p class="big">{_e(report.get("summary"))}</p>
 <div class="cards"><div class="box"><b>Цветотип: {_e(str(color.get("name", "")).lower())}</b><br>{_e(color.get("signs"))}{_light_warning(color)}<br><br><b>Металлы:</b> {_e(color.get("metals"))}</div>

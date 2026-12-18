@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { Landing, RAZBOR_PATH } from "@/features/mystyle/Landing";
 
-test("лендинг показывает цену 200 ₽ без лишних подписей, состав, мини-разбор и без бирюзы", () => {
+test("лендинг чистый: крупный заголовок, 200 ₽, CTA без лишней воды, без точек · и без бирюзы", () => {
   const { container } = render(<Landing />);
   const title = screen.getByRole("heading", { level: 1 });
   expect(title).toHaveTextContent(/какие стрижки/i);
@@ -18,17 +18,17 @@ test("лендинг показывает цену 200 ₽ без лишних �
   const hero = title.closest("section");
   expect(hero).toHaveTextContent(/200/);
   expect(hero).toHaveTextContent(/₽/);
-  expect(hero).not.toHaveTextContent(/разово, без подписки/i);
-  expect(hero).not.toHaveTextContent(/промокод применён/i);
-  expect(hero).toHaveTextContent(/бесплатный мини-разбор/i);
-  expect(screen.getByLabelText("Состав полного разбора")).toHaveTextContent(/8 образов/);
-  expect(screen.getByLabelText("Состав полного разбора")).toHaveTextContent(/PDF на A4/);
+  expect(hero).not.toHaveTextContent(/Персональный разбор по одной фотографии/i);
+  expect(hero).not.toHaveTextContent(/Сначала бесплатный мини-разбор/i);
+  expect(screen.queryByLabelText("Состав полного разбора")).toBeNull();
   expect(container.innerHTML).not.toContain("bg-mint");
+  expect(container.textContent).not.toContain("·");
 
   expect(screen.getByRole("heading", { name: /Так выглядит разбор/ })).toBeTruthy();
+  expect(screen.queryByText(/Пример на вымышленной модели/i)).toBeNull();
   expect(document.querySelectorAll("img").length).toBeGreaterThanOrEqual(10);
   expect(screen.getByLabelText("Сетка образов").querySelectorAll("img")).toHaveLength(9);
   expect(screen.getByText(/Скажи мастеру/)).toBeTruthy();
   expect(screen.getByText("Гайд по макияжу")).toBeTruthy();
-  expect(screen.getAllByText(/PDF на A4/).length).toBeGreaterThanOrEqual(2);
+  expect(screen.getByText("PDF на A4")).toBeTruthy();
 });

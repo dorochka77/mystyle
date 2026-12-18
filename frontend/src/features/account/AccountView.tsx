@@ -112,7 +112,7 @@ export function AccountView() {
                 if (!items.length) return null;
                 return (
                   <section key={g.title} aria-label={g.title}>
-                    <h2 className="mt-8 eyebrow">{g.title} · {items.length}</h2>
+                    <h2 className="mt-8 eyebrow">{g.title} ({items.length})</h2>
                     <ul className="mt-3 divide-y divide-line border-y border-line">
                       {items.map((o) => (
                         <li key={o.id}>
@@ -120,7 +120,7 @@ export function AccountView() {
                             <span className="min-w-0">
                               <b className="block truncate">{o.product_title}</b>
                               <span className="text-sm text-muted">
-                                {moscowDateTime(o.created_at)} · {o.amount_rub} ₽
+                                {moscowDateTime(o.created_at)}, {o.amount_rub} ₽
                               </span>
                             </span>
                             {o.status === "awaiting_payment" ? (
