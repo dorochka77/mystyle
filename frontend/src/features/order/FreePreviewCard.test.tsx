@@ -133,4 +133,60 @@ describe("FreePreviewCard", () => {
     expect(img).toHaveAttribute("src", "/api/photos/p-2/free-preview/image");
     expect(screen.queryByText("Рисуем образ")).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["device_limit", /Лимит бесплатного мини-разбора закончился/],
+    ["face_duplicate", /Лимит бесплатного мини-разбора закончился/],
+    ["ip_rate_limit", /Лимит бесплатного мини-разбора закончился/],
+    ["daily_budget", /Дневной лимит бесплатного мини-разбора закончился/],
+  ] as const)("лимит (%s): вместо пустоты прямое сообщение и кнопка полного разбора", (reason, re) => {
+    const onUnlock = vi.fn();
+    const { container } = render(
+      <FreePreviewCard
+        preview={{
+          id: "fp-3",
+          photo_id: "p-3",
+          status: "limited",
+          limit_reason: reason,
+          error_code: null,
+          result: null,
+        }}
+        loading={false}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        onUnlock={onUnlock}
+      />,
+    );
+    expect(container.textContent?.trim()).not.toBe("");
+    expect(screen.getByText(re)).toBeInTheDocument();
+    const btn = screen.getByRole("button", { name: /Открыть полный разбор/ });
+    fireEvent.click(btn);
+    expect(onUnlock).toHaveBeenCalledTimes(1);
+  });
+
+  it("сбой мини-разбора: вместо пустоты сообщение «недоступен» и кнопка полного разбора", () => {
+    const onUnlock = vi.fn();
+    const { container } = render(
+      <FreePreviewCard
+        preview={{
+          id: "fp-4",
+          photo_id: "p-4",
+          status: "failed",
+          limit_reason: null,
+          error_code: "error",
+          result: null,
+        }}
+        loading={false}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        onUnlock={onUnlock}
+      />,
+    );
+    expect(container.textContent?.trim()).not.toBe("");
+    expect(screen.getByText(/Бесплатный мини-разбор сейчас недоступен/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+    expect(onUnlock).toHaveBeenCalledTimes(1);
+  });
 });

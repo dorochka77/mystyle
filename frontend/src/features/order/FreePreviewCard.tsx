@@ -1,6 +1,6 @@
 "use client";
 
-import type { FreePreview } from "@/features/order/free-preview";
+import { limitMessage, type FreePreview } from "@/features/order/free-preview";
 import { Palette } from "@/features/order/Palette";
 import {
   PortraitPlaceholder,
@@ -76,6 +76,35 @@ export function FreePreviewCard({
         <div className="mt-4">
           <ShimmerProgressBar />
         </div>
+      </div>
+    );
+  }
+
+  // Лимит или сбой мини-разбора: вместо пустоты — понятное сообщение и переход к полному разбору.
+  if (preview?.status === "limited" || preview?.status === "failed") {
+    const limited = preview.status === "limited";
+    return (
+      <div className="space-y-5">
+        <div
+          role="status"
+          className="rounded-card border-heavy border-ink bg-raised p-5 shadow-pop sm:p-6"
+        >
+          <p className="eyebrow">Бесплатный мини-разбор</p>
+          <p className="mt-2 font-display text-section leading-heading">
+            {limited ? limitMessage(preview.limit_reason) : limitMessage(null)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onUnlock}
+          className={cx(
+            "flex w-full items-center justify-between gap-3",
+            primaryButton,
+          )}
+        >
+          <span>Открыть полный разбор</span>
+          <span className="shrink-0 whitespace-nowrap">{price} ₽</span>
+        </button>
       </div>
     );
   }

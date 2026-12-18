@@ -101,6 +101,9 @@ export function ProductFlow({ product }: { product: Product }) {
   // Пробный режим: без входа и оплаты, остаётся один шаг с фото.
   const free = product.free === true;
   const steps: Step[] = free ? [1] : hasPreviewStep ? [1, 2, 3] : [1, 2];
+  // Лимит или сбой мини-разбора: шаг 2 не готов, открывать его незачем.
+  const previewUnavailable =
+    preview?.status === "limited" || preview?.status === "failed";
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -144,8 +147,9 @@ export function ProductFlow({ product }: { product: Product }) {
         <ol className="mt-5 divide-y-2 divide-ink border-y-2 border-ink">
           {steps.map((s) => {
             const open = step === s;
-            const done = step > s;
-            const allowed = canOpen(s);
+            const unavailable = hasPreviewStep && s === 2 && previewUnavailable;
+            const done = step > s && !unavailable;
+            const allowed = canOpen(s) && !unavailable;
             return (
               <li key={s} className="py-4">
                 <div className="flex items-center justify-between gap-3">
@@ -169,7 +173,12 @@ export function ProductFlow({ product }: { product: Product }) {
                     >
                       {done ? "✓" : s}
                     </span>
-                    <span className="min-w-0 truncate font-display text-section leading-heading">
+                    <span
+                      className={cx(
+                        "min-w-0 font-display text-section leading-heading",
+                        unavailable ? "whitespace-nowrap" : "truncate",
+                      )}
+                    >
                       {titles[s]}
                     </span>
                   </button>
@@ -183,6 +192,11 @@ export function ProductFlow({ product }: { product: Product }) {
                   {done && s === 2 && hasPreviewStep && preview?.result && (
                     <span className="hidden truncate text-xs font-bold text-muted sm:inline">
                       {preview.result.face_shape_name} · {preview.result.color_type_name}
+                    </span>
+                  )}
+                  {unavailable && (
+                    <span className="flex-none text-xs font-bold text-muted">
+                      {preview?.status === "limited" ? "Лимит исчерпан" : "Недоступен"}
                     </span>
                   )}
                   {done && (

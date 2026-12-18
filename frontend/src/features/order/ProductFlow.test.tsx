@@ -515,7 +515,45 @@ test("разбор: при лимите мини-разбора спокойно
   );
   pick(file("me.jpg", "image/jpeg"));
   await screen.findByText("Шаг 3 из 3");
-  expect(screen.getByText(/уже был использован на этом устройстве/)).toBeTruthy();
+  expect(screen.getByText(/Лимит бесплатного мини-разбора закончился/)).toBeTruthy();
+  // Шаг 2 не выглядит готовым: нет кнопки «Показать», есть честная подпись, заголовок не открывается.
+  expect(screen.queryByRole("button", { name: "Показать" })).toBeNull();
+  expect(screen.getByText("Лимит исчерпан")).toBeTruthy();
+  const step2 = screen.getByRole("button", { name: "Шаг 2" });
+  expect(step2).toBeDisabled();
+  expect(step2.textContent).not.toContain("✓");
+  fireEvent.click(step2);
+  expect(screen.getByText("Шаг 3 из 3")).toBeTruthy();
+});
+
+test("разбор: при сбое мини-разбора шаг 2 подписан «Недоступен» без кнопки «Показать»", async () => {
+  server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": {
+      status: 200,
+      body: {
+        id: "fp3",
+        photo_id: "abc",
+        status: "failed",
+        limit_reason: null,
+        error_code: "error",
+        result: null,
+      },
+    },
+    "POST /api/funnel": { status: 204, body: {} },
+    "GET /api/auth/me": ME,
+  });
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Шаг 3 из 3");
+  expect(screen.getByText(/Бесплатный мини-разбор сейчас недоступен/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Показать" })).toBeNull();
+  expect(screen.getByText("Недоступен")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Шаг 2" })).toBeDisabled();
 });
 
 test("разбор: промокод применяется, кнопка Применить исчезает, сброса нет", async () => {
