@@ -7,6 +7,7 @@ import { compressPhoto } from "@/features/order/compress";
 import type { PhotoVariable } from "@/features/order/product-fields";
 import { FileUpload } from "@/shared/ui/FileUpload";
 import { PhotoSilhouette } from "@/features/order/PhotoSilhouette";
+import { PHOTO_CHECK_PHRASES, WaitingPhraseLine } from "@/features/order/WaitingMotion";
 import { cx } from "@/shared/ui/styles";
 
 export function PhotoFieldInput({
@@ -107,8 +108,13 @@ export function PhotoFieldInput({
             </span>
           )}
           {busy && (
-            <span className="absolute inset-0 grid place-items-center bg-paper/80 text-sm font-extrabold">
-              Проверяем лицо…
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-paper/90 px-4 text-center">
+              <span className="rounded-pill border-control border-ink bg-card px-4 py-2 text-sm shadow-pop-sm">
+                <WaitingPhraseLine phrases={PHOTO_CHECK_PHRASES} />
+              </span>
+              <span className="text-xs font-semibold text-muted">
+                Проверяем лицо…
+              </span>
             </span>
           )}
         </label>

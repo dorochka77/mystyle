@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { retakeText, STEPS, type Razbor } from "@/features/order/razbor";
+import { RAZBOR_PHRASES, WaitingPhraseLine } from "@/features/order/WaitingMotion";
 import { cx, outlineButton, primaryButton } from "@/shared/ui/styles";
 
 type State = "done" | "now" | "next";
@@ -97,7 +98,10 @@ export function RazborProgress({
       <p className="mt-3 max-w-intro text-body text-muted">
         Обычно это занимает несколько минут. Страницу можно не закрывать: всё появится здесь.
       </p>
-      <div className="mt-6 flex w-full items-center gap-3">
+      <div className="mt-4 rounded-pill border-control border-ink bg-raised px-4 py-2 text-sm shadow-pop-sm">
+        <WaitingPhraseLine phrases={RAZBOR_PHRASES} />
+      </div>
+      <div className="mt-5 flex w-full items-center gap-3">
         <div
           role="progressbar"
           aria-label="Готовность разбора"
@@ -106,7 +110,7 @@ export function RazborProgress({
           aria-valuenow={percent}
           className="h-5 flex-1 overflow-hidden rounded-pill border-heavy border-ink bg-card"
         >
-          <div className="h-full rounded-pill bg-pop transition-all duration-1000 ease-linear" style={{ width: `${percent}%` }} />
+          <div className="waiting-bar-shimmer h-full rounded-pill bg-pop transition-all duration-1000 ease-linear" style={{ width: `${percent}%` }} />
         </div>
         <span className="w-12 text-right text-control font-extrabold">{percent}%</span>
       </div>

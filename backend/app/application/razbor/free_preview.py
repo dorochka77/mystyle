@@ -359,6 +359,12 @@ def execute_preview(
         mini = extract_mini_report(analysis.report)
         total_cost = int(analysis.cost_kopecks or 0)
 
+        # Поэтапный показ: коммитим текст и палитру сразу после анализа (~10 с),
+        # пока RouterAI дорисовывает первый образ (status остаётся running, image_key=None).
+        row.report = mini
+        row.face_embedding = rounded
+        session.commit()
+
         image_key: str | None = None
         if analysis.jobs:
             drawn = draw_fn(photo_bytes, analysis.jobs[0].prompt)
@@ -368,9 +374,7 @@ def execute_preview(
             storage.put(image_key, watermarked, "image/jpeg")
 
         row.status = STATUS_SUCCEEDED
-        row.report = mini
         row.image_key = image_key
-        row.face_embedding = rounded
         row.cost_kopecks = total_cost if total_cost > 0 else settings.free_preview_cost_kopecks
         row.finished_at = datetime.now(UTC)
         session.commit()
@@ -403,7 +407,7 @@ def execute_preview(
 
 
 def build_result_payload(row: FreePreview, photo_id: uuid.UUID) -> dict[str, Any] | None:
-    if row.status != STATUS_SUCCEEDED or not isinstance(row.report, dict):
+    if row.status not in (STATUS_RUNNING, STATUS_SUCCEEDED) or not isinstance(row.report, dict):
         return None
     r = row.report
     return {
@@ -414,5 +418,9 @@ def build_result_payload(row: FreePreview, photo_id: uuid.UUID) -> dict[str, Any
         "summary": str(r.get("summary") or ""),
         "palette": list(r.get("palette") or []) if isinstance(r.get("palette"), list) else [],
         "look": r.get("look") if isinstance(r.get("look"), dict) else None,
-        "image_url": f"/api/photos/{photo_id}/free-preview/image" if row.image_key else None,
+        "image_url": (
+            f"/api/photos/{photo_id}/free-preview/image"
+            if row.status == STATUS_SUCCEEDED and row.image_key
+            else None
+        ),
     }

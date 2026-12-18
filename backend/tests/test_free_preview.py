@@ -398,3 +398,97 @@ def test_free_preview_alerts_and_daily_summary(
     assert "Мини-разборы: запущено 1, готово 1" in summary
     assert "дневной лимит: 1" in summary
     assert "Потрачено на пробы: 2.7 ₽ из 200 ₽" in summary
+
+
+def test_free_preview_commits_text_before_draw_and_exposes_running_result(
+    session: Session, storage: MemoryStorage, client: TestClient
+) -> None:
+    """После завершения analyze текст и палитра коммитятся в БД до draw и видны через GET в статусе running."""
+    photo_id = _upload_photo(client, storage)
+    photo_uuid = uuid.UUID(photo_id)
+    photo_row = session.get(Photo, photo_uuid)
+    assert photo_row is not None
+
+    row = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=photo_uuid,
+        draft_token_hash=photo_row.draft_token_hash,
+        visitor_hash=fp.hash_value("v-progressive"),
+        device_hash=fp.hash_value("d-progressive"),
+        ip_hash=fp.hash_value("127.0.0.1"),
+        day="2026-12-18",
+        status=fp.STATUS_QUEUED,
+        cost_kopecks=270,
+        created_at=datetime.now(UTC),
+    )
+    session.add(row)
+    session.commit()
+
+    def fake_analyze(_: bytes) -> Analysis:
+        return Analysis(
+            report={
+                "face_shape": {"name": "Прямоугольник", "signs": "Вытянутые пропорции и чёткая линия скул."},
+                "color_type": {
+                    "name": "Светлая весна",
+                    "signs": "Тёплый светлый подтон и мягкий контраст.",
+                    "palette": [
+                        {"name_ru": "Персиковый", "hex": "#f4b99d"},
+                        {"name_ru": "Тёплый беж", "hex": "#e8d5c4"},
+                    ],
+                },
+                "summary": "Мягкий объём у лица сбалансирует пропорции.",
+                "looks": [
+                    {
+                        "cut": {"name": "Каскад с мягкой чёлкой", "description": "Добавляет ширину в зоне скул."},
+                        "shade": {"name": "Тёплый пшеничный", "hex": "#d9b382"},
+                        "technique": {"name": "Мягкий балаяж"},
+                    }
+                ],
+            },
+            jobs=[DrawJob(key="look_1", prompt="hairstyle prompt")],
+            cost_kopecks=50,
+        )
+
+    observed_during_draw: dict[str, object] = {}
+
+    def fake_draw(_: bytes, __: str) -> Drawn:
+        # В момент рисования картинки клиент опрашивает GET /free-preview и уже получает текст!
+        res = client.get(f"/api/photos/{photo_id}/free-preview")
+        assert res.status_code == 200
+        observed_during_draw["api"] = res.json()
+        db_row = session.get(FreePreview, row.id)
+        assert db_row is not None
+        observed_during_draw["db_status"] = db_row.status
+        observed_during_draw["db_image_key"] = db_row.image_key
+        return Drawn(data=_sample_jpeg((200, 170, 150)), cost_kopecks=220)
+
+    ok = fp.execute_preview(
+        session,
+        row.id,
+        storage=storage,
+        analyze_fn=fake_analyze,
+        draw_fn=fake_draw,
+        face_vec_fn=lambda _: None,
+        watermark_fn=apply_preview_watermark,
+        settings=AppConfig(environment=Environment.TEST),
+    )
+    assert ok is True
+
+    during = observed_during_draw["api"]
+    assert isinstance(during, dict)
+    assert during["status"] == "running"
+    assert observed_during_draw["db_status"] == "running"
+    assert observed_during_draw["db_image_key"] is None
+    assert during["result"] is not None
+    assert during["result"]["face_shape_name"] == "Прямоугольник"
+    assert during["result"]["color_type_name"] == "Светлая весна"
+    assert len(during["result"]["palette"]) == 2
+    assert during["result"]["look"]["cut_name"] == "Каскад с мягкой чёлкой"
+    assert during["result"]["image_url"] is None
+
+    # После завершения рисования отдаётся готовый статус и URL картинки.
+    after = client.get(f"/api/photos/{photo_id}/free-preview")
+    assert after.status_code == 200
+    body = after.json()
+    assert body["status"] == "succeeded"
+    assert body["result"]["image_url"] == f"/api/photos/{photo_id}/free-preview/image"
