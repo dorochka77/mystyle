@@ -499,3 +499,100 @@ def test_fallback_upload_same_limits(env) -> None:  # type: ignore[no-untyped-de
     stranger = TestClient(c.app)
     r = stranger.post(url, files={"file": ("me.jpg", img_bytes(), "image/jpeg")})
     assert r.status_code == 404
+
+
+def test_chunked_upload_assembles_and_cleans_up_parts(env) -> None:  # type: ignore[no-untyped-def]
+    """Загрузка по частям собирает исходный файл, чистит части и проходит обычную проверку."""
+    c, _repo, storage = env
+    raw = img_bytes()
+    mid = len(raw) // 2
+    parts = [raw[:mid], raw[mid:]]
+    form = c.post("/api/photos/uploads").json()
+    uid = form["upload_id"]
+
+    r0 = c.post(
+        f"/api/photos/uploads/{uid}/chunks/0",
+        files={"file": ("me.jpg", parts[0], "application/octet-stream")},
+        data={"total_chunks": "2"},
+    )
+    assert r0.status_code == 201, r0.text
+
+    st = c.get(f"/api/photos/uploads/{uid}/chunks", params={"total_chunks": 2})
+    assert st.status_code == 200
+    assert st.json() == {"upload_id": uid, "received": [0], "complete": False}
+
+    # Неполная сборка отклоняется
+    incomplete = c.post(
+        f"/api/photos/uploads/{uid}/chunks/complete",
+        json={"total_chunks": 2, "content_type": "image/jpeg", "reason": "s3_timeout"},
+    )
+    assert incomplete.status_code == 422
+    assert incomplete.json()["detail"] == "photo_chunks_incomplete"
+
+    r1 = c.post(
+        f"/api/photos/uploads/{uid}/chunks/1",
+        files={"file": ("me.jpg", parts[1], "application/octet-stream")},
+        data={"total_chunks": "2"},
+    )
+    assert r1.status_code == 201
+
+    st2 = c.get(f"/api/photos/uploads/{uid}/chunks", params={"total_chunks": 2})
+    assert st2.json()["complete"] is True
+    assert st2.json()["received"] == [0, 1]
+
+    comp = c.post(
+        f"/api/photos/uploads/{uid}/chunks/complete",
+        json={"total_chunks": 2, "content_type": "image/jpeg", "reason": "s3_timeout"},
+    )
+    assert comp.status_code == 201
+    assert storage.get(form["fields"]["key"]) == raw
+    assert not storage.exists(f"uploads/{uid}.part.0000")
+    assert not storage.exists(f"uploads/{uid}.part.0001")
+
+    # Повторный вызов complete идемпотентен
+    comp2 = c.post(
+        f"/api/photos/uploads/{uid}/chunks/complete",
+        json={"total_chunks": 2, "content_type": "image/jpeg", "reason": "s3_timeout"},
+    )
+    assert comp2.status_code == 201
+
+    done = c.post("/api/photos", json={"upload_id": uid})
+    assert done.status_code == 201
+    assert done.json()["status"] == "checked"
+
+
+def test_chunked_upload_requires_draft_and_validates_bounds(env) -> None:  # type: ignore[no-untyped-def]
+    c, _repo, _storage = env
+    form = c.post("/api/photos/uploads").json()
+    uid = form["upload_id"]
+
+    stranger = TestClient(c.app)
+    assert (
+        stranger.post(
+            f"/api/photos/uploads/{uid}/chunks/0",
+            files={"file": ("me.jpg", b"abc", "application/octet-stream")},
+            data={"total_chunks": "1"},
+        ).status_code
+        == 404
+    )
+    assert (
+        stranger.get(
+            f"/api/photos/uploads/{uid}/chunks", params={"total_chunks": 1}
+        ).status_code
+        == 404
+    )
+    assert (
+        stranger.post(
+            f"/api/photos/uploads/{uid}/chunks/complete",
+            json={"total_chunks": 1},
+        ).status_code
+        == 404
+    )
+
+    bad_idx = c.post(
+        f"/api/photos/uploads/{uid}/chunks/2",
+        files={"file": ("me.jpg", b"abc", "application/octet-stream")},
+        data={"total_chunks": "2"},
+    )
+    assert bad_idx.status_code == 422
+    assert bad_idx.json()["detail"] == "photo_chunk_invalid"

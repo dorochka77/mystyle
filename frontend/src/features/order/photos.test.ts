@@ -133,3 +133,55 @@ it("отказ с кодом 4xx не повторяет", async () => {
   expect(r.ok).toBe(false);
   expect(starts).toBe(1);
 });
+
+
+it("при падении прямой загрузки крупного файла шлёт его по частям строго последовательно и повторяет только упавший фрагмент", async () => {
+  const big = new File([new Uint8Array(10)], "big.jpg", { type: "image/jpeg" });
+  const calls: string[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  let chunk1Fails = 0;
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      try {
+        await Promise.resolve();
+        if (url === "/api/photos/uploads") return json(201, form);
+        if (url === form.url) throw new TypeError("Load failed");
+        if (url === "/api/photos/uploads/u1/chunks/1" && chunk1Fails === 0) {
+          chunk1Fails += 1;
+          throw new TypeError("Load failed");
+        }
+        if (url.startsWith("/api/photos/uploads/u1/chunks/complete")) return json(201, { upload_id: "u1" });
+        if (url.startsWith("/api/photos/uploads/u1/chunks/")) {
+          const idx = Number(url.split("/").pop());
+          return json(201, { upload_id: "u1", chunk_index: idx, total_chunks: 3 });
+        }
+        if (url === "/api/photos") return json(201, checked);
+        throw new Error(url);
+      } finally {
+        inFlight -= 1;
+      }
+    }),
+  );
+
+  const r = await uploadPhoto(big, {
+    ...fast,
+    chunkSizeBytes: 4,
+    chunkRetryDelaysMs: [0, 0],
+    chunkTimeoutMs: 1000,
+    apiRetryMs: [0, 0],
+  });
+  expect(r).toEqual({ ok: true, photo: checked });
+  expect(maxInFlight).toBe(1);
+  // chunk 0 — 1 раз, chunk 1 — 2 раза (повтор), chunk 2 — 1 раз, затем complete
+  expect(calls.filter((c) => c === "POST /api/photos/uploads/u1/chunks/0")).toHaveLength(1);
+  expect(calls.filter((c) => c === "POST /api/photos/uploads/u1/chunks/1")).toHaveLength(2);
+  expect(calls.filter((c) => c === "POST /api/photos/uploads/u1/chunks/2")).toHaveLength(1);
+  expect(calls.filter((c) => c === "POST /api/photos/uploads/u1/chunks/complete")).toHaveLength(1);
+  expect(calls).not.toContain("POST /api/photos/uploads/u1/file");
+});

@@ -56,6 +56,25 @@
         "title": "Body_payments_robokassa_result",
         "type": "object"
       },
+      "Body_photos_upload_file_chunk": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "total_chunks"
+        ],
+        "title": "Body_photos_upload_file_chunk",
+        "type": "object"
+      },
       "Body_photos_upload_file_fallback": {
         "properties": {
           "file": {
@@ -435,6 +454,35 @@
           "look"
         ],
         "title": "ColorsIn",
+        "type": "object"
+      },
+      "CompleteChunksIn": {
+        "properties": {
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_chunks"
+        ],
+        "title": "CompleteChunksIn",
         "type": "object"
       },
       "ContractIn": {
@@ -4117,6 +4165,57 @@
           "type"
         ],
         "title": "TextField",
+        "type": "object"
+      },
+      "UploadChunkOut": {
+        "properties": {
+          "chunk_index": {
+            "title": "Chunk Index",
+            "type": "integer"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "chunk_index",
+          "total_chunks"
+        ],
+        "title": "UploadChunkOut",
+        "type": "object"
+      },
+      "UploadChunksStatusOut": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "received": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Received",
+            "type": "array"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "received",
+          "complete"
+        ],
+        "title": "UploadChunksStatusOut",
         "type": "object"
       },
       "UploadFileOut": {
@@ -11159,6 +11258,272 @@
           {}
         ],
         "summary": "Start Upload",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest"
+        ]
+      }
+    },
+    "/api/photos/uploads/{upload_id}/chunks": {
+      "get": {
+        "description": "Статус докачки по частям: какие фрагменты уже на сервере.",
+        "operationId": "photos_upload_chunks_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "total_chunks",
+            "required": true,
+            "schema": {
+              "title": "Total Chunks",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadChunksStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Upload Chunks Status",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest"
+        ]
+      }
+    },
+    "/api/photos/uploads/{upload_id}/chunks/complete": {
+      "post": {
+        "description": "Сборка загруженных фрагментов в единый файл для дальнейшей проверки воркером.",
+        "operationId": "photos_complete_upload_chunks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteChunksIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadFileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Complete Upload Chunks",
+        "tags": [
+          "photos"
+        ],
+        "x-roles": [
+          "guest"
+        ]
+      }
+    },
+    "/api/photos/uploads/{upload_id}/chunks/{chunk_index}": {
+      "post": {
+        "description": "Загрузка одного фрагмента файла (докачка для медленной или нестабильной связи).",
+        "operationId": "photos_upload_file_chunk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_index",
+            "required": true,
+            "schema": {
+              "title": "Chunk Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Draft"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_photos_upload_file_chunk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadChunkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "validation_failed или бизнес-отказ"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ошибка (единый формат)"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Upload File Chunk",
         "tags": [
           "photos"
         ],

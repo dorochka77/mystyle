@@ -1,7 +1,7 @@
 "use client";
 import { ErrorText } from "@/shared/ui/ErrorText";
 /* eslint-disable @next/next/no-img-element -- private normalized source, cookie authorized */
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { uploadPhoto, precheck, readPicked, ACCEPTED_TYPES } from "@/features/order/photos";
 import { compressPhoto } from "@/features/order/compress";
 import type { PhotoVariable } from "@/features/order/product-fields";
@@ -28,32 +28,44 @@ export function PhotoFieldInput({
   const orderId = `${id}-order`;
   const errorId = `${id}-error`;
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => () => uploadAbortRef.current?.abort(), []);
   async function add(files: File[], replace = false) {
-    if (!files.length || busy || disabled) return;
+    if (!files.length || busyRef.current || busy || disabled) return;
     if (!replace && files.length + value.length > field.count)
       return setError(`Можно добавить ещё ${field.count - value.length} фото. Всего нужно ${field.count}.`);
     const problem = files.map(precheck).find(Boolean);
     if (problem) return setError(problem);
     // Читаем файлы в память сразу, пока выбор ещё жив: позже Safari может их не отдать.
     const picked = readPicked(files);
+    busyRef.current = true;
+    uploadAbortRef.current?.abort();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
     setBusy(true);
     onBusy?.(true);
     setError(null);
-    const copies = await picked;
-    const next = replace ? [] : [...value];
-    if (!copies.ok) setError(copies.message);
-    for (const file of copies.ok ? copies.files : []) {
-      const result = await uploadPhoto(await compressPhoto(file));
-      if (!result.ok) {
-        setError(result.message);
-        break;
+    try {
+      const copies = await picked;
+      const next = replace ? [] : [...value];
+      if (!copies.ok) setError(copies.message);
+      for (const file of copies.ok ? copies.files : []) {
+        const result = await uploadPhoto(await compressPhoto(file), { signal: controller.signal });
+        if (!result.ok) {
+          setError(result.message);
+          break;
+        }
+        next.push(result.photo.id);
       }
-      next.push(result.photo.id);
+      if (!replace || next.length) onChange(next);
+    } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+      busyRef.current = false;
+      setBusy(false);
+      onBusy?.(false);
     }
-    if (!replace || next.length) onChange(next);
-    setBusy(false);
-    onBusy?.(false);
   }
   function move(index: number, step: number) {
     const next = [...value];

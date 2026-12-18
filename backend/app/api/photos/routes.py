@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.auth.deps import UserId, set_cookie
 from app.api.deps import SettingsDep, get_photo_processor, get_photo_repo, get_storage
-from app.api.limits import PHOTO_UPLOAD, PHOTO_UPLOAD_FALLBACK
+from app.api.limits import PHOTO_UPLOAD, PHOTO_UPLOAD_CHUNK, PHOTO_UPLOAD_FALLBACK
 from app.api.photos.media import redirect_to
 from app.application.funnel import service as funnel
 from app.application.photos.ports import PhotoRepo
@@ -23,7 +23,15 @@ from app.application.photos.service import (
     submit_upload,
 )
 from app.application.photos.storage import ObjectStorage
-from app.application.photos.uploads import UploadFormOut, new_upload_form, store_upload
+from app.application.photos.uploads import (
+    MAX_CHUNK_BYTES,
+    UploadFormOut,
+    assemble_upload_chunks,
+    new_upload_form,
+    received_upload_chunks,
+    store_upload,
+    store_upload_chunk,
+)
 from app.domain.errors import AppError, NotFoundError
 from app.domain.photos.drafts import DRAFT_COOKIE, DRAFT_COOKIE_MAX_AGE, draft_token
 from app.domain.photos.entities import Photo
@@ -179,6 +187,91 @@ def upload_file_fallback(
     )
     store_upload(storage, upload_id, data, file.content_type)
     return UploadFileOut(upload_id=upload_id)
+
+
+class UploadChunkOut(BaseModel):
+    upload_id: uuid.UUID
+    chunk_index: int
+    total_chunks: int
+
+
+class UploadChunksStatusOut(BaseModel):
+    upload_id: uuid.UUID
+    received: list[int]
+    complete: bool
+
+
+class CompleteChunksIn(BaseModel):
+    total_chunks: int
+    content_type: str | None = None
+    reason: str = ""
+
+
+@router.get("/photos/uploads/{upload_id}/chunks")
+def upload_chunks_status(
+    upload_id: uuid.UUID,
+    total_chunks: int,
+    storage: Storage,
+    draft: DraftCookie = None,
+) -> UploadChunksStatusOut:
+    """Статус докачки по частям: какие фрагменты уже на сервере."""
+    if not draft:
+        raise NotFoundError("photo_upload_missing")
+    received = received_upload_chunks(storage, upload_id, total_chunks)
+    return UploadChunksStatusOut(
+        upload_id=upload_id,
+        received=received,
+        complete=len(received) == total_chunks,
+    )
+
+
+@router.post(
+    "/photos/uploads/{upload_id}/chunks/complete",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PHOTO_UPLOAD_FALLBACK)],
+)
+def complete_upload_chunks(
+    upload_id: uuid.UUID,
+    body: CompleteChunksIn,
+    storage: Storage,
+    draft: DraftCookie = None,
+) -> UploadFileOut:
+    """Сборка загруженных фрагментов в единый файл для дальнейшей проверки воркером."""
+    if not draft:
+        raise NotFoundError("photo_upload_missing")
+    log.warning(
+        "photo chunked upload complete upload_id=%s chunks=%s reason=%s",
+        upload_id,
+        body.total_chunks,
+        body.reason[:80].replace("\n", " "),
+    )
+    assemble_upload_chunks(storage, upload_id, body.total_chunks, body.content_type)
+    return UploadFileOut(upload_id=upload_id)
+
+
+@router.post(
+    "/photos/uploads/{upload_id}/chunks/{chunk_index}",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PHOTO_UPLOAD_CHUNK)],
+)
+def upload_file_chunk(
+    upload_id: uuid.UUID,
+    chunk_index: int,
+    storage: Storage,
+    file: Annotated[UploadFile, File()],
+    total_chunks: Annotated[int, Form()],
+    draft: DraftCookie = None,
+) -> UploadChunkOut:
+    """Загрузка одного фрагмента файла (докачка для медленной или нестабильной связи)."""
+    if not draft:
+        raise NotFoundError("photo_upload_missing")
+    data = file.file.read(MAX_CHUNK_BYTES + 1)
+    store_upload_chunk(storage, upload_id, chunk_index, total_chunks, data)
+    return UploadChunkOut(
+        upload_id=upload_id,
+        chunk_index=chunk_index,
+        total_chunks=total_chunks,
+    )
 
 
 @router.post("/photos", status_code=status.HTTP_201_CREATED)

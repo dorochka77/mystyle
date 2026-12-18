@@ -1271,6 +1271,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/photos/uploads/{upload_id}/chunks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upload Chunks Status
+         * @description Статус докачки по частям: какие фрагменты уже на сервере.
+         */
+        get: operations["photos_upload_chunks_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/uploads/{upload_id}/chunks/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Upload Chunks
+         * @description Сборка загруженных фрагментов в единый файл для дальнейшей проверки воркером.
+         */
+        post: operations["photos_complete_upload_chunks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/uploads/{upload_id}/chunks/{chunk_index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File Chunk
+         * @description Загрузка одного фрагмента файла (докачка для медленной или нестабильной связи).
+         */
+        post: operations["photos_upload_file_chunk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/photos/uploads/{upload_id}/file": {
         parameters: {
             query?: never;
@@ -1580,6 +1640,13 @@ export interface components {
              */
             SignatureValue: string;
         };
+        /** Body_photos_upload_file_chunk */
+        Body_photos_upload_file_chunk: {
+            /** File */
+            file: string;
+            /** Total Chunks */
+            total_chunks: number;
+        };
         /** Body_photos_upload_file_fallback */
         Body_photos_upload_file_fallback: {
             /** File */
@@ -1728,6 +1795,18 @@ export interface components {
         ColorsIn: {
             /** Look */
             look: string;
+        };
+        /** CompleteChunksIn */
+        CompleteChunksIn: {
+            /** Content Type */
+            content_type?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Total Chunks */
+            total_chunks: number;
         };
         /** ContractIn */
         ContractIn: {
@@ -3184,6 +3263,30 @@ export interface components {
              * @enum {string}
              */
             type: "text";
+        };
+        /** UploadChunkOut */
+        UploadChunkOut: {
+            /** Chunk Index */
+            chunk_index: number;
+            /** Total Chunks */
+            total_chunks: number;
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+        };
+        /** UploadChunksStatusOut */
+        UploadChunksStatusOut: {
+            /** Complete */
+            complete: boolean;
+            /** Received */
+            received: number[];
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
         };
         /** UploadFileOut */
         UploadFileOut: {
@@ -6789,6 +6892,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadFormOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_upload_chunks_status: {
+        parameters: {
+            query: {
+                total_chunks: number;
+            };
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadChunksStatusOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_complete_upload_chunks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteChunksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadFileOut"];
+                };
+            };
+            /** @description validation_failed или бизнес-отказ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Ошибка (единый формат) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    photos_upload_file_chunk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                chunk_index: number;
+            };
+            cookie?: {
+                vg_draft?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_photos_upload_file_chunk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadChunkOut"];
                 };
             };
             /** @description validation_failed или бизнес-отказ */

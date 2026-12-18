@@ -1,5 +1,6 @@
 """Загрузка файла браузером прямо в S3: подписанная форма и забор файла сервером."""
 
+import contextlib
 import uuid
 
 from pydantic import BaseModel
@@ -8,9 +9,17 @@ from app.application.photos.storage import ObjectNotFoundError, ObjectStorage
 from app.domain.errors import RejectedError, TooLargeError
 from app.domain.photos.validation import MAX_UPLOAD_BYTES, PhotoError, PhotoRejectedError
 
+CHUNK_SIZE_BYTES = 256 * 1024
+MAX_CHUNK_BYTES = 1024 * 1024
+MAX_UPLOAD_CHUNKS = 128
+
 
 def upload_key(upload_id: uuid.UUID) -> str:
     return f"uploads/{upload_id}"
+
+
+def chunk_key(upload_id: uuid.UUID, chunk_index: int) -> str:
+    return f"uploads/{upload_id}.part.{chunk_index:04d}"
 
 
 class UploadFormOut(BaseModel):
@@ -45,6 +54,72 @@ def store_upload(
     if storage.exists(key):
         return
     storage.put(key, data, (content_type or "application/octet-stream")[:100])
+
+
+def _validate_chunk_bounds(total_chunks: int, chunk_index: int | None = None) -> None:
+    if total_chunks < 1 or total_chunks > MAX_UPLOAD_CHUNKS:
+        raise RejectedError("photo_chunk_invalid")
+    if chunk_index is not None and (chunk_index < 0 or chunk_index >= total_chunks):
+        raise RejectedError("photo_chunk_invalid")
+
+
+def store_upload_chunk(
+    storage: ObjectStorage,
+    upload_id: uuid.UUID,
+    chunk_index: int,
+    total_chunks: int,
+    data: bytes,
+) -> None:
+    """Сохраняет один фрагмент файла для докачки на медленной или нестабильной связи."""
+    _validate_chunk_bounds(total_chunks, chunk_index)
+    if not data:
+        raise RejectedError(PhotoError.EMPTY.value)
+    if len(data) > MAX_CHUNK_BYTES:
+        raise TooLargeError(PhotoError.TOO_BIG_FILE.value)
+    if storage.exists(upload_key(upload_id)):
+        return
+    storage.put(chunk_key(upload_id, chunk_index), data, "application/octet-stream")
+
+
+def received_upload_chunks(
+    storage: ObjectStorage, upload_id: uuid.UUID, total_chunks: int
+) -> list[int]:
+    """Возвращает индексы уже загруженных фрагментов, чтобы клиент мог продолжить с места обрыва."""
+    _validate_chunk_bounds(total_chunks)
+    if storage.exists(upload_key(upload_id)):
+        return list(range(total_chunks))
+    return [i for i in range(total_chunks) if storage.exists(chunk_key(upload_id, i))]
+
+
+def _cleanup_chunks(storage: ObjectStorage, upload_id: uuid.UUID, total_chunks: int) -> None:
+    for i in range(total_chunks):
+        with contextlib.suppress(ObjectNotFoundError):
+            storage.delete(chunk_key(upload_id, i))
+
+
+def assemble_upload_chunks(
+    storage: ObjectStorage,
+    upload_id: uuid.UUID,
+    total_chunks: int,
+    content_type: str | None,
+) -> None:
+    """Собирает все фрагменты в единый файл uploads/{upload_id} и удаляет временные части."""
+    _validate_chunk_bounds(total_chunks)
+    if storage.exists(upload_key(upload_id)):
+        _cleanup_chunks(storage, upload_id, total_chunks)
+        return
+    buf = bytearray()
+    for i in range(total_chunks):
+        try:
+            part = storage.get(chunk_key(upload_id, i))
+        except ObjectNotFoundError as e:
+            raise RejectedError("photo_chunks_incomplete") from e
+        buf.extend(part)
+        if len(buf) > MAX_UPLOAD_BYTES:
+            _cleanup_chunks(storage, upload_id, total_chunks)
+            raise TooLargeError(PhotoError.TOO_BIG_FILE.value)
+    store_upload(storage, upload_id, bytes(buf), content_type)
+    _cleanup_chunks(storage, upload_id, total_chunks)
 
 
 def take_upload(storage: ObjectStorage, upload_id: uuid.UUID) -> bytes:
