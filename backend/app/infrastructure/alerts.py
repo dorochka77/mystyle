@@ -13,7 +13,7 @@ import uuid
 from datetime import UTC, datetime
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 log = logging.getLogger(__name__)
@@ -142,13 +142,11 @@ def daily_funnel_summary_text(
     day = funnel.moscow_day(now)
     st = funnel.stats(session, "today", now=now)
 
+    limit_reason_expr = func.coalesce(FreePreview.limit_reason, literal_column("'unknown'"))
     limit_rows = session.execute(
-        select(
-            func.coalesce(FreePreview.limit_reason, "unknown"),
-            func.count(),
-        )
+        select(limit_reason_expr, func.count())
         .where(FreePreview.day == day, FreePreview.status == "limited")
-        .group_by(func.coalesce(FreePreview.limit_reason, "unknown"))
+        .group_by(limit_reason_expr)
     ).all()
     if limit_rows:
         limits_detail = ", ".join(
@@ -172,7 +170,10 @@ def daily_funnel_summary_text(
     return "\n".join(
         [
             f"📊 Сводка за {day} (МСК)",
-            f"Сайт: {st.site} · Загрузка: {st.upload_page} · Фото: {st.uploaded} (отказов: {st.photo_rejected})",
+            (
+                f"Сайт: {st.site} · Загрузка: {st.upload_page}"
+                f" · Фото: {st.uploaded} (отказов: {st.photo_rejected})"
+            ),
             f"Мини-разборы: запущено {st.free_preview_started}, готово {st.free_preview_ready}",
             f"Отказы по лимитам: {st.free_preview_limited} ({limits_detail})",
             f"С пробы к оплате: {st.free_preview_to_pay} · Открыли оплату: {st.pay_step_opened}",

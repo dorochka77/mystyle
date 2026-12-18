@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from typing import TypeGuard
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -145,13 +145,14 @@ def _distinct(session: Session, step: str, start: datetime | None) -> int:
 
 
 def _reasons(session: Session, step: str, start: datetime | None) -> dict[str, int]:
+    reason_expr = func.coalesce(FunnelEvent.reason, literal_column("'unknown'"))
     query = (
         select(
-            func.coalesce(FunnelEvent.reason, "unknown"),
+            reason_expr,
             func.count(func.distinct(FunnelEvent.visitor_hash)),
         )
         .where(FunnelEvent.step == step)
-        .group_by(func.coalesce(FunnelEvent.reason, "unknown"))
+        .group_by(reason_expr)
     )
     if start is not None:
         query = query.where(FunnelEvent.created_at >= start)

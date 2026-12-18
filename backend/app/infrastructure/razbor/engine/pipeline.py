@@ -365,15 +365,16 @@ def call_llm(path, prompt, model=CHEAP_MODEL, temperature=0.2):
         "temperature": temperature,
         "response_format": {"type": "json_object"},
     }
-    r = httpx.post(
-        "https://routerai.ru/api/v1/chat/completions",
-        json=body,
-        headers={"Authorization": "Bearer " + KEY},
-        timeout=150,
-    )
-    j = r.json()
-    cost = (j.get("usage") or {}).get("cost", 0)
+    cost = 0
     try:
+        r = httpx.post(
+            "https://routerai.ru/api/v1/chat/completions",
+            json=body,
+            headers={"Authorization": "Bearer " + KEY},
+            timeout=150,
+        )
+        j = r.json()
+        cost = (j.get("usage") or {}).get("cost", 0)
         return json.loads(j["choices"][0]["message"]["content"]), cost
     except Exception:
         return None, cost
