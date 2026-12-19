@@ -210,3 +210,10 @@ API не гоняет байты файлов в HTTP-запросе: брауз
 `VG_DB_MAX_OVERFLOW` (по умолчанию 5+5). Postgres запускается с `max_connections=400`.
 Сумма `(процессы API + процессы воркера) × (pool_size + max_overflow)` должна быть меньше
 этого числа; при необходимости оба значения поднимают вместе, под память сервера.
+
+
+## Логи и Telegram-алерты (19.12.2026)
+
+- В `app/infrastructure/logging.py` стоит `SecretRedactionFilter` и редакция в `JsonFormatter`: фрагмент `/bot…/` в URL Telegram Bot API заменяется на `/bot[REDACTED]/`, чтобы токен бота не попадал в stdout, даже если `httpx` пишет полный URL запроса.
+- Логгеры `httpx` и `httpcore` подняты до уровня `WARNING`: обычные `HTTP Request: …` на INFO больше не печатаются.
+- Вечерняя сводка воронки (`daily_funnel_summary_text` в `alerts.py`) и группировка причин отказов (`_reasons` в `funnel/service.py`) используют одно и то же выражение `func.coalesce(..., literal_column("'unknown'"))` в `SELECT` и `GROUP BY`. Иначе PostgreSQL давал `GroupingError` из‑за разных bind-параметров у двух одинаковых на вид `coalesce`.
