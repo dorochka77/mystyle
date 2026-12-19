@@ -1,16 +1,26 @@
 import { BLOG_PAGES } from "./data/blog";
+import { BLOG_PART_2 } from "./data/blog-2";
+import { BLOG_PART_3 } from "./data/blog-3";
 import { COLORING_PAGES } from "./data/coloring";
+import { COLORING_PART_2 } from "./data/coloring-2";
 import { COMMERCIAL_PAGES } from "./data/commercial";
 import { HAIRCUTS_PART_1 } from "./data/haircuts-1";
 import { HAIRCUTS_PART_2 } from "./data/haircuts-2";
+import { HAIRCUTS_PART_3 } from "./data/haircuts-3";
+import { HAIRCUTS_PART_4 } from "./data/haircuts-4";
 import { HUB_PAGES } from "./data/hubs";
 import type { SeoPageData } from "./types";
 
 export { HUB_PAGES };
 
-export const HAIRCUT_PAGES: SeoPageData[] = [...HAIRCUTS_PART_1, ...HAIRCUTS_PART_2];
-export const ALL_COLORING_PAGES: SeoPageData[] = COLORING_PAGES;
-export const ALL_BLOG_PAGES: SeoPageData[] = BLOG_PAGES;
+export const HAIRCUT_PAGES: SeoPageData[] = [
+  ...HAIRCUTS_PART_1,
+  ...HAIRCUTS_PART_2,
+  ...HAIRCUTS_PART_3,
+  ...HAIRCUTS_PART_4,
+];
+export const ALL_COLORING_PAGES: SeoPageData[] = [...COLORING_PAGES, ...COLORING_PART_2];
+export const ALL_BLOG_PAGES: SeoPageData[] = [...BLOG_PAGES, ...BLOG_PART_2, ...BLOG_PART_3];
 export const ALL_COMMERCIAL_PAGES: SeoPageData[] = COMMERCIAL_PAGES;
 
 export const ALL_SEO_PAGES: SeoPageData[] = [
