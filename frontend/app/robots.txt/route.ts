@@ -10,7 +10,6 @@ const ROBOTS_TXT = [
   "Disallow: /orders/",
   "Disallow: /login",
   "Disallow: /api/",
-  "Disallow: /s/",
   "Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&ref&promo",
   "",
   `Host: ${SITE_URL}`,

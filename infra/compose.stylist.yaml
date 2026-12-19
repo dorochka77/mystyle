@@ -6,7 +6,8 @@
 name: stylist
 
 x-env: &env
-  VG_ENVIRONMENT: local
+  # Можно переключить на production через /opt/stylist/.env, когда ADMIN_PASSWORD >= 16 символов.
+  VG_ENVIRONMENT: ${VG_ENVIRONMENT:-local}
   VG_PUBLIC_URL: ${PUBLIC_URL:-https://myfacestyle.ru}
   VG_LOG_LEVEL: INFO
   VG_DATABASE_URL: postgresql+psycopg://stylist:${POSTGRES_PASSWORD}@postgres:5432/stylist

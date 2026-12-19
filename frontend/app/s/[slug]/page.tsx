@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Загрузить фото для разбора — MyFace Style",
-  robots: { index: false, follow: true },
+  robots: { index: false, follow: false },
 };
 
 export default async function ProductPage({

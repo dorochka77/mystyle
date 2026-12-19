@@ -71,6 +71,7 @@ describe("SEO Wave 1 architecture", () => {
     const text = await res.text();
     expect(text).toContain("Clean-param: utm_source&utm_medium");
     expect(text).toContain("Sitemap: https://myfacestyle.ru/sitemap.xml");
+    expect(text).not.toContain("Disallow: /s/");
 
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain("https://myfacestyle.ru/");

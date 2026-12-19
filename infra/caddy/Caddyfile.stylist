@@ -40,7 +40,7 @@ myfacestyle.ru {
 	@s3 path /stylist /stylist/*
 	handle @s3 {
 		header {
-			Access-Control-Allow-Origin "*"
+			Access-Control-Allow-Origin "https://myfacestyle.ru"
 			Access-Control-Allow-Methods "GET, PUT, POST, HEAD, OPTIONS"
 			Access-Control-Allow-Headers "*"
 			Access-Control-Expose-Headers "ETag"
@@ -72,7 +72,7 @@ myfacestyle.ru {
 # Прямой доступ к хранилищу по IP:9000 (старые подписанные ссылки).
 :9000 {
 	header {
-		Access-Control-Allow-Origin "*"
+		Access-Control-Allow-Origin "https://myfacestyle.ru"
 		Access-Control-Allow-Methods "GET, PUT, POST, HEAD, OPTIONS"
 		Access-Control-Allow-Headers "*"
 		Access-Control-Expose-Headers "ETag"
