@@ -175,3 +175,21 @@ def test_call_llm_handles_malformed_json_response(
     data, cost = pipeline.call_llm(str(img_path), "prompt")
     assert data is None
     assert cost == 0
+
+
+def test_safe_alert_wait_true_waits_for_send(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    finished: list[str] = []
+    import app.infrastructure.config as config
+
+    monkeypatch.setattr(config, "get_settings", lambda: _S("t0k", "42"))
+
+    def slow_post(url: str, json: dict[str, object], timeout: float) -> httpx.Response:
+        time.sleep(0.05)
+        finished.append(str(json["text"]))
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(alerts.httpx, "post", slow_post)
+    alerts.safe_alert("✨ Готов бесплатный мини-разбор", wait=True)
+    assert finished == ["✨ Готов бесплатный мини-разбор"]

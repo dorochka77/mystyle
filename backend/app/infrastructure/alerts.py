@@ -120,10 +120,14 @@ def client_email(user_id: uuid.UUID | None) -> str:
 
 
 def safe_alert(
-    text: str, *, dedupe: str | None = None, cooldown: int = COOLDOWN_SECONDS
+    text: str,
+    *,
+    dedupe: str | None = None,
+    cooldown: int = COOLDOWN_SECONDS,
+    wait: bool = False,
 ) -> None:
     try:
-        alert(text, dedupe=dedupe, cooldown=cooldown)
+        alert(text, dedupe=dedupe, cooldown=cooldown, wait=wait)
     except Exception:
         log.warning("telegram alert skipped", exc_info=True)
 

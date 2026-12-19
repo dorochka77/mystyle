@@ -456,6 +456,7 @@ def execute_preview(
                     "⚠️ Сбой рисования образа в бесплатном мини-разборе (текст сохранён)\n"
                     "Код: draw_failed",
                     dedupe="free_preview_failed",
+                    wait=True,
                 )
                 return True
 
@@ -472,7 +473,8 @@ def execute_preview(
             f"✨ Готов бесплатный мини-разбор\n"
             f"Форма лица: {face_name}\n"
             f"Цветотип: {color_name}\n"
-            f"Стоимость: ~{cost_rub:.1f} ₽"
+            f"Стоимость: ~{cost_rub:.1f} ₽",
+            wait=True,
         )
         return True
     except Exception:
@@ -488,6 +490,7 @@ def execute_preview(
         safe_alert(
             "⚠️ Сбой генерации бесплатного мини-разбора\nКод: preview_failed",
             dedupe="free_preview_failed",
+            wait=True,
         )
         return False
 

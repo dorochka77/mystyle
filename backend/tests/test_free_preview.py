@@ -303,12 +303,16 @@ def test_free_preview_alerts_and_daily_summary(
     from app.infrastructure import alerts as alerts_mod
     from app.infrastructure.celery_app import celery_app
 
-    sent: list[tuple[str, str | None, int]] = []
+    sent: list[tuple[str, str | None, int, bool]] = []
 
     def fake_safe_alert(
-        text: str, *, dedupe: str | None = None, cooldown: int = alerts_mod.COOLDOWN_SECONDS
+        text: str,
+        *,
+        dedupe: str | None = None,
+        cooldown: int = alerts_mod.COOLDOWN_SECONDS,
+        wait: bool = False,
     ) -> None:
-        sent.append((text, dedupe, cooldown))
+        sent.append((text, dedupe, cooldown, wait))
 
     monkeypatch.setattr(fp, "safe_alert", fake_safe_alert)
 
@@ -373,7 +377,10 @@ def test_free_preview_alerts_and_daily_summary(
         now=now,
     )
     assert ok is True
-    assert any("Готов бесплатный мини-разбор" in m and "Овальная" in m for m, _, _ in sent)
+    assert any(
+        "Готов бесплатный мини-разбор" in m and "Овальная" in m and w is True
+        for m, _, _, w in sent
+    )
 
     # 3. Исчерпание дневного лимита шлёт мгновенный алерт с cooldown=86400.
     photo2 = make_photo("tok-b")
@@ -390,7 +397,7 @@ def test_free_preview_alerts_and_daily_summary(
     assert should_run is False
     assert row2.limit_reason == fp.LIMIT_DAILY_BUDGET
     assert any(
-        "Дневной лимит бесплатных проб" in m and cd == 86400 for m, _, cd in sent
+        "Дневной лимит бесплатных проб" in m and cd == 86400 for m, _, cd, _ in sent
     )
 
     # 4. Вечерняя сводка собирает цифры и причины лимитов.

@@ -461,6 +461,7 @@ def process_razbor(report_id: str) -> bool:
                 f"⚠️ Разбор споткнулся, воркер попробует ещё раз\nОтчёт {rid}\n"
                 f"Код: {type(exc).__name__}",
                 dedupe=f"razbor_crash:{rid}",
+                wait=True,
             )
             raise
         finally:
@@ -521,6 +522,7 @@ def draw_razbor_colors(report_id: str) -> bool:
             safe_alert(
                 f"⚠️ Доплата «в других цветах» не дорисовалась, нужен возврат 99 ₽\nЗаказ {oid}",
                 dedupe=f"razbor_colors_failed:{oid}",
+                wait=True,
             )
     return True
 

@@ -169,12 +169,14 @@ def _fail(session: Repository, deps: Deps, r: OrderReport, order: Order, error: 
             f"Заказ {order.id}\nКлиент: {client_email(order.user_id)}\n"
             "Автоматических повторов больше не будет, чтобы не платить за генерацию по кругу. "
             "Проверь память worker-razbor, потом реши: повтор вручную или возврат.\n"
-            f"Код: {error[:300]}"
+            f"Код: {error[:300]}",
+            wait=True,
         )
     else:
         safe_alert(
             f"❌ Разбор упал после оплаты, нужен возврат или повтор\nЗаказ {order.id}\n"
-            f"Клиент: {client_email(order.user_id)}\nКод: {error[:300]}"
+            f"Клиент: {client_email(order.user_id)}\nКод: {error[:300]}",
+            wait=True,
         )
     # Исходное фото убираем и при неудаче: иначе оно ждёт фоновую уборку.
     _cleanup(deps, order)
@@ -424,7 +426,8 @@ def process_report(session: Repository, deps: Deps, report_id: uuid.UUID) -> Non
 
             safe_alert(
                 f"⚠️ Разбор готов, но письмо с PDF не ушло\nЗаказ {order.id}\n"
-                f"Клиент: {client_email(order.user_id)}\nКод: mail_failed"
+                f"Клиент: {client_email(order.user_id)}\nКод: mail_failed",
+                wait=True,
             )
 
 
@@ -721,7 +724,8 @@ def _notify_colors(deps: Deps, order: Order) -> None:
 
         safe_alert(
             f"⚠️ Набор оттенков готов, но письмо с PDF не ушло\nЗаказ {order.id}\n"
-            f"Клиент: {client_email(order.user_id)}\nКод: colors_mail_failed"
+            f"Клиент: {client_email(order.user_id)}\nКод: colors_mail_failed",
+            wait=True,
         )
 
 
