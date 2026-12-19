@@ -40,10 +40,14 @@ class ReceiptsReadiness:
         if not is_filled(settings.npd_password):
             formation_missing.append(NPD_PASSWORD_KEY)
         delivery_missing: list[str] = []
-        if not is_filled(settings.smtp_user):
-            delivery_missing.append(SMTP_USER_KEY)
-        if not is_filled(settings.smtp_password):
-            delivery_missing.append(SMTP_PASSWORD_KEY)
+        postbox_ready = is_filled(settings.postbox_access_key_id) and is_filled(
+            settings.postbox_secret_access_key
+        )
+        if not postbox_ready:
+            if not is_filled(settings.smtp_user):
+                delivery_missing.append(SMTP_USER_KEY)
+            if not is_filled(settings.smtp_password):
+                delivery_missing.append(SMTP_PASSWORD_KEY)
         return cls(
             formation_ready=not formation_missing,
             delivery_ready=not delivery_missing,

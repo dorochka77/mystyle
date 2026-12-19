@@ -61,6 +61,11 @@ class AppConfig(BaseModel):
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
     mail_from: str = "MyFace Style <noreply@myfacestyle.ru>"
+    # Яндекс Cloud Postbox HTTPS API (AWS SES v2, порт 443). Работает, даже если хостер режет SMTP.
+    postbox_endpoint_url: str = "https://postbox.cloud.yandex.net"
+    postbox_region: str = "ru-central1"
+    postbox_access_key_id: str | None = None
+    postbox_secret_access_key: SecretStr | None = None
 
     # Уведомления владельцу в Telegram: новые оплаты и сбои. Без токена молчат.
     telegram_bot_token: SecretStr | None = None

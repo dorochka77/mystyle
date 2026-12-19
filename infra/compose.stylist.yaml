@@ -41,6 +41,10 @@ x-env: &env
   VG_SMTP_USER: ${SMTP_USER:-}
   VG_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   VG_MAIL_FROM: ${MAIL_FROM:-MyFace Style <noreply@myfacestyle.ru>}
+  VG_POSTBOX_ENDPOINT_URL: ${POSTBOX_ENDPOINT_URL:-${VG_POSTBOX_ENDPOINT_URL:-https://postbox.cloud.yandex.net}}
+  VG_POSTBOX_REGION: ${POSTBOX_REGION:-${VG_POSTBOX_REGION:-ru-central1}}
+  VG_POSTBOX_ACCESS_KEY_ID: ${POSTBOX_ACCESS_KEY_ID:-${VG_POSTBOX_ACCESS_KEY_ID:-}}
+  VG_POSTBOX_SECRET_ACCESS_KEY: ${POSTBOX_SECRET_ACCESS_KEY:-${VG_POSTBOX_SECRET_ACCESS_KEY:-}}
 
 # Логи контейнеров не копятся бесконечно: по 10 МБ, три файла на сервис.
 x-logging: &logging
