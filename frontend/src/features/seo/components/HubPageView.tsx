@@ -186,6 +186,12 @@ export function HubPageView({
             <span className="inline-flex items-center rounded-media border-control border-ink bg-card px-3.5 py-2 text-caption font-extrabold shadow-pop-sm">
               Полный разбор — 200 ₽
             </span>
+            <a
+              href="/kak-ustroen-razbor"
+              className="inline-flex min-h-11 items-center text-body font-bold underline underline-offset-4"
+            >
+              Как устроен разбор →
+            </a>
           </div>
           <p className="mt-3 text-caption font-semibold text-muted">
             Работает прямо в браузере — ничего скачивать не нужно.

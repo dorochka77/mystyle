@@ -22,6 +22,7 @@ export const FOOTER_SEO_LINKS = [
   ["/blog", "Блог и гиды"],
   ["/podbor-strizhki-po-foto", "Подбор стрижки по фото"],
   ["/primerka-cveta-volos", "Примерка цвета волос"],
+  ["/kak-ustroen-razbor", "Как устроен разбор"],
 ] as const;
 
 export const DOCS = [
