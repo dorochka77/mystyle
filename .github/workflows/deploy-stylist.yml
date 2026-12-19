@@ -28,7 +28,7 @@ jobs:
       - name: Системные библиотеки для OpenCV / WeasyPrint
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+          sudo apt-get install -y --no-install-recommends ffmpeg libgl1 libegl1 libgles2 libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
       - name: Установить uv и Python 3.13
         uses: astral-sh/setup-uv@v5
         with:
