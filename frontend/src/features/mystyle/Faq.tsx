@@ -1,4 +1,10 @@
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/shared/seo";
+import {
+  JsonLd,
+  buildFaqSchema,
+  buildOrganizationSchema,
+  buildServiceSchema,
+  buildWebSiteSchema,
+} from "@/shared/seo/JsonLd";
 
 export const FAQ = [
   [
@@ -47,38 +53,10 @@ export function Faq() {
 
 export function StructuredData() {
   const data = [
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: SITE_NAME,
-      url: SITE_URL,
-      inLanguage: "ru",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "Service",
-      name: "Разбор лица и стиля по фото",
-      serviceType: "Подбор стрижки, окрашивания и цветотипа по фотографии",
-      description: SITE_DESCRIPTION,
-      url: SITE_URL,
-      provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
-      areaServed: "RU",
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQ.map(([q, a]) => ({
-        "@type": "Question",
-        name: q,
-        acceptedAnswer: { "@type": "Answer", text: a },
-      })),
-    },
+    buildOrganizationSchema(),
+    buildWebSiteSchema(),
+    buildServiceSchema(),
+    buildFaqSchema(FAQ.map(([q, a]) => ({ q, a }))),
   ];
-  return (
-    <script
-      type="application/ld+json"
-      // JSON собирается из наших констант, пользовательского ввода тут нет.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
-    />
-  );
+  return <JsonLd data={data} />;
 }

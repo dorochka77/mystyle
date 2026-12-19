@@ -7,12 +7,24 @@ import { RefBeacon } from "@/features/analytics/RefBeacon";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/shared/seo";
 import "./globals.css";
 
+const yandexVerification = process.env.NEXT_PUBLIC_YANDEX_VERIFICATION;
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION;
+
+const verification: Metadata["verification"] =
+  yandexVerification || googleVerification
+    ? {
+        ...(yandexVerification ? { yandex: yandexVerification } : {}),
+        ...(googleVerification ? { google: googleVerification } : {}),
+      }
+    : undefined;
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   alternates: { canonical: "/" },
+  ...(verification ? { verification } : {}),
   openGraph: {
     type: "website",
     locale: "ru_RU",
