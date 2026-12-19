@@ -6296,6 +6296,7 @@ export interface operations {
                 vg_draft?: string | null;
                 vg_share?: string | null;
                 vg_ref?: string | null;
+                vg_vid?: string | null;
                 vg_session?: string | null;
             };
         };
@@ -6613,6 +6614,7 @@ export interface operations {
             cookie?: {
                 vg_draft?: string | null;
                 vg_share?: string | null;
+                vg_vid?: string | null;
                 vg_session?: string | null;
             };
         };

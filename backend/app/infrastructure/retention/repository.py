@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import delete, exists, func, null, or_, select, update
 
 from app.domain.generation.entities import OrderVideo as OrderVideoRecord
 from app.domain.generation.entities import TemplateRun as TemplateRunRecord
@@ -68,9 +68,17 @@ class SqlRepository(SqlPhotoSources):
         res = self.session.execute(
             update(FreePreview)
             .where(FreePreview.face_embedding.is_not(None))
-            .values(face_embedding=None)
+            .values(face_embedding=null())
         )
         return int(res.rowcount or 0)
+
+    def clear_free_preview_data(self, preview_id: uuid.UUID) -> None:
+        """Очищает S3-ключ, текст и вектор лица реальным SQL NULL."""
+        self.session.execute(
+            update(FreePreview)
+            .where(FreePreview.id == preview_id)
+            .values(image_key=None, report=null(), face_embedding=null())
+        )
 
     def orders_for_photo(self, identifier: uuid.UUID) -> list[OrderRecord]:
         return list(

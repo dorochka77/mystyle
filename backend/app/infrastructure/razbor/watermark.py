@@ -1,7 +1,7 @@
 """Лёгкий полупрозрачный диагональный водяной знак для бесплатного мини-разбора (Pillow)."""
 
+import functools
 import io
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -16,6 +16,7 @@ _FONT_CANDIDATES = (
 )
 
 
+@functools.lru_cache(maxsize=16)
 def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     for path in _FONT_CANDIDATES:
         if path.is_file():
@@ -26,38 +27,42 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
+@functools.lru_cache(maxsize=32)
+def _rotated_stamp(text: str, font_size: int) -> Image.Image:
+    """Рендерит и поворачивает один компактный штамп текста, кэшируя его между задачами."""
+    font = _load_font(font_size)
+    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
+    bbox = probe.textbbox((0, 0), text, font=font)
+    tw = max(1, bbox[2] - bbox[0])
+    th = max(1, bbox[3] - bbox[1])
+    pad = 8
+    stamp = Image.new("RGBA", (tw + pad * 2, th + pad * 2), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(stamp)
+    ox, oy = pad - bbox[0], pad - bbox[1]
+    draw.text((ox + 2, oy + 2), text, font=font, fill=(26, 10, 20, 40))
+    draw.text((ox, oy), text, font=font, fill=(255, 255, 255, 62))
+    return stamp.rotate(24, resample=Image.Resampling.BICUBIC, expand=True)
+
+
 def apply_preview_watermark(jpeg: bytes, text: str = DEFAULT_TEXT) -> bytes:
     """Накладывает 3 редких диагональных штриха с прозрачностью ~24%.
 
     Лицо и стрижка хорошо читаются, но изображение отмечено как превью.
     """
     with Image.open(io.BytesIO(jpeg)) as src:
-        base_img = src.convert("RGBA")
+        base_img = src.convert("RGB")
     w, h = base_img.size
     font_size = max(22, min(48, round(min(w, h) * 0.052)))
-    font = _load_font(font_size)
-
-    diag = int(math.ceil(math.hypot(w, h))) + 40
-    overlay = Image.new("RGBA", (diag, diag), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(overlay)
-
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw = max(1, bbox[2] - bbox[0])
+    stamp = _rotated_stamp(text, font_size)
+    sw, sh = stamp.size
+    shift = round(min(w, h) * 0.06)
 
     # 3 редких диагональных штриха, прозрачность ~24% (62/255).
-    for idx, frac in enumerate((0.30, 0.52, 0.74)):
-        y = int(diag * frac)
-        shift = round(min(w, h) * 0.05)
-        x = (diag - tw) // 2 + (shift if idx % 2 == 1 else -shift)
-        draw.text((x + 2, y + 2), text, font=font, fill=(26, 10, 20, 40))
-        draw.text((x, y), text, font=font, fill=(255, 255, 255, 62))
+    for idx, frac in enumerate((0.26, 0.50, 0.74)):
+        cx = w // 2 + (shift if idx % 2 == 1 else -shift)
+        cy = int(h * frac)
+        base_img.paste(stamp, (cx - sw // 2, cy - sh // 2), stamp)
 
-    rotated = overlay.rotate(24, resample=Image.Resampling.BICUBIC, expand=False)
-    left = (diag - w) // 2
-    top = (diag - h) // 2
-    cropped = rotated.crop((left, top, left + w, top + h))
-
-    combined = Image.alpha_composite(base_img, cropped).convert("RGB")
     out = io.BytesIO()
-    combined.save(out, format="JPEG", quality=90, optimize=True)
+    base_img.save(out, format="JPEG", quality=90, optimize=True)
     return out.getvalue()

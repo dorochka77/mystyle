@@ -249,9 +249,7 @@ def purge_free_previews(
         for preview in previews:
             if preview.image_key:
                 delete_object(preview.image_key)
-                preview.image_key = None
-            preview.report = None
-            preview.face_embedding = None
+            session.clear_free_preview_data(preview.id)
             done += 1
         session.commit()
     return done

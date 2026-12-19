@@ -1121,6 +1121,7 @@
               "site",
               "upload_page",
               "pay_step_opened",
+              "pay_button_clicked",
               "free_preview_to_pay"
             ],
             "title": "Step",
@@ -1163,13 +1164,38 @@
             "title": "Not Uploaded",
             "type": "integer"
           },
+          "order_created": {
+            "default": 0,
+            "title": "Order Created",
+            "type": "integer"
+          },
           "paid_users": {
             "title": "Paid Users",
+            "type": "integer"
+          },
+          "paid_users_period": {
+            "default": 0,
+            "title": "Paid Users Period",
+            "type": "integer"
+          },
+          "pay_button_clicked": {
+            "default": 0,
+            "title": "Pay Button Clicked",
             "type": "integer"
           },
           "pay_step_opened": {
             "default": 0,
             "title": "Pay Step Opened",
+            "type": "integer"
+          },
+          "payment_url_issued": {
+            "default": 0,
+            "title": "Payment Url Issued",
+            "type": "integer"
+          },
+          "pdf_downloaded": {
+            "default": 0,
+            "title": "Pdf Downloaded",
             "type": "integer"
           },
           "photo_reject_reasons": {
@@ -9857,6 +9883,22 @@
           },
           {
             "in": "cookie",
+            "name": "vg_vid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Vid"
+            }
+          },
+          {
+            "in": "cookie",
             "name": "vg_session",
             "required": false,
             "schema": {
@@ -10675,6 +10717,22 @@
                 }
               ],
               "title": "Vg Share"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "vg_vid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vg Vid"
             }
           },
           {

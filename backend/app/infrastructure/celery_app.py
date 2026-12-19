@@ -1,5 +1,6 @@
 """Celery worker. Задачи подтверждаются после выполнения, чтобы пережить падение worker."""
 
+import gc
 import json
 import logging
 import os
@@ -344,7 +345,7 @@ def recover_dead_razbor(redis: Redis | None = None) -> str | None:
         repo.commit()
     dispatch_razbors([uuid.UUID(rid)], redis)
     log.warning("razbor %s: worker process died, requeued at once", rid)
-    from app.infrastructure.alerts import photo_reject_ru, safe_alert
+    from app.infrastructure.alerts import safe_alert
 
     safe_alert(
         "⚠️ Процесс разбора упал (скорее всего, не хватило памяти). "
@@ -656,6 +657,8 @@ def _alert_photo_result(upload_id: uuid.UUID) -> None:
         if photo.status == CHECKED:
             result = "фото принято"
         elif photo.reject_code:
+            from app.infrastructure.alerts import photo_reject_ru
+
             result = f"отказ: {photo_reject_ru(photo.reject_code)}"
         else:
             result = photo.status
@@ -742,8 +745,11 @@ def process_free_preview(preview_id: str) -> bool:
     with job_lock("free_preview", str(pid), timeout=240, heartbeat=30) as acquired:
         if not acquired:
             return False
-        with get_sessionmaker()() as session:
-            return run_free_preview(session, pid)
+        try:
+            with get_sessionmaker()() as session:
+                return run_free_preview(session, pid)
+        finally:
+            gc.collect()
 
 
 @celery_app.task(name="videograph.send_daily_funnel_summary")
