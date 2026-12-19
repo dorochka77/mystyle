@@ -1,6 +1,5 @@
 """Запуск бесплатного мини-разбора: локальный мок (без RouterAI) или боевой провайдер."""
 
-import logging
 import uuid
 from typing import Any
 
@@ -13,23 +12,6 @@ from app.infrastructure.config import get_settings
 from app.infrastructure.photos.s3 import get_storage
 from app.infrastructure.razbor import mock
 from app.infrastructure.razbor.watermark import apply_preview_watermark
-
-log = logging.getLogger(__name__)
-
-
-def _sface_vector(jpeg: bytes) -> list[float] | None:
-    """Извлекает 128-мерный вектор SFace. Ошибка детектора не ломает мини-разбор."""
-    try:
-        from app.infrastructure.razbor.likeness import face_vector
-
-        vec = face_vector(jpeg)
-        if vec is None:
-            return None
-        return [float(x) for x in vec.ravel().tolist()]
-    except Exception:
-        log.warning("sface vector extraction failed", exc_info=True)
-        return None
-
 
 def run_free_preview(
     session: Session,
@@ -61,7 +43,6 @@ def run_free_preview(
             storage=st,
             analyze_fn=engine.analyze,
             draw_fn=draw_with_framing,
-            face_vec_fn=_sface_vector,
             watermark_fn=apply_preview_watermark,
             settings=s,
         )
@@ -72,7 +53,6 @@ def run_free_preview(
         storage=st,
         analyze_fn=mock.preview_analyze,
         draw_fn=mock.preview_draw,
-        face_vec_fn=_sface_vector,
         watermark_fn=apply_preview_watermark,
         settings=s,
     )

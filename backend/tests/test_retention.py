@@ -7,9 +7,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.application.retention.service import purge, purge_orders, purge_razbor_results
+from app.application.retention.service import purge, purge_free_previews, purge_orders, purge_razbor_results
 from app.domain.photos.keys import frame_key
 from app.infrastructure.persistence.models import (
+    FreePreview,
     LoginChallenge,
     Order,
     OrderReport,
@@ -278,3 +279,56 @@ def test_purges_razbor_after_30_days(db: Session) -> None:
     assert running.report is not None
     # Повторный проход ничего не трогает.
     assert purge_razbor_results(RetentionRepository(db), deleted.append, NOW) == 0
+
+
+def test_purges_free_previews_after_7_days_and_clears_legacy_embeddings(db: Session) -> None:
+    p_old = photo(db, "p-old", NOW - timedelta(days=10))
+    p_fresh = photo(db, "p-fresh", NOW - timedelta(days=2))
+    old = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=p_old.id,
+        draft_token_hash="d-old",
+        visitor_hash="v-old",
+        device_hash="dev-old",
+        ip_hash="ip-old",
+        day="2026-12-10",
+        status="succeeded",
+        report={"summary": "old"},
+        image_key=f"free-previews/{uuid.uuid4()}/look_wm.jpg",
+        face_embedding=[0.1, 0.2],
+        created_at=NOW - timedelta(days=8),
+        finished_at=NOW - timedelta(days=8),
+    )
+    fresh = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=p_fresh.id,
+        draft_token_hash="d-fresh",
+        visitor_hash="v-fresh",
+        device_hash="dev-fresh",
+        ip_hash="ip-fresh",
+        day="2026-12-17",
+        status="succeeded",
+        report={"summary": "fresh"},
+        image_key=f"free-previews/{uuid.uuid4()}/look_wm.jpg",
+        face_embedding=[0.3, 0.4],
+        created_at=NOW - timedelta(days=2),
+        finished_at=NOW - timedelta(days=2),
+    )
+    db.add_all([old, fresh])
+    db.commit()
+    old_key = old.image_key
+    fresh_key = fresh.image_key
+
+    deleted: list[str] = []
+    assert purge_free_previews(RetentionRepository(db), deleted.append, NOW) == 1
+    assert deleted == [old_key]
+
+    db.refresh(old)
+    db.refresh(fresh)
+    assert (old.image_key, old.report, old.face_embedding) == (None, None, None)
+    # Свежее превью остаётся, но устаревший вектор лица очищен сразу.
+    assert fresh.image_key == fresh_key
+    assert fresh.report == {"summary": "fresh"}
+    assert fresh.face_embedding is None
+    # Повторный проход ничего не трогает.
+    assert purge_free_previews(RetentionRepository(db), deleted.append, NOW) == 0

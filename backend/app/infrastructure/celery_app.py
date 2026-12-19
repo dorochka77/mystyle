@@ -78,6 +78,7 @@ def ping() -> str:
 def purge_expired() -> list[int]:
     from app.application.retention.service import (
         purge,
+        purge_free_previews,
         purge_orders,
         purge_razbor_results,
         purge_template_runs_sources,
@@ -93,7 +94,8 @@ def purge_expired() -> list[int]:
             RetentionRepository(session), storage.delete
         )
         razbors = purge_razbor_results(RetentionRepository(session), storage.delete)
-        return [photos, codes, orders, template_run_sources, razbors]
+        previews = purge_free_previews(RetentionRepository(session), storage.delete)
+        return [photos, codes, orders, template_run_sources, razbors, previews]
 
 
 @celery_app.task(name="videograph.process_order_videos")

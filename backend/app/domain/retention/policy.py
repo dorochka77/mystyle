@@ -18,6 +18,8 @@ def video_deadline(
 UNPAID_KEEP = timedelta(days=3)
 # Готовый разбор (картинки, копия лица, PDF) доступен 30 дней с момента готовности.
 RAZBOR_KEEP = timedelta(days=30)
+# Бесплатный мини-разбор (текст и 1 образ с водяным знаком) хранится 7 дней.
+FREE_PREVIEW_KEEP = timedelta(days=7)
 
 
 def razbor_deadline(finished_at: datetime | None, created_at: datetime) -> datetime:

@@ -23,6 +23,7 @@ from app.domain.retention.policy import (
     CHALLENGE_KEEP,
     DONE,
     EXTERNAL_ACTIVE,
+    FREE_PREVIEW_KEEP,
     PURGED,
     RAZBOR_KEEP,
     UNPAID_KEEP,
@@ -228,6 +229,29 @@ def purge_razbor_results(
             report.image_keys = None
             report.report = None
             report.purged_at = now
+            done += 1
+        session.commit()
+    return done
+
+
+def purge_free_previews(
+    session: Repository, delete_object: Callable[[str], None], now: datetime | None = None
+) -> int:
+    """Стирает устаревшие векторы лиц и через FREE_PREVIEW_KEEP удаляет превью из S3 и БД."""
+    now = now or datetime.now(UTC)
+    session.clear_free_preview_embeddings()
+    session.commit()
+    done = 0
+    while True:
+        previews = session.free_previews_due(now - FREE_PREVIEW_KEEP, BATCH_SIZE)
+        if not previews:
+            break
+        for preview in previews:
+            if preview.image_key:
+                delete_object(preview.image_key)
+                preview.image_key = None
+            preview.report = None
+            preview.face_embedding = None
             done += 1
         session.commit()
     return done

@@ -2,7 +2,6 @@
 
 import hashlib
 import logging
-import math
 import secrets
 import uuid
 from collections.abc import Callable
@@ -35,10 +34,6 @@ LIMIT_DISABLED = "disabled"
 LIMIT_DEVICE = "device_limit"
 LIMIT_IP = "ip_rate_limit"
 LIMIT_DAILY_BUDGET = "daily_budget"
-LIMIT_FACE_DUPLICATE = "face_duplicate"
-
-# Сколько дней сравниваем эмбеддинги SFace на дубликат лица.
-FACE_DEDUPE_DAYS = 30
 
 # Если мини-разбор висит в queued/running дольше 5 минут — считаем его зависшим.
 STALE_PREVIEW_SECONDS = 300
@@ -64,17 +59,6 @@ def hash_value(raw: str) -> str:
 
 def preview_image_key(preview_id: uuid.UUID) -> str:
     return f"free-previews/{preview_id}/look_wm.jpg"
-
-
-def cosine_similarity(a: list[float], b: list[float]) -> float:
-    if len(a) != len(b) or not a:
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b, strict=True))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    if na == 0.0 or nb == 0.0:
-        return 0.0
-    return dot / (na * nb)
 
 
 def _record_funnel_safe(
@@ -331,31 +315,6 @@ def extract_mini_report(report: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _find_duplicate_face(
-    session: Session,
-    preview_id: uuid.UUID,
-    embedding: list[float],
-    *,
-    threshold: float,
-    now: datetime,
-) -> bool:
-    cutoff = now - timedelta(days=FACE_DEDUPE_DAYS)
-    rows = session.scalars(
-        select(FreePreview.face_embedding).where(
-            FreePreview.id != preview_id,
-            FreePreview.status == STATUS_SUCCEEDED,
-            FreePreview.face_embedding.is_not(None),
-            FreePreview.created_at >= cutoff,
-        )
-    ).all()
-    for other in rows:
-        if isinstance(other, list) and other:
-            sim = cosine_similarity(embedding, [float(v) for v in other])
-            if sim >= threshold:
-                return True
-    return False
-
-
 def execute_preview(
     session: Session,
     preview_id: uuid.UUID,
@@ -363,12 +322,11 @@ def execute_preview(
     storage: ObjectStorage,
     analyze_fn: Callable[[bytes], Analysis],
     draw_fn: Callable[[bytes, str], Drawn],
-    face_vec_fn: Callable[[bytes], list[float] | None],
     watermark_fn: Callable[[bytes], bytes],
     settings: AppConfig,
     now: datetime | None = None,
 ) -> bool:
-    """Выполнить генерацию бесплатного мини-разбора: проверка дубликата лица + анализ + 1 образ + водяной знак."""
+    """Выполнить генерацию бесплатного мини-разбора: анализ + 1 образ + водяной знак (без сравнения лиц)."""
     row = session.get(FreePreview, preview_id)
     if row is None or row.status not in (STATUS_QUEUED, STATUS_RUNNING):
         return row is not None and row.status == STATUS_SUCCEEDED
@@ -397,32 +355,6 @@ def execute_preview(
         return False
 
     try:
-        # Проверка дубликата лица по SFace ДО платных вызовов анализа и рисования.
-        vec = face_vec_fn(photo_bytes)
-        if vec is not None:
-            rounded = [round(float(v), 4) for v in vec]
-            if _find_duplicate_face(
-                session,
-                row.id,
-                rounded,
-                threshold=settings.free_preview_face_similarity,
-                now=now,
-            ):
-                row.status = STATUS_LIMITED
-                row.limit_reason = LIMIT_FACE_DUPLICATE
-                row.cost_kopecks = 0
-                row.finished_at = now
-                session.commit()
-                _record_funnel_safe(
-                    session,
-                    row.visitor_hash,
-                    funnel.FREE_PREVIEW_LIMITED,
-                    reason=LIMIT_FACE_DUPLICATE,
-                )
-                return False
-        else:
-            rounded = None
-
         analysis = analyze_fn(photo_bytes)
         mini = extract_mini_report(analysis.report)
         analyze_cost = int(analysis.cost_kopecks or 0) or PREVIEW_ANALYZE_COST_KOPECKS
@@ -431,7 +363,7 @@ def execute_preview(
         # Поэтапный показ: коммитим текст, палитру и фактическую цену анализа сразу (~10 с),
         # пока RouterAI дорисовывает первый образ (status остаётся running, image_key=None).
         row.report = mini
-        row.face_embedding = rounded
+        row.face_embedding = None
         row.cost_kopecks = analyze_cost
         session.commit()
 

@@ -1,4 +1,4 @@
-"""Тесты бесплатного мини-разбора: водяной знак, API, лимиты (устройство, лицо SFace, IP, бюджет)."""
+"""Тесты бесплатного мини-разбора: водяной знак, API, лимиты (устройство, IP, бюджет)."""
 
 import io
 import uuid
@@ -193,10 +193,10 @@ def test_free_preview_ip_daily_limit(
     assert r2.json()["limit_reason"] == fp.LIMIT_IP
 
 
-def test_free_preview_duplicate_face_sface_skips_paid_calls(
+def test_free_preview_never_stores_face_embedding_and_allows_other_device(
     session: Session, storage: MemoryStorage
 ) -> None:
-    settings = AppConfig(environment=Environment.TEST, free_preview_face_similarity=0.6)
+    settings = AppConfig(environment=Environment.TEST)
     now = datetime.now(UTC)
 
     p1 = Photo(
@@ -218,9 +218,8 @@ def test_free_preview_duplicate_face_sface_skips_paid_calls(
     session.add_all([p1, p2])
     session.commit()
     storage.put("photos/p1.jpg", _sample_jpeg((150, 120, 110)), "image/jpeg")
-    storage.put("photos/p2.jpg", _sample_jpeg((155, 125, 115)), "image/jpeg")
+    storage.put("photos/p2.jpg", _sample_jpeg((150, 120, 110)), "image/jpeg")
 
-    # Предыдущий успешный мини-разбор с вектором лица.
     prev = FreePreview(
         id=uuid.uuid4(),
         photo_id=p1.id,
@@ -230,7 +229,7 @@ def test_free_preview_duplicate_face_sface_skips_paid_calls(
         ip_hash="ip1",
         day="2026-12-17",
         status=fp.STATUS_SUCCEEDED,
-        face_embedding=[1.0, 0.0, 0.0, 0.0],
+        face_embedding=None,
         cost_kopecks=270,
         created_at=now,
         finished_at=now,
@@ -250,35 +249,21 @@ def test_free_preview_duplicate_face_sface_skips_paid_calls(
     session.add_all([prev, cur])
     session.commit()
 
-    called = {"analyze": 0, "draw": 0}
-
-    def fake_analyze(_data: bytes) -> Analysis:
-        called["analyze"] += 1
-        return Analysis(report={}, jobs=[DrawJob("studio_1", "p")], cost_kopecks=70)
-
-    def fake_draw(_photo: bytes, _prompt: str) -> Drawn:
-        called["draw"] += 1
-        return Drawn(_sample_jpeg(), 200)
-
     ok = fp.execute_preview(
         session,
         cur.id,
         storage=storage,
-        analyze_fn=fake_analyze,
-        draw_fn=fake_draw,
-        # Очень похожий вектор (косинус ~0.99 >= 0.6).
-        face_vec_fn=lambda _b: [0.99, 0.1, 0.0, 0.0],
+        analyze_fn=lambda _b: Analysis(report={}, jobs=[DrawJob("studio_1", "p")], cost_kopecks=70),
+        draw_fn=lambda _p, _pr: Drawn(_sample_jpeg(), 200),
         watermark_fn=apply_preview_watermark,
         settings=settings,
         now=now,
     )
-    assert ok is False
+    assert ok is True
     session.refresh(cur)
-    assert cur.status == fp.STATUS_LIMITED
-    assert cur.limit_reason == fp.LIMIT_FACE_DUPLICATE
-    assert cur.cost_kopecks == 0
-    # Платные функции анализа и рисования НЕ вызывались.
-    assert called == {"analyze": 0, "draw": 0}
+    assert cur.status == fp.STATUS_SUCCEEDED
+    assert cur.face_embedding is None
+    assert cur.image_key == fp.preview_image_key(cur.id)
 
 
 def test_watermark_default_text_is_short_domain() -> None:
@@ -371,7 +356,6 @@ def test_free_preview_alerts_and_daily_summary(
             cost_kopecks=70,
         ),
         draw_fn=lambda _p, _pr: Drawn(_sample_jpeg(), 200),
-        face_vec_fn=lambda _b: [1.0, 0.0],
         watermark_fn=apply_preview_watermark,
         settings=settings,
         now=now,
@@ -475,7 +459,6 @@ def test_free_preview_commits_text_before_draw_and_exposes_running_result(
         storage=storage,
         analyze_fn=fake_analyze,
         draw_fn=fake_draw,
-        face_vec_fn=lambda _: None,
         watermark_fn=apply_preview_watermark,
         settings=AppConfig(environment=Environment.TEST),
     )
@@ -635,7 +618,6 @@ def test_draw_failure_preserves_text_and_analyze_cost(
         storage=storage,
         analyze_fn=fake_analyze,
         draw_fn=broken_draw,
-        face_vec_fn=lambda _: None,
         watermark_fn=apply_preview_watermark,
         settings=AppConfig(environment=Environment.TEST),
     )

@@ -3,15 +3,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import delete, exists, func, or_, select
+from sqlalchemy import delete, exists, func, or_, select, update
 
 from app.domain.generation.entities import OrderVideo as OrderVideoRecord
 from app.domain.generation.entities import TemplateRun as TemplateRunRecord
 from app.domain.orders.entities import Order as OrderRecord
 from app.domain.photos.entities import Photo as PhotoRecord
+from app.domain.razbor.entities import FreePreview as FreePreviewRecord
 from app.domain.razbor.entities import OrderReport as OrderReportRecord
 from app.domain.retention.policy import DONE, PURGED, UNPAID_KEEP, VIDEO_KEEP
 from app.infrastructure.persistence.models import (
+    FreePreview,
     LoginChallenge,
     Order,
     OrderPhoto,
@@ -41,6 +43,34 @@ class SqlRepository(SqlPhotoSources):
                 .with_for_update(skip_locked=True)
             )
         )
+
+    def free_previews_due(self, cutoff: datetime, limit: int) -> list[FreePreviewRecord]:
+        """Бесплатные мини-разборы старше срока, у которых ещё остались картинка или данные."""
+        return list(
+            self.session.scalars(
+                select(FreePreview)
+                .where(
+                    func.coalesce(FreePreview.finished_at, FreePreview.created_at) <= cutoff,
+                    or_(
+                        FreePreview.image_key.is_not(None),
+                        FreePreview.report.is_not(None),
+                        FreePreview.face_embedding.is_not(None),
+                    ),
+                )
+                .order_by(FreePreview.id)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+            )
+        )
+
+    def clear_free_preview_embeddings(self) -> int:
+        """Стирает устаревшие векторы лиц в free_previews, оставшиеся от старых версий."""
+        res = self.session.execute(
+            update(FreePreview)
+            .where(FreePreview.face_embedding.is_not(None))
+            .values(face_embedding=None)
+        )
+        return int(res.rowcount or 0)
 
     def orders_for_photo(self, identifier: uuid.UUID) -> list[OrderRecord]:
         return list(
