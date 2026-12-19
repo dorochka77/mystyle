@@ -34,12 +34,18 @@ UPLOAD_PAGE = "upload_page"
 PHOTO_UPLOADED = "photo_uploaded"
 PHOTO_REJECTED = "photo_rejected"
 PAY_STEP_OPENED = "pay_step_opened"
+PAY_BUTTON_CLICKED = "pay_button_clicked"
+ORDER_CREATED = "order_created"
+PAYMENT_URL_ISSUED = "payment_url_issued"
+PDF_DOWNLOADED = "pdf_downloaded"
 FREE_PREVIEW_STARTED = "free_preview_started"
 FREE_PREVIEW_READY = "free_preview_ready"
 FREE_PREVIEW_LIMITED = "free_preview_limited"
 FREE_PREVIEW_TO_PAY = "free_preview_to_pay"
 
-PUBLIC_STEPS = frozenset({SITE, UPLOAD_PAGE, PAY_STEP_OPENED, FREE_PREVIEW_TO_PAY})
+PUBLIC_STEPS = frozenset(
+    {SITE, UPLOAD_PAGE, PAY_STEP_OPENED, PAY_BUTTON_CLICKED, FREE_PREVIEW_TO_PAY}
+)
 ALL_STEPS = frozenset(
     {
         SITE,
@@ -47,6 +53,10 @@ ALL_STEPS = frozenset(
         PHOTO_UPLOADED,
         PHOTO_REJECTED,
         PAY_STEP_OPENED,
+        PAY_BUTTON_CLICKED,
+        ORDER_CREATED,
+        PAYMENT_URL_ISSUED,
+        PDF_DOWNLOADED,
         FREE_PREVIEW_STARTED,
         FREE_PREVIEW_READY,
         FREE_PREVIEW_LIMITED,
@@ -73,7 +83,12 @@ class FunnelStats:
     net_kopecks: int
     photo_rejected: int = 0
     photo_reject_reasons: dict[str, int] = field(default_factory=dict)
+    paid_users_period: int = 0
     pay_step_opened: int = 0
+    pay_button_clicked: int = 0
+    order_created: int = 0
+    payment_url_issued: int = 0
+    pdf_downloaded: int = 0
     free_preview_started: int = 0
     free_preview_ready: int = 0
     free_preview_limited: int = 0
@@ -135,6 +150,22 @@ def record(
     session.commit()
 
 
+def record_from_cookie(
+    session: Session,
+    visitor_cookie: str | None,
+    step: str,
+    *,
+    reason: str | None = None,
+) -> None:
+    """Безопасная запись серверного шага воронки по vg_vid (ошибка не ломает запрос)."""
+    if not valid_visitor(visitor_cookie):
+        return
+    try:
+        record(session, token_hash(visitor_cookie), step, reason=reason)
+    except Exception:
+        session.rollback()
+
+
 def _distinct(session: Session, step: str, start: datetime | None) -> int:
     query = select(func.count(func.distinct(FunnelEvent.visitor_hash))).where(
         FunnelEvent.step == step
@@ -167,10 +198,12 @@ def stats(
 ) -> FunnelStats:
     start = period_start(period, now or datetime.now(UTC))
     money_start = later(start, profit_since)
-    uploaded_any = select(FunnelEvent.visitor_hash).where(FunnelEvent.step == PHOTO_UPLOADED)
+    uploaded_in_period = select(FunnelEvent.visitor_hash).where(FunnelEvent.step == PHOTO_UPLOADED)
+    if start is not None:
+        uploaded_in_period = uploaded_in_period.where(FunnelEvent.created_at >= start)
     missing = select(func.count(func.distinct(FunnelEvent.visitor_hash))).where(
         FunnelEvent.step == UPLOAD_PAGE,
-        FunnelEvent.visitor_hash.not_in(uploaded_any),
+        FunnelEvent.visitor_hash.not_in(uploaded_in_period),
     )
     if start is not None:
         missing = missing.where(FunnelEvent.created_at >= start)
@@ -184,7 +217,18 @@ def stats(
             Order.user_id.is_not(None),
         )
     )
+    # Когорта: пользователи, зарегистрированные в периоде, которые когда-либо оплатили.
     paid_users_q = select(func.count()).select_from(User).where(User.id.in_(paid_ids))
+    # За период: уникальные покупатели с успешной оплатой в выбранном периоде.
+    paid_users_period_q = (
+        select(func.count(func.distinct(Order.user_id)))
+        .join(PaymentAttempt, PaymentAttempt.order_id == Order.id)
+        .where(
+            PaymentAttempt.status == "succeeded",
+            Order.source != "admin",
+            Order.user_id.is_not(None),
+        )
+    )
     revenue_q = select(func.coalesce(func.sum(PaymentAttempt.amount_kopecks), 0)).where(
         PaymentAttempt.status == "succeeded"
     )
@@ -200,6 +244,7 @@ def stats(
     if start is not None:
         registered_q = registered_q.where(User.created_at >= start)
         paid_users_q = paid_users_q.where(User.created_at >= start)
+        paid_users_period_q = paid_users_period_q.where(PaymentAttempt.created_at >= start)
     if money_start is not None:
         revenue_q = revenue_q.where(PaymentAttempt.created_at >= money_start)
         refund_q = refund_q.where(Refund.created_at >= money_start)
@@ -225,6 +270,7 @@ def stats(
         not_uploaded=session.scalar(missing) or 0,
         registered=session.scalar(registered_q) or 0,
         paid_users=session.scalar(paid_users_q) or 0,
+        paid_users_period=session.scalar(paid_users_period_q) or 0,
         revenue_kopecks=received,
         tax_kopecks=tax,
         robokassa_fee_kopecks=fee,
@@ -233,6 +279,10 @@ def stats(
         photo_rejected=_distinct(session, PHOTO_REJECTED, start),
         photo_reject_reasons=_reasons(session, PHOTO_REJECTED, start),
         pay_step_opened=_distinct(session, PAY_STEP_OPENED, start),
+        pay_button_clicked=_distinct(session, PAY_BUTTON_CLICKED, start),
+        order_created=_distinct(session, ORDER_CREATED, start),
+        payment_url_issued=_distinct(session, PAYMENT_URL_ISSUED, start),
+        pdf_downloaded=_distinct(session, PDF_DOWNLOADED, start),
         free_preview_started=_distinct(session, FREE_PREVIEW_STARTED, start),
         free_preview_ready=_distinct(session, FREE_PREVIEW_READY, start),
         free_preview_limited=_distinct(session, FREE_PREVIEW_LIMITED, start),

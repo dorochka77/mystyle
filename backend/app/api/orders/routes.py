@@ -41,6 +41,7 @@ from app.api.limits import ORDER_CREATE, LimiterDep
 from app.api.photos.media import redirect_to
 from app.api.photos.routes import DraftCookie
 from app.application.config import AppConfig
+from app.application.funnel import service as funnel
 from app.application.generation.service import is_photo
 from app.application.orders.payments import Reopener
 from app.application.orders.service import (
@@ -78,6 +79,7 @@ from app.infrastructure.persistence.deps import get_session
 
 SHARE_COOKIE = "vg_share"
 ShareCookie = Annotated[str | None, Cookie(alias=SHARE_COOKIE)]
+VisitorCookie = Annotated[str | None, Cookie(alias=funnel.VISITOR_COOKIE)]
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["orders"])
@@ -214,6 +216,7 @@ def create_order(
     share: ShareCookie = None,
     kick: Kick = None,
     ref: RefCookie = None,
+    visitor: VisitorCookie = None,
 ) -> OrderOut:
     # Пробный стенд платит за каждый запуск сам: суточный потолок на весь сайт.
     # Считаем только созданные заказы: неудачная попытка квоту не тратит.
@@ -244,7 +247,11 @@ def create_order(
     # Бесплатный разбор из списка почт оплачен сразу: запускаем его, не дожидаясь планировщика.
     if kick is not None and view.order.status == "paid" and view.attempt is None:
         background.add_task(_kick, kick)
-    return _out(view, settings)
+    out = _out(view, settings)
+    funnel.record_from_cookie(partner_db, visitor, funnel.ORDER_CREATED)
+    if out.payment and out.payment.confirmation_url:
+        funnel.record_from_cookie(partner_db, visitor, funnel.PAYMENT_URL_ISSUED)
+    return out
 
 
 class OrderListItem(BaseModel):
@@ -600,8 +607,10 @@ def get_order_razbor_pdf(
     render_pdf: Annotated[RazborPdfRenderer, Depends(get_razbor_pdf)],
     style: Annotated[StyleGuide, Depends(get_style_guide)],
     user_id: UserId,
+    funnel_db: PartnerDB,
     draft: DraftCookie = None,
     share: ShareCookie = None,
+    visitor: VisitorCookie = None,
 ) -> Response:
     """PDF готового разбора на A4: собирается на сервере и кладётся в S3 про запас."""
     src = razbor_pdf_source(session, order_id, Viewer(user_id, draft, share))
@@ -612,6 +621,7 @@ def get_order_razbor_pdf(
         images = {name: storage.get(key) for name, key in src.image_keys.items()}
         pdf = render_pdf(style(src.report), _first_object(storage, src.photo_keys), images)
         storage.put(cache_key, pdf, "application/pdf")
+    funnel.record_from_cookie(funnel_db, visitor, funnel.PDF_DOWNLOADED)
     return Response(
         pdf,
         media_type="application/pdf",

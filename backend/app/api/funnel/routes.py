@@ -20,7 +20,9 @@ FUNNEL = rate_limit("funnel", (60, 60), (600, 3600))
 
 
 class FunnelIn(BaseModel):
-    step: Literal["site", "upload_page", "pay_step_opened", "free_preview_to_pay"]
+    step: Literal[
+        "site", "upload_page", "pay_step_opened", "pay_button_clicked", "free_preview_to_pay"
+    ]
     reason: str | None = Field(default=None, max_length=64)
 
 

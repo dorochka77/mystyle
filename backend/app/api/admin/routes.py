@@ -1008,6 +1008,7 @@ class FunnelOut(BaseModel):
     not_uploaded: int
     registered: int
     paid_users: int
+    paid_users_period: int = 0
     revenue_kopecks: int
     tax_kopecks: int
     robokassa_fee_kopecks: int
@@ -1016,6 +1017,10 @@ class FunnelOut(BaseModel):
     photo_rejected: int = 0
     photo_reject_reasons: dict[str, int] = {}
     pay_step_opened: int = 0
+    pay_button_clicked: int = 0
+    order_created: int = 0
+    payment_url_issued: int = 0
+    pdf_downloaded: int = 0
     free_preview_started: int = 0
     free_preview_ready: int = 0
     free_preview_limited: int = 0
@@ -1037,6 +1042,7 @@ def funnel_stats(
         not_uploaded=data.not_uploaded,
         registered=data.registered,
         paid_users=data.paid_users,
+        paid_users_period=data.paid_users_period,
         revenue_kopecks=data.revenue_kopecks,
         tax_kopecks=data.tax_kopecks,
         robokassa_fee_kopecks=data.robokassa_fee_kopecks,
@@ -1045,6 +1051,10 @@ def funnel_stats(
         photo_rejected=data.photo_rejected,
         photo_reject_reasons=data.photo_reject_reasons,
         pay_step_opened=data.pay_step_opened,
+        pay_button_clicked=data.pay_button_clicked,
+        order_created=data.order_created,
+        payment_url_issued=data.payment_url_issued,
+        pdf_downloaded=data.pdf_downloaded,
         free_preview_started=data.free_preview_started,
         free_preview_ready=data.free_preview_ready,
         free_preview_limited=data.free_preview_limited,

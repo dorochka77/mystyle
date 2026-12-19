@@ -61,6 +61,7 @@ def test_upload_page_and_missing_upload(client: TestClient) -> None:
         "not_uploaded": 1,
         "registered": 0,
         "paid_users": 0,
+        "paid_users_period": 0,
         "revenue_kopecks": 0,
         "tax_kopecks": 0,
         "robokassa_fee_kopecks": 0,
@@ -69,6 +70,10 @@ def test_upload_page_and_missing_upload(client: TestClient) -> None:
         "photo_rejected": 0,
         "photo_reject_reasons": {},
         "pay_step_opened": 0,
+        "pay_button_clicked": 0,
+        "order_created": 0,
+        "payment_url_issued": 0,
+        "pdf_downloaded": 0,
         "free_preview_started": 0,
         "free_preview_ready": 0,
         "free_preview_limited": 0,
@@ -250,3 +255,64 @@ def test_bot_upload_page_does_not_alert(
         headers={"user-agent": "Googlebot/2.1"},
     )
     assert sent == []
+
+
+def test_payment_funnel_steps_and_period_metrics(client: TestClient, session: Session) -> None:
+    from app.infrastructure.persistence.models import Order, PaymentAttempt, User
+
+    now = datetime.now(UTC)
+    old = now - timedelta(days=45)
+
+    # Посетитель загрузил фото 45 дней назад, а сегодня открыл страницу загрузки и НЕ загрузил фото.
+    v1 = service.token_hash("visitor-token-long-enough-1")
+    service.record(session, v1, service.PHOTO_UPLOADED, now=old)
+    service.record(session, v1, service.UPLOAD_PAGE, now=now)
+
+    # Новые шаги воронки оплаты.
+    r = client.post("/api/funnel", json={"step": "pay_button_clicked"})
+    assert r.status_code == 204
+    token = client.cookies[service.VISITOR_COOKIE]
+    service.record_from_cookie(session, token, service.ORDER_CREATED)
+    service.record_from_cookie(session, token, service.PAYMENT_URL_ISSUED)
+    service.record_from_cookie(session, token, service.PDF_DOWNLOADED)
+
+    # Пользователь зарегистрировался 45 дней назад, а оплатил сегодня (проверяем когорту vs период).
+    u_old = User(id=uuid.uuid4(), email="old@example.com", created_at=old)
+    o = Order(
+        id=uuid.uuid4(),
+        draft_token_hash="draft-funnel-1",
+        user_id=u_old.id,
+        product_id="razbor",
+        product_title="Разбор",
+        product_slug="razbor",
+        duration_s=10,
+        prompt="",
+        amount_kopecks=20000,
+        status="paid",
+        source="site",
+        created_at=now,
+    )
+    pa = PaymentAttempt(
+        id=uuid.uuid4(),
+        order_id=o.id,
+        provider="robokassa",
+        idempotence_key="idem-period-test",
+        amount_kopecks=20000,
+        status="succeeded",
+        created_at=now,
+    )
+    session.add_all([u_old, o, pa])
+    session.commit()
+
+    today = service.stats(session, "today", now=now)
+    assert today.upload_page == 1
+    assert today.uploaded == 0
+    assert today.not_uploaded == 1
+    assert today.pay_button_clicked == 1
+    assert today.order_created == 1
+    assert today.payment_url_issued == 1
+    assert today.pdf_downloaded == 1
+    # Когорта новых за сегодня = 0, но оплативших за период = 1.
+    assert today.registered == 0
+    assert today.paid_users == 0
+    assert today.paid_users_period == 1

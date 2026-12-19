@@ -11,6 +11,7 @@ export type PublicFunnelStep =
   | "site"
   | "upload_page"
   | "pay_step_opened"
+  | "pay_button_clicked"
   | "free_preview_to_pay";
 
 export async function trackFunnelStep(step: PublicFunnelStep, reason?: string) {

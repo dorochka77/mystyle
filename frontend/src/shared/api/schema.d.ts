@@ -2081,7 +2081,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "site" | "upload_page" | "pay_step_opened" | "free_preview_to_pay";
+            step: "site" | "upload_page" | "pay_step_opened" | "pay_button_clicked" | "free_preview_to_pay";
         };
         /** FunnelOut */
         FunnelOut: {
@@ -2109,13 +2109,38 @@ export interface components {
             net_kopecks: number;
             /** Not Uploaded */
             not_uploaded: number;
+            /**
+             * Order Created
+             * @default 0
+             */
+            order_created: number;
             /** Paid Users */
             paid_users: number;
+            /**
+             * Paid Users Period
+             * @default 0
+             */
+            paid_users_period: number;
+            /**
+             * Pay Button Clicked
+             * @default 0
+             */
+            pay_button_clicked: number;
             /**
              * Pay Step Opened
              * @default 0
              */
             pay_step_opened: number;
+            /**
+             * Payment Url Issued
+             * @default 0
+             */
+            payment_url_issued: number;
+            /**
+             * Pdf Downloaded
+             * @default 0
+             */
+            pdf_downloaded: number;
             /**
              * Photo Reject Reasons
              * @default {}

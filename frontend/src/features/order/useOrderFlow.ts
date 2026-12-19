@@ -359,6 +359,7 @@ export function useOrderFlow(product: Product) {
         return;
       }
     }
+    void trackFunnelStep("pay_button_clicked");
     const res = await createOrder({
       photo_inputs: photoInputs,
       product_slug: product.slug,

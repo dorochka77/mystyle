@@ -88,7 +88,10 @@ export function Funnel({ layout }: { layout: Layout }) {
             { label: "Мини-разбор готов", value: String(data.free_preview_ready ?? 0), amount: data.free_preview_ready ?? 0, tone: "bg-mint", note: `лимит сработал: ${data.free_preview_limited ?? 0}` },
             { label: "С пробы на оплату", value: String(data.free_preview_to_pay ?? 0), amount: data.free_preview_to_pay ?? 0, tone: "bg-yellow", note: `${share(data.free_preview_to_pay ?? 0, data.free_preview_ready ?? 0)} от готовых проб` },
             { label: "Открыли шаг оплаты", value: String(data.pay_step_opened ?? 0), amount: data.pay_step_opened ?? 0, tone: "bg-lilac", note: `${share(data.pay_step_opened ?? 0, data.uploaded)} от загрузивших` },
-            { label: "Оплатили", value: String(data.paid_users), amount: data.paid_users, tone: "bg-mint", note: `${share(data.paid_users, data.registered)} от зарегистрированных` },
+            { label: "Нажали «Оплатить»", value: String(data.pay_button_clicked ?? 0), amount: data.pay_button_clicked ?? 0, tone: "bg-accent-2", note: `${share(data.pay_button_clicked ?? 0, data.pay_step_opened ?? 0)} от открывших оплату` },
+            { label: "Создали заказ", value: String(data.order_created ?? 0), amount: data.order_created ?? 0, tone: "bg-sky", note: `перешли в Robokassa: ${data.payment_url_issued ?? 0}` },
+            { label: "Оплатили (за период)", value: String(data.paid_users_period ?? data.paid_users), amount: data.paid_users_period ?? data.paid_users, tone: "bg-mint", note: `когорта новых аккаунтов: ${data.paid_users} (${share(data.paid_users, data.registered)} от зарегистрированных)` },
+            { label: "Скачали PDF", value: String(data.pdf_downloaded ?? 0), amount: data.pdf_downloaded ?? 0, tone: "bg-yellow", note: "уникальные посетители" },
           ]}
         />
         <Bars
