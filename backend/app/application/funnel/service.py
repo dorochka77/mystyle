@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from typing import TypeGuard
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import and_, func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -40,11 +40,30 @@ PAYMENT_URL_ISSUED = "payment_url_issued"
 PDF_DOWNLOADED = "pdf_downloaded"
 FREE_PREVIEW_STARTED = "free_preview_started"
 FREE_PREVIEW_READY = "free_preview_ready"
+FREE_PREVIEW_IMAGE_VIEWED = "free_preview_image_viewed"
 FREE_PREVIEW_LIMITED = "free_preview_limited"
 FREE_PREVIEW_TO_PAY = "free_preview_to_pay"
+CHECKOUT_VALIDATION_ERROR = "checkout_validation_error"
+
+CHECKOUT_VALIDATION_REASONS = frozenset(
+    {
+        "email_invalid",
+        "privacy_missing",
+        "pd_consent_missing",
+        "promo_invalid",
+    }
+)
 
 PUBLIC_STEPS = frozenset(
-    {SITE, UPLOAD_PAGE, PAY_STEP_OPENED, PAY_BUTTON_CLICKED, FREE_PREVIEW_TO_PAY}
+    {
+        SITE,
+        UPLOAD_PAGE,
+        PAY_STEP_OPENED,
+        PAY_BUTTON_CLICKED,
+        FREE_PREVIEW_IMAGE_VIEWED,
+        FREE_PREVIEW_TO_PAY,
+        CHECKOUT_VALIDATION_ERROR,
+    }
 )
 ALL_STEPS = frozenset(
     {
@@ -59,8 +78,10 @@ ALL_STEPS = frozenset(
         PDF_DOWNLOADED,
         FREE_PREVIEW_STARTED,
         FREE_PREVIEW_READY,
+        FREE_PREVIEW_IMAGE_VIEWED,
         FREE_PREVIEW_LIMITED,
         FREE_PREVIEW_TO_PAY,
+        CHECKOUT_VALIDATION_ERROR,
     }
 )
 
@@ -81,9 +102,13 @@ class FunnelStats:
     robokassa_fee_kopecks: int
     routerai_cost_kopecks: int
     net_kopecks: int
+    preview_routerai_cost_kopecks: int = 0
+    paid_routerai_cost_kopecks: int = 0
     photo_rejected: int = 0
     photo_reject_reasons: dict[str, int] = field(default_factory=dict)
     paid_users_period: int = 0
+    paid_orders_period: int = 0
+    unpaid_orders_period: int = 0
     pay_step_opened: int = 0
     pay_button_clicked: int = 0
     order_created: int = 0
@@ -91,8 +116,11 @@ class FunnelStats:
     pdf_downloaded: int = 0
     free_preview_started: int = 0
     free_preview_ready: int = 0
+    free_preview_image_viewed: int = 0
     free_preview_limited: int = 0
     free_preview_to_pay: int = 0
+    checkout_validation_errors: int = 0
+    checkout_validation_error_reasons: dict[str, int] = field(default_factory=dict)
 
 
 def valid_visitor(token: str | None) -> TypeGuard[str]:
@@ -115,11 +143,16 @@ def moscow_day(now: datetime) -> str:
     return now.astimezone(MOSCOW).date().isoformat()
 
 
-def _clean_reason(reason: str | None) -> str | None:
+def _clean_reason(reason: str | None, *, step: str | None = None) -> str | None:
     if not reason:
         return None
     cleaned = reason.strip()[:64]
-    return cleaned or None
+    if not cleaned:
+        return None
+    if step == CHECKOUT_VALIDATION_ERROR:
+        low = cleaned.lower()
+        return low if low in CHECKOUT_VALIDATION_REASONS else None
+    return cleaned
 
 
 def record(
@@ -142,7 +175,7 @@ def record(
             visitor_hash=visitor_hash,
             step=step,
             day=moscow_day(now),
-            reason=_clean_reason(reason),
+            reason=_clean_reason(reason, step=step),
             created_at=now,
         )
         .on_conflict_do_nothing(index_elements=["visitor_hash", "step", "day"])
@@ -175,7 +208,13 @@ def _distinct(session: Session, step: str, start: datetime | None) -> int:
     return session.scalar(query) or 0
 
 
-def _reasons(session: Session, step: str, start: datetime | None) -> dict[str, int]:
+def _reasons(
+    session: Session,
+    step: str,
+    start: datetime | None,
+    *,
+    allowed: frozenset[str] | None = None,
+) -> dict[str, int]:
     reason_expr = func.coalesce(FunnelEvent.reason, literal_column("'unknown'"))
     query = (
         select(
@@ -187,7 +226,10 @@ def _reasons(session: Session, step: str, start: datetime | None) -> dict[str, i
     )
     if start is not None:
         query = query.where(FunnelEvent.created_at >= start)
-    return {str(reason): int(cnt) for reason, cnt in session.execute(query).all()}
+    raw = {str(reason): int(cnt) for reason, cnt in session.execute(query).all()}
+    if allowed is not None:
+        return {k: v for k, v in raw.items() if k in allowed}
+    return raw
 
 
 def stats(
@@ -229,6 +271,22 @@ def stats(
             Order.user_id.is_not(None),
         )
     )
+    paid_orders_period_q = (
+        select(func.count(func.distinct(Order.id)))
+        .join(PaymentAttempt, PaymentAttempt.order_id == Order.id)
+        .where(
+            PaymentAttempt.status == "succeeded",
+            Order.source != "admin",
+        )
+    )
+    succeeded_order_ids = select(PaymentAttempt.order_id).where(
+        PaymentAttempt.status == "succeeded"
+    )
+    unpaid_orders_period_q = select(func.count(func.distinct(Order.id))).where(
+        Order.source != "admin",
+        Order.amount_kopecks > 0,
+        Order.id.not_in(succeeded_order_ids),
+    )
     revenue_q = select(func.coalesce(func.sum(PaymentAttempt.amount_kopecks), 0)).where(
         PaymentAttempt.status == "succeeded"
     )
@@ -239,12 +297,17 @@ def stats(
     video_cost_q = select(func.coalesce(func.sum(OrderVideo.cost_kopecks), 0))
     template_cost_q = select(func.coalesce(func.sum(TemplateRun.cost_kopecks), 0))
     preview_cost_q = select(func.coalesce(func.sum(FreePreview.cost_kopecks), 0)).where(
-        FreePreview.status == "succeeded"
+        or_(
+            FreePreview.status == "succeeded",
+            and_(FreePreview.status == "failed", FreePreview.cost_kopecks > 0),
+        )
     )
     if start is not None:
         registered_q = registered_q.where(User.created_at >= start)
         paid_users_q = paid_users_q.where(User.created_at >= start)
         paid_users_period_q = paid_users_period_q.where(PaymentAttempt.created_at >= start)
+        paid_orders_period_q = paid_orders_period_q.where(PaymentAttempt.created_at >= start)
+        unpaid_orders_period_q = unpaid_orders_period_q.where(Order.created_at >= start)
     if money_start is not None:
         revenue_q = revenue_q.where(PaymentAttempt.created_at >= money_start)
         refund_q = refund_q.where(Refund.created_at >= money_start)
@@ -257,12 +320,13 @@ def stats(
         received = 0
     tax = _percent(received, 400)
     fee = _percent(received, 340)
-    routerai = (
+    paid_routerai = (
         int(session.scalar(report_cost_q) or 0)
         + int(session.scalar(video_cost_q) or 0)
         + int(session.scalar(template_cost_q) or 0)
-        + int(session.scalar(preview_cost_q) or 0)
     )
+    preview_routerai = int(session.scalar(preview_cost_q) or 0)
+    routerai = paid_routerai + preview_routerai
     return FunnelStats(
         site=_distinct(session, SITE, start),
         upload_page=_distinct(session, UPLOAD_PAGE, start),
@@ -271,10 +335,14 @@ def stats(
         registered=session.scalar(registered_q) or 0,
         paid_users=session.scalar(paid_users_q) or 0,
         paid_users_period=session.scalar(paid_users_period_q) or 0,
+        paid_orders_period=session.scalar(paid_orders_period_q) or 0,
+        unpaid_orders_period=session.scalar(unpaid_orders_period_q) or 0,
         revenue_kopecks=received,
         tax_kopecks=tax,
         robokassa_fee_kopecks=fee,
         routerai_cost_kopecks=routerai,
+        preview_routerai_cost_kopecks=preview_routerai,
+        paid_routerai_cost_kopecks=paid_routerai,
         net_kopecks=received - tax - fee - routerai,
         photo_rejected=_distinct(session, PHOTO_REJECTED, start),
         photo_reject_reasons=_reasons(session, PHOTO_REJECTED, start),
@@ -285,8 +353,16 @@ def stats(
         pdf_downloaded=_distinct(session, PDF_DOWNLOADED, start),
         free_preview_started=_distinct(session, FREE_PREVIEW_STARTED, start),
         free_preview_ready=_distinct(session, FREE_PREVIEW_READY, start),
+        free_preview_image_viewed=_distinct(session, FREE_PREVIEW_IMAGE_VIEWED, start),
         free_preview_limited=_distinct(session, FREE_PREVIEW_LIMITED, start),
         free_preview_to_pay=_distinct(session, FREE_PREVIEW_TO_PAY, start),
+        checkout_validation_errors=_distinct(session, CHECKOUT_VALIDATION_ERROR, start),
+        checkout_validation_error_reasons=_reasons(
+            session,
+            CHECKOUT_VALIDATION_ERROR,
+            start,
+            allowed=CHECKOUT_VALIDATION_REASONS,
+        ),
     )
 
 

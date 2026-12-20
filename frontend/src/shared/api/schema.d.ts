@@ -2081,10 +2081,27 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "site" | "upload_page" | "pay_step_opened" | "pay_button_clicked" | "free_preview_to_pay";
+            step: "site" | "upload_page" | "pay_step_opened" | "pay_button_clicked" | "free_preview_image_viewed" | "free_preview_to_pay" | "checkout_validation_error";
         };
         /** FunnelOut */
         FunnelOut: {
+            /**
+             * Checkout Validation Error Reasons
+             * @default {}
+             */
+            checkout_validation_error_reasons: {
+                [key: string]: number;
+            };
+            /**
+             * Checkout Validation Errors
+             * @default 0
+             */
+            checkout_validation_errors: number;
+            /**
+             * Free Preview Image Viewed
+             * @default 0
+             */
+            free_preview_image_viewed: number;
             /**
              * Free Preview Limited
              * @default 0
@@ -2114,6 +2131,16 @@ export interface components {
              * @default 0
              */
             order_created: number;
+            /**
+             * Paid Orders Period
+             * @default 0
+             */
+            paid_orders_period: number;
+            /**
+             * Paid Routerai Cost Kopecks
+             * @default 0
+             */
+            paid_routerai_cost_kopecks: number;
             /** Paid Users */
             paid_users: number;
             /**
@@ -2153,6 +2180,11 @@ export interface components {
              * @default 0
              */
             photo_rejected: number;
+            /**
+             * Preview Routerai Cost Kopecks
+             * @default 0
+             */
+            preview_routerai_cost_kopecks: number;
             /** Registered */
             registered: number;
             /** Revenue Kopecks */
@@ -2165,6 +2197,11 @@ export interface components {
             site: number;
             /** Tax Kopecks */
             tax_kopecks: number;
+            /**
+             * Unpaid Orders Period
+             * @default 0
+             */
+            unpaid_orders_period: number;
             /** Upload Page */
             upload_page: number;
             /** Uploaded */

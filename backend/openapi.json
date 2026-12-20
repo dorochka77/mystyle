@@ -1122,7 +1122,9 @@
               "upload_page",
               "pay_step_opened",
               "pay_button_clicked",
-              "free_preview_to_pay"
+              "free_preview_image_viewed",
+              "free_preview_to_pay",
+              "checkout_validation_error"
             ],
             "title": "Step",
             "type": "string"
@@ -1136,6 +1138,24 @@
       },
       "FunnelOut": {
         "properties": {
+          "checkout_validation_error_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Checkout Validation Error Reasons",
+            "type": "object"
+          },
+          "checkout_validation_errors": {
+            "default": 0,
+            "title": "Checkout Validation Errors",
+            "type": "integer"
+          },
+          "free_preview_image_viewed": {
+            "default": 0,
+            "title": "Free Preview Image Viewed",
+            "type": "integer"
+          },
           "free_preview_limited": {
             "default": 0,
             "title": "Free Preview Limited",
@@ -1167,6 +1187,16 @@
           "order_created": {
             "default": 0,
             "title": "Order Created",
+            "type": "integer"
+          },
+          "paid_orders_period": {
+            "default": 0,
+            "title": "Paid Orders Period",
+            "type": "integer"
+          },
+          "paid_routerai_cost_kopecks": {
+            "default": 0,
+            "title": "Paid Routerai Cost Kopecks",
             "type": "integer"
           },
           "paid_users": {
@@ -1211,6 +1241,11 @@
             "title": "Photo Rejected",
             "type": "integer"
           },
+          "preview_routerai_cost_kopecks": {
+            "default": 0,
+            "title": "Preview Routerai Cost Kopecks",
+            "type": "integer"
+          },
           "registered": {
             "title": "Registered",
             "type": "integer"
@@ -1233,6 +1268,11 @@
           },
           "tax_kopecks": {
             "title": "Tax Kopecks",
+            "type": "integer"
+          },
+          "unpaid_orders_period": {
+            "default": 0,
+            "title": "Unpaid Orders Period",
             "type": "integer"
           },
           "upload_page": {

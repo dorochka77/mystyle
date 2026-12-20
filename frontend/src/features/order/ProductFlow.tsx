@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { ResultMedia, wordsFor } from "@/shared/ui/ResultMedia";
 
 import type { Product } from "@/features/catalog/api";
@@ -96,6 +97,16 @@ export function ProductFlow({ product }: { product: Product }) {
     canOpen,
   } = useOrderFlow(product);
   const w = wordsFor(product.kind);
+  const [promoExpanded, setPromoExpanded] = useState(false);
+  const hasUrlPromo =
+    typeof window !== "undefined" &&
+    Boolean(new URLSearchParams(window.location.search).get("promo")?.trim());
+  const promoOpen =
+    promoExpanded ||
+    hasUrlPromo ||
+    Boolean(promoCode) ||
+    Boolean(promoInput.trim()) ||
+    Boolean(promoError);
   const razbor = product.slug === RAZBOR_SLUG;
   const titles = razbor ? RAZBOR_TITLES : TITLES;
   // Пробный режим: без входа и оплаты, остаётся один шаг с фото.
@@ -268,123 +279,170 @@ export function ProductFlow({ product }: { product: Product }) {
                           </div>
                         )}
                         {razbor ? (
-                          <div>
-                            <label
-                              className="block text-body font-bold"
-                              htmlFor="guest-email"
-                            >
-                              Почта для PDF-разбора
-                            </label>
-                            <input
-                              id="guest-email"
-                              type="email"
-                              inputMode="email"
-                              autoComplete="email"
-                              placeholder="you@mail.ru"
-                              value={email}
-                              onChange={(e) => setEmail(e.target.value)}
-                              onBlur={() => setEmailTouched(true)}
-                              className={consumerInput}
-                            />
-                            {emailHint(email, emailTouched) && (
-                              <ErrorText className="mt-2">{emailHint(email, emailTouched)}</ErrorText>
-                            )}
-                            {email.trim() !== "" && !emailHint(email, true) ? (
-                              <p className="mt-2 text-sm text-muted">
-                                Проверьте почту: чек и разбор придут на{" "}
-                                <b className="text-ink">{email.trim()}</b>
+                          <div className="space-y-5">
+                            <div className="rounded-card border-2 border-ink bg-card p-4 shadow-pop-sm">
+                              <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
+                                Ваш заказ
                               </p>
-                            ) : (
-                              <p className="mt-1.5 text-caption text-muted">
-                                Пришлём чек и готовый PDF на A4 на эту почту.
+                              <div className="mt-1.5 flex items-baseline justify-between gap-3">
+                                <p className="font-display text-lead leading-snug">
+                                  Персональный разбор внешности: 8 образов + PDF A4
+                                </p>
+                                <span className="shrink-0 whitespace-nowrap font-display text-lead">
+                                  {promoCode && basePrice !== price ? (
+                                    <>
+                                      <s className="mr-1.5 text-sm font-normal text-muted">
+                                        {basePrice} ₽
+                                      </s>
+                                      {price} ₽
+                                    </>
+                                  ) : (
+                                    <>{price} ₽</>
+                                  )}
+                                </span>
+                              </div>
+                              {promoCode && basePrice !== price && (
+                                <p className="mt-1 text-xs font-bold text-ink">
+                                  Промокод {promoCode} применён (скидка {basePrice - price} ₽)
+                                </p>
+                              )}
+                              <p className="mt-2 text-xs font-medium text-muted">
+                                Чек и PDF придут на почту за 3–5 минут · Разовая оплата, без подписок
                               </p>
-                            )}
+                            </div>
+
+                            <div>
+                              <label
+                                className="block text-body font-bold"
+                                htmlFor="guest-email"
+                              >
+                                Почта для PDF-разбора
+                              </label>
+                              <input
+                                id="guest-email"
+                                type="email"
+                                inputMode="email"
+                                autoComplete="email"
+                                placeholder="you@mail.ru"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                onBlur={() => setEmailTouched(true)}
+                                className={consumerInput}
+                              />
+                              {emailHint(email, emailTouched) && (
+                                <ErrorText className="mt-2">{emailHint(email, emailTouched)}</ErrorText>
+                              )}
+                              {email.trim() !== "" && !emailHint(email, true) ? (
+                                <p className="mt-2 text-sm text-muted">
+                                  Проверьте почту: чек и разбор придут на{" "}
+                                  <b className="text-ink">{email.trim()}</b>
+                                </p>
+                              ) : (
+                                <p className="mt-1.5 text-caption text-muted">
+                                  Пришлём чек и готовый PDF на A4 на эту почту.
+                                </p>
+                              )}
+                            </div>
 
                             {me !== undefined && (
-                              <div className="mt-5">
-                                <label className="block text-body font-bold" htmlFor="promo-code">
-                                  Промокод
-                                </label>
-                                <input
-                                  id="promo-code"
-                                  className={cx(consumerInput, "uppercase")}
-                                  value={promoInput}
-                                  onChange={(e) => changePromo(e.target.value)}
-                                  placeholder="Если есть"
-                                  disabled={busy || promoBusy || Boolean(promoCode)}
-                                  readOnly={Boolean(promoCode)}
-                                />
-                                {promoCode ? (
-                                  <p className="mt-2.5 inline-flex items-center gap-2 text-sm font-bold">
-                                    <span
-                                      aria-hidden
-                                      className="grid size-6 place-items-center rounded-pill border-2 border-ink bg-yellow text-xs font-extrabold"
-                                    >
-                                      ✓
-                                    </span>
-                                    <span>Промокод применён</span>
-                                  </p>
+                              <div>
+                                {!promoOpen ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPromoExpanded(true)}
+                                    className="text-sm font-bold text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink"
+                                  >
+                                    Есть промокод?
+                                  </button>
                                 ) : (
-                                  <div className="mt-2.5">
-                                    <button
-                                      type="button"
-                                      onClick={applyPromo}
-                                      disabled={busy || promoBusy || !promoInput.trim()}
-                                      className={cx(compactOutlineButton, "bg-card shadow-pop-sm")}
-                                    >
-                                      {promoBusy ? "Проверяем…" : "Применить"}
-                                    </button>
+                                  <div>
+                                    <label className="block text-body font-bold" htmlFor="promo-code">
+                                      Промокод
+                                    </label>
+                                    <input
+                                      id="promo-code"
+                                      className={cx(consumerInput, "uppercase")}
+                                      value={promoInput}
+                                      onChange={(e) => changePromo(e.target.value)}
+                                      placeholder="Введите промокод"
+                                      disabled={busy || promoBusy || Boolean(promoCode)}
+                                      readOnly={Boolean(promoCode)}
+                                    />
+                                    {promoCode ? (
+                                      <p className="mt-2.5 inline-flex items-center gap-2 text-sm font-bold">
+                                        <span
+                                          aria-hidden
+                                          className="grid size-6 place-items-center rounded-pill border-2 border-ink bg-yellow text-xs font-extrabold"
+                                        >
+                                          ✓
+                                        </span>
+                                        <span>Промокод применён</span>
+                                      </p>
+                                    ) : (
+                                      <div className="mt-2.5">
+                                        <button
+                                          type="button"
+                                          onClick={applyPromo}
+                                          disabled={busy || promoBusy || !promoInput.trim()}
+                                          className={cx(compactOutlineButton, "bg-card shadow-pop-sm")}
+                                        >
+                                          {promoBusy ? "Проверяем…" : "Применить"}
+                                        </button>
+                                      </div>
+                                    )}
+                                    {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
                                   </div>
                                 )}
-                                {promoError && <ErrorText className="mt-2">{promoError}</ErrorText>}
                               </div>
                             )}
 
-                            <label className="mt-4 flex min-h-11 items-center gap-3 text-sm leading-snug">
-                              <input
-                                type="checkbox"
-                                name="privacy"
-                                checked={privacy}
-                                onChange={(e) => setPrivacy(e.target.checked)}
-                                className="size-6 shrink-0 accent-accent"
-                              />
-                              <span>
-                                Принимаю{" "}
-                                <a href="/privacy" target="_blank" className={strongLink}>
-                                  политику конфиденциальности
+                            <div className="rounded-card border-2 border-ink/20 bg-card/70 px-4 py-3">
+                              <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
+                                Перед оплатой
+                              </p>
+                              <label className="mt-1.5 flex min-h-11 items-center gap-3 text-sm leading-snug">
+                                <input
+                                  type="checkbox"
+                                  name="privacy"
+                                  checked={privacy}
+                                  onChange={(e) => setPrivacy(e.target.checked)}
+                                  className="size-6 shrink-0 accent-accent"
+                                />
+                                <span>
+                                  Принимаю{" "}
+                                  <a href="/privacy" target="_blank" className={strongLink}>
+                                    политику конфиденциальности
+                                  </a>
+                                </span>
+                              </label>
+                              <label className="mt-1 flex min-h-11 items-center gap-3 text-sm leading-snug">
+                                <input
+                                  type="checkbox"
+                                  name="pd_consent"
+                                  checked={pdConsent}
+                                  onChange={(e) => setPdConsent(e.target.checked)}
+                                  className="size-6 shrink-0 accent-accent"
+                                />
+                                <span>
+                                  Даю{" "}
+                                  <a href="/consent" target="_blank" className={strongLink}>
+                                    согласие на обработку персональных данных
+                                  </a>
+                                </span>
+                              </label>
+                              <p className="mt-2 text-xs leading-relaxed text-muted">
+                                Оплата откроется на отдельной странице. После оплаты полный разбор
+                                начнёт собираться сразу. Нажимая «Оплатить», вы принимаете условия{" "}
+                                <a
+                                  href="/offer"
+                                  target="_blank"
+                                  className="font-semibold text-ink underline underline-offset-2"
+                                >
+                                  публичной оферты
                                 </a>
-                              </span>
-                            </label>
-                            <label className="mt-1 flex min-h-11 items-center gap-3 text-sm leading-snug">
-                              <input
-                                type="checkbox"
-                                name="pd_consent"
-                                checked={pdConsent}
-                                onChange={(e) => setPdConsent(e.target.checked)}
-                                className="size-6 shrink-0 accent-accent"
-                              />
-                              <span>
-                                Даю{" "}
-                                <a href="/consent" target="_blank" className={strongLink}>
-                                  согласие на обработку персональных данных
-                                </a>
-                              </span>
-                            </label>
-                            <p className="mt-2 text-sm text-muted">
-                              Оплата откроется на отдельной странице. После оплаты полный разбор
-                              начнёт собираться сразу.
-                            </p>
-                            <p className="mt-2 text-sm text-muted">
-                              Нажимая «Оплатить», вы принимаете условия{" "}
-                              <a
-                                href="/offer"
-                                target="_blank"
-                                className="font-semibold text-ink underline underline-offset-2"
-                              >
-                                публичной оферты
-                              </a>
-                              .
-                            </p>
+                                .
+                              </p>
+                            </div>
                           </div>
                         ) : me === null ? (
                           <LoginForm onDone={onLoggedIn} />

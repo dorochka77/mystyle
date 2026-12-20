@@ -1009,10 +1009,14 @@ class FunnelOut(BaseModel):
     registered: int
     paid_users: int
     paid_users_period: int = 0
+    paid_orders_period: int = 0
+    unpaid_orders_period: int = 0
     revenue_kopecks: int
     tax_kopecks: int
     robokassa_fee_kopecks: int
     routerai_cost_kopecks: int
+    preview_routerai_cost_kopecks: int = 0
+    paid_routerai_cost_kopecks: int = 0
     net_kopecks: int
     photo_rejected: int = 0
     photo_reject_reasons: dict[str, int] = {}
@@ -1023,8 +1027,11 @@ class FunnelOut(BaseModel):
     pdf_downloaded: int = 0
     free_preview_started: int = 0
     free_preview_ready: int = 0
+    free_preview_image_viewed: int = 0
     free_preview_limited: int = 0
     free_preview_to_pay: int = 0
+    checkout_validation_errors: int = 0
+    checkout_validation_error_reasons: dict[str, int] = {}
 
 
 @router.get("/funnel")
@@ -1043,10 +1050,14 @@ def funnel_stats(
         registered=data.registered,
         paid_users=data.paid_users,
         paid_users_period=data.paid_users_period,
+        paid_orders_period=data.paid_orders_period,
+        unpaid_orders_period=data.unpaid_orders_period,
         revenue_kopecks=data.revenue_kopecks,
         tax_kopecks=data.tax_kopecks,
         robokassa_fee_kopecks=data.robokassa_fee_kopecks,
         routerai_cost_kopecks=data.routerai_cost_kopecks,
+        preview_routerai_cost_kopecks=data.preview_routerai_cost_kopecks,
+        paid_routerai_cost_kopecks=data.paid_routerai_cost_kopecks,
         net_kopecks=data.net_kopecks,
         photo_rejected=data.photo_rejected,
         photo_reject_reasons=data.photo_reject_reasons,
@@ -1057,6 +1068,9 @@ def funnel_stats(
         pdf_downloaded=data.pdf_downloaded,
         free_preview_started=data.free_preview_started,
         free_preview_ready=data.free_preview_ready,
+        free_preview_image_viewed=data.free_preview_image_viewed,
         free_preview_limited=data.free_preview_limited,
         free_preview_to_pay=data.free_preview_to_pay,
+        checkout_validation_errors=data.checkout_validation_errors,
+        checkout_validation_error_reasons=data.checkout_validation_error_reasons,
     )

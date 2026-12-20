@@ -333,6 +333,7 @@ export function useOrderFlow(product: Product) {
         setBusy(false);
         setPromoError(checked.message);
         setError(checked.message);
+        void trackFunnelStep("checkout_validation_error", "promo_invalid");
         return;
       }
       code = checked.data.code;
@@ -346,16 +347,19 @@ export function useOrderFlow(product: Product) {
         setBusy(false);
         setEmailTouched(true);
         setError("Проверьте адрес почты.");
+        void trackFunnelStep("checkout_validation_error", "email_invalid");
         return;
       }
       if (!privacy) {
         setBusy(false);
         setError("Отметьте, что принимаете политику конфиденциальности.");
+        void trackFunnelStep("checkout_validation_error", "privacy_missing");
         return;
       }
       if (!pdConsent) {
         setBusy(false);
         setError("Отметьте согласие на обработку персональных данных.");
+        void trackFunnelStep("checkout_validation_error", "pd_consent_missing");
         return;
       }
     }
@@ -405,6 +409,7 @@ export function useOrderFlow(product: Product) {
       setPromoCode(null);
       setPromoPrice(null);
       setPromoError(res.message);
+      void trackFunnelStep("checkout_validation_error", "promo_invalid");
       return;
     }
     setPromoCode(res.data.code);

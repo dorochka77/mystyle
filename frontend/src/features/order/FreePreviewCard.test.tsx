@@ -32,6 +32,7 @@ const BASE_RESULT = {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("FreePreviewCard", () => {
@@ -98,7 +99,7 @@ describe("FreePreviewCard", () => {
     });
     expect(screen.getByText(PREVIEW_DRAW_PHRASES[1])).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ }));
     expect(onUnlock).toHaveBeenCalledTimes(1);
   });
 
@@ -190,7 +191,7 @@ describe("FreePreviewCard", () => {
     );
     expect(container.textContent?.trim()).not.toBe("");
     expect(screen.getByText(re)).toBeInTheDocument();
-    const btn = screen.getByRole("button", { name: /Открыть полный разбор/ });
+    const btn = screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ });
     fireEvent.click(btn);
     expect(onUnlock).toHaveBeenCalledTimes(1);
   });
@@ -216,7 +217,68 @@ describe("FreePreviewCard", () => {
     );
     expect(container.textContent?.trim()).not.toBe("");
     expect(screen.getByText(/Бесплатный мини-разбор сейчас недоступен/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ }));
     expect(onUnlock).toHaveBeenCalledTimes(1);
+  });
+
+  it("P0: сохраняет полную палитру, 7 примеров, 2 скрина PDF, переносит сторис внутрь карточки и шлёт free_preview_image_viewed один раз", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    const readyPreview: FreePreview = {
+      id: "fp-p0",
+      photo_id: "p-p0",
+      status: "succeeded",
+      limit_reason: null,
+      error_code: null,
+      result: {
+        ...BASE_RESULT,
+        image_url: "/api/photos/p-p0/free-preview/image",
+      },
+    };
+
+    const { container } = render(
+      <FreePreviewCard
+        preview={readyPreview}
+        loading={false}
+        price={200}
+        basePrice={200}
+        promoCode={null}
+        onUnlock={vi.fn()}
+      />,
+    );
+
+    // Полная палитра (все 4 цвета) сохранена
+    expect(screen.getByText("Персиковый")).toBeInTheDocument();
+    expect(screen.getByText("Сливочный")).toBeInTheDocument();
+    expect(screen.getByText("Тёплый коралл")).toBeInTheDocument();
+    expect(screen.getByText("Светлый хаки")).toBeInTheDocument();
+
+    // 7 примеров образов (look-2..look-8) и честная подпись
+    expect(screen.getByText("Примеры образов из полного разбора")).toBeInTheDocument();
+    const teaserImgs = container.querySelectorAll('img[src^="/sample/look-"]');
+    expect(teaserImgs.length).toBe(7);
+
+    // 2 превью страниц PDF
+    expect(container.querySelector('img[src="/sample/pdf-preview-1.webp"]')).toBeTruthy();
+    expect(container.querySelector('img[src="/sample/pdf-preview-2.webp"]')).toBeTruthy();
+    expect(screen.getByText(/Скажи мастеру/)).toBeInTheDocument();
+
+    // Кнопка «Поделиться в сторис» внутри <article>, а главная CTA — снаружи ниже
+    const article = container.querySelector("article")!;
+    const shareBtn = screen.getByRole("button", { name: /Поделиться в сторис/ });
+    const ctaBtn = screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ });
+    expect(article.contains(shareBtn)).toBe(true);
+    expect(article.contains(ctaBtn)).toBe(false);
+
+    // Событие free_preview_image_viewed отправляется ровно один раз при загрузке картинки
+    const previewImg = screen.getByAltText("Пример образа на вашем фото с водяным знаком");
+    fireEvent.load(previewImg);
+    fireEvent.load(previewImg);
+    const viewedCalls = fetchSpy.mock.calls.filter(
+      ([u, init]) =>
+        u === "/api/funnel" &&
+        typeof init?.body === "string" &&
+        init.body.includes("free_preview_image_viewed"),
+    );
+    expect(viewedCalls.length).toBe(1);
   });
 });

@@ -12,7 +12,15 @@ export type PublicFunnelStep =
   | "upload_page"
   | "pay_step_opened"
   | "pay_button_clicked"
-  | "free_preview_to_pay";
+  | "free_preview_image_viewed"
+  | "free_preview_to_pay"
+  | "checkout_validation_error";
+
+export type CheckoutValidationReason =
+  | "email_invalid"
+  | "privacy_missing"
+  | "pd_consent_missing"
+  | "promo_invalid";
 
 export async function trackFunnelStep(step: PublicFunnelStep, reason?: string) {
   try {

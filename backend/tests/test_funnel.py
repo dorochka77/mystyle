@@ -62,10 +62,14 @@ def test_upload_page_and_missing_upload(client: TestClient) -> None:
         "registered": 0,
         "paid_users": 0,
         "paid_users_period": 0,
+        "paid_orders_period": 0,
+        "unpaid_orders_period": 0,
         "revenue_kopecks": 0,
         "tax_kopecks": 0,
         "robokassa_fee_kopecks": 0,
         "routerai_cost_kopecks": 0,
+        "preview_routerai_cost_kopecks": 0,
+        "paid_routerai_cost_kopecks": 0,
         "net_kopecks": 0,
         "photo_rejected": 0,
         "photo_reject_reasons": {},
@@ -76,8 +80,11 @@ def test_upload_page_and_missing_upload(client: TestClient) -> None:
         "pdf_downloaded": 0,
         "free_preview_started": 0,
         "free_preview_ready": 0,
+        "free_preview_image_viewed": 0,
         "free_preview_limited": 0,
         "free_preview_to_pay": 0,
+        "checkout_validation_errors": 0,
+        "checkout_validation_error_reasons": {},
     }
 
 
@@ -316,3 +323,160 @@ def test_payment_funnel_steps_and_period_metrics(client: TestClient, session: Se
     assert today.registered == 0
     assert today.paid_users == 0
     assert today.paid_users_period == 1
+
+
+def test_p0_funnel_events_and_whitelist_sanitization(client: TestClient, session: Session) -> None:
+    # free_preview_image_viewed and checkout_validation_error are accepted via /api/funnel
+    assert client.post("/api/funnel", json={"step": "free_preview_image_viewed"}).status_code == 204
+    assert (
+        client.post(
+            "/api/funnel",
+            json={"step": "checkout_validation_error", "reason": "email_invalid"},
+        ).status_code
+        == 204
+    )
+
+    # Non-whitelisted PII reason must be stripped to None (never stored in DB)
+    v_pii = service.token_hash("visitor-with-pii-attempt-0001")
+    service.record(
+        session,
+        v_pii,
+        service.CHECKOUT_VALIDATION_ERROR,
+        reason="secret.user@example.com",
+    )
+    stored = session.scalar(
+        select(FunnelEvent).where(
+            FunnelEvent.visitor_hash == v_pii,
+            FunnelEvent.step == service.CHECKOUT_VALIDATION_ERROR,
+        )
+    )
+    assert stored is not None
+    assert stored.reason is None
+
+    # Another whitelisted reason
+    v_priv = service.token_hash("visitor-privacy-missing-0002")
+    service.record(session, v_priv, service.CHECKOUT_VALIDATION_ERROR, reason="privacy_missing")
+
+    data = service.stats(session, "all")
+    assert data.free_preview_image_viewed == 1
+    assert data.checkout_validation_errors == 3
+    assert data.checkout_validation_error_reasons == {
+        "email_invalid": 1,
+        "privacy_missing": 1,
+    }
+
+
+def test_p0_orders_split_and_failed_preview_routerai_cost(session: Session) -> None:
+    from app.infrastructure.persistence.models import (
+        FreePreview,
+        Order,
+        OrderReport,
+        PaymentAttempt,
+        User,
+    )
+
+    now = datetime.now(UTC)
+    u = User(id=uuid.uuid4(), email="buyer@example.com", created_at=now)
+    o_paid = Order(
+        id=uuid.uuid4(),
+        draft_token_hash="draft-paid",
+        user_id=u.id,
+        product_id=None,
+        product_title="Разбор",
+        product_slug="razbor",
+        duration_s=10,
+        prompt="",
+        amount_kopecks=20000,
+        status="fulfilled",
+        source="site",
+        created_at=now,
+    )
+    pa_ok = PaymentAttempt(
+        id=uuid.uuid4(),
+        order_id=o_paid.id,
+        provider="robokassa",
+        idempotence_key="idem-ok-1",
+        amount_kopecks=20000,
+        status="succeeded",
+        created_at=now,
+    )
+    o_unpaid = Order(
+        id=uuid.uuid4(),
+        draft_token_hash="draft-unpaid",
+        user_id=u.id,
+        product_id=None,
+        product_title="Разбор",
+        product_slug="razbor",
+        duration_s=10,
+        prompt="",
+        amount_kopecks=20000,
+        status="awaiting_payment",
+        source="site",
+        created_at=now,
+    )
+    o_free = Order(
+        id=uuid.uuid4(),
+        draft_token_hash="draft-free",
+        user_id=u.id,
+        product_id=None,
+        product_title="Разбор",
+        product_slug="razbor",
+        duration_s=10,
+        prompt="",
+        amount_kopecks=0,
+        status="fulfilled",
+        source="site",
+        created_at=now,
+    )
+    rep = OrderReport(
+        id=uuid.uuid4(),
+        order_id=o_paid.id,
+        status="succeeded",
+        cost_kopecks=2400,
+        created_at=now,
+    )
+    fp_ok = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=uuid.uuid4(),
+        draft_token_hash="draft-ok",
+        visitor_hash="vh-ok",
+        device_hash="dh-ok",
+        ip_hash="iph-ok",
+        day=service.moscow_day(now),
+        status="succeeded",
+        cost_kopecks=400,
+        created_at=now,
+    )
+    fp_failed_cost = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=uuid.uuid4(),
+        draft_token_hash="draft-fail",
+        visitor_hash="vh-fail-cost",
+        device_hash="dh-fail",
+        ip_hash="iph-fail",
+        day=service.moscow_day(now),
+        status="failed",
+        cost_kopecks=70,
+        created_at=now,
+    )
+    fp_limited = FreePreview(
+        id=uuid.uuid4(),
+        photo_id=uuid.uuid4(),
+        draft_token_hash="draft-lim",
+        visitor_hash="vh-lim",
+        device_hash="dh-lim",
+        ip_hash="iph-lim",
+        day=service.moscow_day(now),
+        status="limited",
+        cost_kopecks=0,
+        created_at=now,
+    )
+    session.add_all([u, o_paid, pa_ok, o_unpaid, o_free, rep, fp_ok, fp_failed_cost, fp_limited])
+    session.commit()
+
+    data = service.stats(session, "today", now=now)
+    assert data.paid_orders_period == 1
+    assert data.unpaid_orders_period == 1
+    assert data.paid_routerai_cost_kopecks == 2400
+    assert data.preview_routerai_cost_kopecks == 470
+    assert data.routerai_cost_kopecks == 2870

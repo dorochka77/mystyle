@@ -9,6 +9,7 @@ type Props = {
   afterAlt: string;
   beforeAlt?: string;
   className?: string;
+  onAfterLoad?: () => void;
 };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -23,6 +24,7 @@ export function BeforeAfterImage({
   afterAlt,
   beforeAlt = "Исходное фото до разбора",
   className,
+  onAfterLoad,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(50);
@@ -99,6 +101,7 @@ export function BeforeAfterImage({
         src={afterSrc}
         alt={afterAlt}
         draggable={false}
+        onLoad={onAfterLoad}
         className="pointer-events-none h-full w-full object-cover"
       />
       {/* eslint-disable-next-line @next/next/no-img-element -- приватная картинка с cookie */}

@@ -1,4 +1,4 @@
-"""Публичный маячок воронки: сайт, загрузка фото, шаг оплаты и переход с мини-разбора."""
+"""Публичный маячок воронки: считает уникальных посетителей без персональных данных."""
 
 from typing import Annotated, Literal
 
@@ -21,7 +21,13 @@ FUNNEL = rate_limit("funnel", (60, 60), (600, 3600))
 
 class FunnelIn(BaseModel):
     step: Literal[
-        "site", "upload_page", "pay_step_opened", "pay_button_clicked", "free_preview_to_pay"
+        "site",
+        "upload_page",
+        "pay_step_opened",
+        "pay_button_clicked",
+        "free_preview_image_viewed",
+        "free_preview_to_pay",
+        "checkout_validation_error",
     ]
     reason: str | None = Field(default=None, max_length=64)
 

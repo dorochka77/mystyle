@@ -480,18 +480,21 @@ test("разбор: после фото показывает мини-разбо
   expect(await screen.findByText("Ваш типаж")).toBeTruthy();
   expect(screen.getByText("Овальная")).toBeTruthy();
   expect(screen.getByText("Мягкая осень")).toBeTruthy();
-  expect(screen.getByText("Ещё 7 образов, оттенки и PDF на A4")).toBeTruthy();
+  expect(screen.getByText("Примеры образов из полного разбора")).toBeTruthy();
   expect(screen.getByAltText(/с водяным знаком/)).toHaveAttribute(
     "src",
     "/api/photos/abc/free-preview/image",
   );
 
-  fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ }));
   await screen.findByText("Шаг 3 из 3");
   // Поле пожеланий убрано с шага оплаты: только почта и промокод.
   expect(screen.queryByLabelText("Хотите что-то конкретное?")).toBeNull();
+  expect(screen.getByText("Ваш заказ")).toBeTruthy();
   expect(screen.getByLabelText("Почта для PDF-разбора")).toBeTruthy();
-  expect(screen.getByLabelText("Промокод")).toBeTruthy();
+  // Поле промокода свёрнуто по умолчанию за «Есть промокод?»
+  expect(screen.queryByLabelText("Промокод")).toBeNull();
+  expect(screen.getByRole("button", { name: "Есть промокод?" })).toBeTruthy();
   expect(fn.mock.calls.some(([u]) => u === "/api/funnel")).toBe(true);
 });
 
@@ -578,9 +581,10 @@ test("разбор: промокод применяется, кнопка При
   );
   pick(file("me.jpg", "image/jpeg"));
   await screen.findByText("Ваш типаж");
-  fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ }));
   await screen.findByText("Шаг 3 из 3");
 
+  fireEvent.click(screen.getByRole("button", { name: "Есть промокод?" }));
   const promoInput = screen.getByLabelText("Промокод");
   fireEvent.change(promoInput, { target: { value: "PROMO100" } });
   const applyBtn = screen.getByRole("button", { name: "Применить" });
@@ -613,7 +617,7 @@ test("разбор: промокод из ?promo=PROMO100 подхватывае
   );
   pick(file("me.jpg", "image/jpeg"));
   await screen.findByText("Ваш типаж");
-  expect(screen.getByRole("button", { name: /Открыть полный разбор.*100 ₽/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Открыть все 8 образов и PDF.*100 ₽/ })).toBeTruthy();
   window.history.replaceState({}, "", "/");
   window.sessionStorage.clear();
 });
@@ -640,7 +644,7 @@ test("разбор: заказ отправляется с почтой без �
   );
   pick(file("me.jpg", "image/jpeg"));
   await screen.findByText("Ваш типаж");
-  fireEvent.click(screen.getByRole("button", { name: /Открыть полный разбор/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ }));
   await screen.findByText("Шаг 3 из 3");
   const emailInput = await screen.findByLabelText("Почта для PDF-разбора");
   expect(emailInput).toHaveValue("me@example.com");
@@ -765,4 +769,61 @@ test("разбор: если сохранённое в sessionStorage фото �
   expect(await screen.findByText("Шаг 1 из 3")).toBeTruthy();
   expect(await screen.findByLabelText("Выбрать фото")).toBeTruthy();
   expect(window.sessionStorage.getItem("mfs_razbor_flow_v1")).toBeNull();
+});
+
+test("разбор P0: ошибки валидации на шаге оплаты отправляют checkout_validation_error без PII", async () => {
+  const fn = server({
+    ...UPLOAD_OK,
+    "POST /api/photos/abc/free-preview": PREVIEW_OK,
+    "POST /api/funnel": [
+      { status: 204, body: {} },
+      { status: 204, body: {} },
+      { status: 204, body: {} },
+      { status: 204, body: {} },
+      { status: 204, body: {} },
+      { status: 204, body: {} },
+    ],
+    "GET /api/auth/me": { status: 401, body: { detail: "login_required" } },
+  });
+
+  render(
+    <ProductFlow
+      product={{ ...PRODUCT, slug: "razbor", title: "Разбор лица и стиля", price_rub: 200 }}
+    />,
+  );
+  pick(file("me.jpg", "image/jpeg"));
+  await screen.findByText("Ваш типаж");
+  fireEvent.click(screen.getByRole("button", { name: /Открыть все 8 образов и PDF/ }));
+  await screen.findByText("Шаг 3 из 3");
+
+  // 1) Невалидная почта -> email_invalid (и никогда сам email)
+  fireEvent.change(screen.getByLabelText("Почта для PDF-разбора"), {
+    target: { value: "bad-secret-email" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Оплатить/ }));
+
+  // 2) Валидная почта, нет privacy -> privacy_missing
+  fireEvent.change(screen.getByLabelText("Почта для PDF-разбора"), {
+    target: { value: "real@example.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Оплатить/ }));
+
+  // 3) Есть privacy, нет pd_consent -> pd_consent_missing
+  fireEvent.click(screen.getByRole("checkbox", { name: /политику/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Оплатить/ }));
+
+  const funnelBodies = fn.mock.calls
+    .filter(([u]) => u === "/api/funnel")
+    .map(([, init]) => String(init?.body ?? ""));
+  expect(funnelBodies).toContain(
+    JSON.stringify({ step: "checkout_validation_error", reason: "email_invalid" }),
+  );
+  expect(funnelBodies).toContain(
+    JSON.stringify({ step: "checkout_validation_error", reason: "privacy_missing" }),
+  );
+  expect(funnelBodies).toContain(
+    JSON.stringify({ step: "checkout_validation_error", reason: "pd_consent_missing" }),
+  );
+  expect(funnelBodies.join(" ")).not.toContain("bad-secret-email");
+  expect(funnelBodies.join(" ")).not.toContain("real@example.com");
 });
